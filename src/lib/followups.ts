@@ -10,6 +10,7 @@
  * A lead never receives more than one automated message per day, and the sequence ends after Day 10.
  */
 import { toWhatsappNumber } from "@/lib/env";
+import { NO_FOLLOWUP_STATUSES } from "@/lib/lead-status";
 
 export type FollowUpStep = "day1" | "day4" | "day10" | "website";
 
@@ -66,7 +67,7 @@ const STOP_TAGS = [
   "website lead",
   "opted out",
 ];
-const STOP_STATUSES = ["junk lead", "not qualified", "site visit scheduled"];
+const STOP_STATUSES = NO_FOLLOWUP_STATUSES;
 // Budget: leads lost for these reasons (stored as "Lost Reason: <reason>" in the Zoho Description by the migration)
 // already said no, bought from a competitor, or can't install — messaging them is wasted money.
 const STOP_LOST_REASONS = ["not_interested", "competitor", "not_feasible"];

@@ -135,7 +135,7 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
           Full_Name: profileName,
           Phone: `+${fromPhone}`,
           Lead_Source: "Inbound WhatsApp Inquiry",
-          Lead_Status: "Attempted to Contact",
+          Lead_Status: "New",
           Description: `New inbound WhatsApp message received on ${nowStr}: "${text}".`,
         });
         isNewLead = true;

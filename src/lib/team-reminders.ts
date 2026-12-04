@@ -10,6 +10,7 @@
  * so the next list moves on.
  */
 import { addNoteToZohoLead, addTagsToZohoLead, effectiveTagNames, fetchAllZohoLeads, fetchRecentLeadNotes } from "@/lib/zoho";
+import { NO_FOLLOWUP_STATUSES } from "@/lib/lead-status";
 
 // Zoho can't save tags on our plan, so "already listed / replied / opted out" is read from notes.
 // Leads older than MAX_AGE_DAYS are never listed, so 60 days of notes is plenty.
@@ -46,7 +47,7 @@ const STOP_TAGS = [
   "website lead",
   "opted out",
 ];
-const STOP_STATUSES = ["junk lead", "not qualified", "site visit scheduled"];
+const STOP_STATUSES = NO_FOLLOWUP_STATUSES;
 const STOP_LOST_REASONS = ["not_interested", "competitor", "not_feasible"];
 // Older leads have finished their reminders; only leads from the last 14 days are considered.
 const MAX_AGE_DAYS = 14;

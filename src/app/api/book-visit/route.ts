@@ -10,6 +10,7 @@ import {
 import { sendCustomerAcknowledgement, sendTeamLeadAlert } from "@/lib/whatsapp";
 import { istNowString, toWhatsappNumber } from "@/lib/env";
 import { leadEmailEnabled, sendLeadEmail } from "@/lib/lead-email";
+import { LEAD_STATUS, monthlyBillLabel } from "@/lib/lead-status";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -170,7 +171,8 @@ export async function POST(request: NextRequest) {
             Street: address || undefined,
             Zip_Code: pincode || undefined,
             Lead_Source: `${shortChannel(attribution?.channel)} – ${FORM_SHORT[sourceKey]}`,
-            Lead_Status: isBooking ? "Site Visit Scheduled" : "Not Contacted",
+            Lead_Status: LEAD_STATUS.NEW,
+            Rating: monthlyBillLabel(monthlyBill), // Zoho "Monthly Bill"
             Description: `Came from: ${attribution?.channel || "Unknown"}\n${source.label} submitted on ${nowStr}.\n${details.join("\n")}`,
           });
           isNewLead = true;
@@ -180,7 +182,8 @@ export async function POST(request: NextRequest) {
           const updates: Record<string, string> = {};
           if (pincode) updates.Zip_Code = pincode;
           if (address) updates.Street = address;
-          if (isBooking) updates.Lead_Status = "Site Visit Scheduled";
+          // Don't touch the status the team set; only fill the bill if it's empty.
+          if (!existingLead?.Rating && monthlyBillLabel(monthlyBill)) updates.Rating = monthlyBillLabel(monthlyBill)!;
           if (Object.keys(updates).length) await updateZohoLead(leadId, updates);
         }
 
