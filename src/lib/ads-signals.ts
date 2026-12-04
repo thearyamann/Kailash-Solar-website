@@ -24,11 +24,14 @@ export const STAGES: Record<Stage, { meta: string; google: string; label: string
 };
 
 const S = LEAD_STATUS;
-/** Stages a status implies (a lead that is Won was also qualified and visited). */
+/**
+ * Stages a status implies. "Won" is its own signal (Meta "Purchase", the main goal) and does
+ * not also claim a site visit — only leads the team actually marks Site Visit Done send that.
+ */
 export function stagesFor(status: string | null | undefined): Stage[] {
   switch ((status || "").trim()) {
     case S.WON:
-      return ["Q", "V", "W"];
+      return ["Q", "W"];
     case S.VISIT_DONE:
     case S.QUOTATION_SENT:
       return ["Q", "V"];
