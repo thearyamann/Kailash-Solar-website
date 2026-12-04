@@ -246,7 +246,7 @@ export function BookVisitModal({ children, autoOpenDelay }: { children?: React.R
           'pincode': trimmedPin,
           'lead_id': crmResult.lead_id
         });
-        trackMetaLead({ formName: 'book_visit', phone: formData.phone, pincode: trimmedPin, leadId: crmResult.lead_id });
+        trackMetaLead({ formName: 'book_visit', phone: formData.phone, pincode: trimmedPin, leadId: crmResult.lead_id, monthlyBill: formData.monthlyBill });
       }
 
     } catch (error) {

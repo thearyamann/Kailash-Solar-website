@@ -414,7 +414,7 @@ export default function BookVisitPage() {
           'pincode': trimmedPin,
           'lead_id': crmResult.lead_id
         });
-        trackMetaLead({ formName: 'book_visit_page', phone: formData.phone, pincode: trimmedPin, leadId: crmResult.lead_id });
+        trackMetaLead({ formName: 'book_visit_page', phone: formData.phone, pincode: trimmedPin, leadId: crmResult.lead_id, monthlyBill: formData.monthlyBill });
       }
 
     } catch (e) {

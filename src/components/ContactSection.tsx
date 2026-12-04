@@ -127,7 +127,7 @@ const ContactSection = () => {
           'pincode': trimmedPin,
           'lead_id': crmResult.lead_id
         });
-        trackMetaLead({ formName: 'contact_us', phone: formData.phone, pincode: trimmedPin, leadId: crmResult.lead_id });
+        trackMetaLead({ formName: 'contact_us', phone: formData.phone, pincode: trimmedPin, leadId: crmResult.lead_id, monthlyBill: formData.monthlyBill });
       }
 
       // Record submission to suppress all popups across the site

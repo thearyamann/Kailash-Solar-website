@@ -163,7 +163,7 @@ export function SolarConsultationForm() {
           'pincode': trimmedPin,
           'lead_id': crmResult.lead_id
         });
-        trackMetaLead({ formName: 'inline_consultation', phone: formData.phone, pincode: trimmedPin, leadId: crmResult.lead_id });
+        trackMetaLead({ formName: 'inline_consultation', phone: formData.phone, pincode: trimmedPin, leadId: crmResult.lead_id, monthlyBill: formData.monthlyBill });
       }
 
     } catch (error) {
