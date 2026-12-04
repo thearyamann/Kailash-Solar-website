@@ -2,6 +2,7 @@
  * Zoho CRM & WhatsApp Automation API Integration
  */
 import { getAttribution } from "./attribution";
+import { markLeadEmailedByServer } from "./inquiry-email";
 
 export interface BookVisitPayload {
   name: string;
@@ -96,6 +97,7 @@ export async function submitBookVisitToCRM(payload: BookVisitPayload): Promise<B
     const data = await res.json().catch(() => null);
 
     if (res.ok && data?.success) {
+      if (data.email_sent) markLeadEmailedByServer();
       return {
         success: true,
         message: data.message || "Site visit booked and synced to Zoho CRM successfully",

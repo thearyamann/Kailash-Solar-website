@@ -29,8 +29,16 @@ export function describeLeadSource(): string {
   return parts.join(" · ").slice(0, 300);
 }
 
+// Set when our own server (/api/book-visit) already emailed this lead, so the old
+// Lovable/Supabase backup email isn't sent as a duplicate.
+let serverEmailedAt = 0;
+export function markLeadEmailedByServer(): void {
+  serverEmailedAt = Date.now();
+}
+
 export function sendInquiryEmail(body: Record<string, unknown>): void {
   if (typeof window === "undefined") return;
+  if (Date.now() - serverEmailedAt < 5 * 60 * 1000) return;
   // Never email a lead from a local test run (localhost / 127.0.0.1).
   if (/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname)) {
     console.info("[test] backup email skipped on localhost", body);

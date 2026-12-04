@@ -9,6 +9,7 @@ import {
 } from "@/lib/zoho";
 import { sendCustomerAcknowledgement, sendTeamLeadAlert } from "@/lib/whatsapp";
 import { istNowString, toWhatsappNumber } from "@/lib/env";
+import { leadEmailEnabled, sendLeadEmail } from "@/lib/lead-email";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -231,14 +232,36 @@ export async function POST(request: NextRequest) {
       isNewLead,
     }).catch((e) => console.error("Team lead alert error:", e));
 
+    // Lead email from our own server, with the source in the subject (only when RESEND_API_KEY is set).
+    const leadEmail = leadEmailEnabled()
+      ? sendLeadEmail({
+          shortSource: shortChannel(attribution?.channel),
+          sourceLines: attribution?.lines.filter((l) => !/^(GCLID|GBRAID|WBRAID|FBCLID):/.test(l)) || [],
+          form: source.label,
+          name,
+          phone: waPhone,
+          pincode,
+          address,
+          monthlyBill,
+          plantSize,
+          preferredDate,
+          message,
+          submittedAt: nowStr,
+          leadId,
+        })
+      : Promise.resolve(false);
+
     // Wait for everything together (not one after another) before answering the form.
-    await Promise.allSettled([teamAlert, ...followUps]);
+    const [, emailResult] = await Promise.allSettled([teamAlert, leadEmail, ...followUps]);
+    const emailSent = emailResult.status === "fulfilled" && emailResult.value === true;
 
     return NextResponse.json(
       {
         success: true,
         message: "Lead received and synced to Zoho CRM",
         lead_id: leadId || `ks_lead_${Date.now()}`,
+        // Tells the browser not to send the old (Lovable) backup email as well.
+        email_sent: emailSent,
       },
       { status: 200, headers: corsHeaders }
     );
