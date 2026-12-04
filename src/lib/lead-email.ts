@@ -6,8 +6,8 @@ import { readEnv } from "@/lib/env";
  * without it, nothing is sent here and the old backup email keeps working as before.
  *
  * Optional env: LEAD_EMAIL_TO (default sales@kailashsolar.com),
- * LEAD_EMAIL_FROM (default "Kailash Solar <onboarding@resend.dev>" — that sender only
- * delivers to the email address the Resend account was created with).
+ * LEAD_EMAIL_FROM (default "Kailash Solar Leads <leads@app.kailashsolar.com>" — the domain
+ * app.kailashsolar.com is verified in the Kailash Solar Resend account).
  */
 export function leadEmailEnabled(): boolean {
   return Boolean(readEnv("RESEND_API_KEY"));
@@ -42,7 +42,7 @@ export async function sendLeadEmail(lead: LeadEmail): Promise<boolean> {
   if (!key) return false;
 
   const to = readEnv("LEAD_EMAIL_TO", "sales@kailashsolar.com");
-  const from = readEnv("LEAD_EMAIL_FROM", "Kailash Solar <onboarding@resend.dev>");
+  const from = readEnv("LEAD_EMAIL_FROM", "Kailash Solar Leads <leads@app.kailashsolar.com>");
   const area = (lead.address || "").replace(/^\d{6}\s*\(|\)$/g, "").trim() || lead.pincode || "";
   const subject = [`[${lead.shortSource}] New lead: ${lead.name}`, area, lead.monthlyBill && `bill ${lead.monthlyBill}`]
     .filter(Boolean)
