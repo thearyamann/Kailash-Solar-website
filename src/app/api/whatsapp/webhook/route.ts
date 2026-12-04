@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { addNoteToZohoLead, addTagsToZohoLead, createZohoLead, findZohoLeadByPhone, hasZohoCredentials, zohoTagNames } from "@/lib/zoho";
+import { addNoteToZohoLead, addTagsToZohoLead, createZohoLead, effectiveTagNames, fetchLeadNoteTitles, findZohoLeadByPhone, hasZohoCredentials } from "@/lib/zoho";
 import { sendCustomerAcknowledgement, sendTeamLeadAlert, teamWhatsappNumber } from "@/lib/whatsapp";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendTeamReminderList } from "@/lib/team-reminders";
@@ -118,7 +118,10 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
       }
 
       if (leadId) {
-        wasAlreadyHot = zohoTagNames(lead).some((t) => t.toLowerCase() === "hot lead - interested");
+        // Tags can't be saved on our Zoho plan, so "already hot" is also read from the lead's notes.
+        wasAlreadyHot = effectiveTagNames(lead, await fetchLeadNoteTitles(leadId)).some(
+          (t) => t.toLowerCase() === "hot lead - interested"
+        );
         await addNoteToZohoLead(
           leadId,
           `WhatsApp: "${text.slice(0, 40)}"`,
@@ -137,6 +140,12 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
         });
         isNewLead = true;
         await addTagsToZohoLead(leadId, ["Active Lead", "Hot Lead - Interested", "Inbound WhatsApp"]);
+        // The note is what marks this lead as "hot" (tags don't save on our Zoho plan).
+        await addNoteToZohoLead(
+          leadId,
+          `WhatsApp: "${text.slice(0, 40)}"`,
+          `New inbound WhatsApp message on ${nowStr}.\nMessage: ${text}\nSender: +${fromPhone}`
+        );
         console.log(`✓ Created new Zoho Lead for inbound WhatsApp from ${profileName} (ID: ${leadId})`);
       }
     } catch (crmErr) {

@@ -29,6 +29,28 @@ const SOURCES: Record<string, { label: string; leadSource: string }> = {
 
 const str = (v: unknown) => (v === undefined || v === null ? "" : String(v).trim());
 
+// Short form names for the Zoho "Lead Source" field, e.g. "Meta Ads – Book Visit".
+const FORM_SHORT: Record<string, string> = {
+  book_visit: "Book Visit",
+  consultation: "Consultation",
+  quote: "Quote",
+  contact: "Contact",
+};
+
+// Short channel names for the Zoho "Lead Source" field. Zoho's plan can't save tags through the
+// API, so the ad/channel goes into Lead Source, where the team can see and filter it in the list.
+function shortChannel(channel: string | undefined): string {
+  if (!channel) return "Unknown source";
+  if (channel === "Google Ads") return "Google Ads";
+  if (channel.startsWith("Meta Ads")) return "Meta Ads";
+  if (channel === "Google Search (free)") return "Google Search";
+  if (channel === "Facebook/Instagram (free)") return "Facebook/Instagram";
+  if (channel === "WhatsApp") return "WhatsApp";
+  if (channel === "YouTube") return "YouTube";
+  if (channel === "Direct / Unknown") return "Direct";
+  return "Other";
+}
+
 // Short Zoho tags per channel (Zoho tag names must stay short); other channels go in the notes only.
 const CHANNEL_TAGS: Record<string, string> = {
   "Google Ads": "Google Ads Lead",
@@ -146,9 +168,9 @@ export async function POST(request: NextRequest) {
             City: city,
             Street: address || undefined,
             Zip_Code: pincode || undefined,
-            Lead_Source: source.leadSource,
+            Lead_Source: `${shortChannel(attribution?.channel)} – ${FORM_SHORT[sourceKey]}`,
             Lead_Status: isBooking ? "Site Visit Scheduled" : "Not Contacted",
-            Description: `${source.label} submitted on ${nowStr}.\n${details.join("\n")}`,
+            Description: `Came from: ${attribution?.channel || "Unknown"}\n${source.label} submitted on ${nowStr}.\n${details.join("\n")}`,
           });
           isNewLead = true;
           console.log(`✓ Created new lead in Zoho CRM for ${name} (ID: ${leadId})`);

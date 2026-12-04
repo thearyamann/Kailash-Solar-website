@@ -9,7 +9,11 @@
  * Each lead appears once per reminder step; after it has been on a list it is tagged in Zoho,
  * so the next list moves on.
  */
-import { addNoteToZohoLead, addTagsToZohoLead, fetchAllZohoLeads, zohoTagNames } from "@/lib/zoho";
+import { addNoteToZohoLead, addTagsToZohoLead, effectiveTagNames, fetchAllZohoLeads, fetchRecentLeadNotes } from "@/lib/zoho";
+
+// Zoho can't save tags on our plan, so "already listed / replied / opted out" is read from notes.
+// Leads older than MAX_AGE_DAYS are never listed, so 60 days of notes is plenty.
+const NOTE_LOOKBACK_DAYS = 60;
 import { sendWhatsappText } from "@/lib/whatsapp";
 import { istDate, istNowString, toWhatsappNumber } from "@/lib/env";
 import { daysBetween, lostReasonOf } from "@/lib/followups";
@@ -75,9 +79,14 @@ export function planTeamReminder(
 /** Builds today's list, sends it to the team number, and marks the listed leads in Zoho. */
 export async function sendTeamReminderList(teamNumber: string): Promise<{ sent: number; listed: number; error?: string }> {
   const today = istDate();
-  const leads = await fetchAllZohoLeads([
-    "Full_Name", "Last_Name", "Phone", "Mobile", "Tag", "Lead_Status", "Created_Time", "Description", "Zip_Code", "City", "Lead_Source",
+  const [leads, notes] = await Promise.all([
+    fetchAllZohoLeads([
+      "Full_Name", "Last_Name", "Phone", "Mobile", "Tag", "Lead_Status", "Created_Time", "Description", "Zip_Code", "City", "Lead_Source",
+    ]),
+    fetchRecentLeadNotes(new Date(Date.now() - NOTE_LOOKBACK_DAYS * 86_400_000)),
   ]);
+  const noteTitles = new Map<string, string[]>();
+  for (const n of notes) noteTitles.set(n.leadId, [...(noteTitles.get(n.leadId) || []), n.title]);
 
   const due: Array<{ lead: any; step: TeamReminderStep }> = [];
   for (const lead of leads) {
@@ -85,7 +94,7 @@ export async function sendTeamReminderList(teamNumber: string): Promise<{ sent: 
       {
         phone: lead.Phone || lead.Mobile || "",
         status: lead.Lead_Status,
-        tags: zohoTagNames(lead),
+        tags: effectiveTagNames(lead, noteTitles.get(lead.id)),
         createdDate: lead.Created_Time ? istDate(new Date(lead.Created_Time)) : null,
         description: lead.Description,
       },

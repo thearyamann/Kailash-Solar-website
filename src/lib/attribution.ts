@@ -112,9 +112,33 @@ export function captureAttribution(): void {
   }
 }
 
-/** The stored attribution, to send along with a lead. */
+/** Where this page view came from, read straight from the URL and referrer (no storage needed). */
+function touchFromCurrentPage(): Touch | undefined {
+  try {
+    const url = new URL(window.location.href);
+    const touch: Omit<Touch, "channel" | "ts"> = {};
+    for (const p of PARAMS) {
+      const v = clip(url.searchParams.get(p), p.endsWith("clid") || p.endsWith("braid") ? 300 : 150);
+      if (v) touch[p] = v;
+    }
+    const ref = document.referrer && hostOf(document.referrer) !== hostOf(window.location.href) ? document.referrer : "";
+    if (ref) touch.referrer = clip(ref, 200);
+    touch.landing_page = clip(url.pathname, 120);
+    return { ...touch, channel: channelFor(touch), ts: Date.now() };
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * The attribution to send along with a lead. Uses what was saved on landing; if nothing was
+ * saved (storage blocked or cleared, e.g. in some in-app browsers), falls back to the current
+ * page's URL and referrer so a lead is never sent without a source.
+ */
 export function getAttribution(): Attribution | undefined {
   if (typeof window === "undefined") return undefined;
   const a = read();
-  return a.first || a.last ? a : undefined;
+  if (a.first || a.last) return a;
+  const now = touchFromCurrentPage();
+  return now ? { first: now, last: now } : undefined;
 }

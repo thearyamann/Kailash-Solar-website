@@ -75,6 +75,49 @@ export function zohoTagNames(lead: any): string[] {
   return (lead?.Tag || []).map((t: any) => (typeof t === "string" ? t : t?.name)).filter(Boolean);
 }
 
+/**
+ * Our Zoho edition can't save tags through the API ("your edition doesn't support this feature"),
+ * so every add_tags call fails. Each place that adds a tag also writes a Zoho note, so the tag a
+ * lead *should* have is rebuilt from its note titles here.
+ */
+export function tagsFromNoteTitles(titles: string[]): string[] {
+  const tags = new Set<string>();
+  for (const raw of titles) {
+    const t = (raw || "").trim();
+    const reminder = t.match(/^(Team Reminder: (?:New|Day 4|Day 10|Website))\b/i);
+    if (reminder) tags.add(reminder[1]);
+    else if (/^WhatsApp: Opted out/i.test(t)) tags.add("Opted Out");
+    else if (/^WhatsApp: "/i.test(t)) {
+      tags.add("Hot Lead - Interested");
+      tags.add("Replied");
+    } else if (/^Website Site Visit Booked/i.test(t)) {
+      tags.add("Site Visit Booked");
+      tags.add("Website Lead");
+      tags.add("Hot Lead - Interested");
+    } else if (/^Website Lead:/i.test(t)) {
+      tags.add("Website Lead");
+      tags.add("Hot Lead - Interested");
+    } else if (/^Website Visit from WhatsApp/i.test(t)) tags.add("Visited Website");
+  }
+  return Array.from(tags);
+}
+
+/** Real Zoho tags plus the tags rebuilt from the lead's note titles. */
+export function effectiveTagNames(lead: any, noteTitles: string[] = []): string[] {
+  return Array.from(new Set(zohoTagNames(lead).concat(tagsFromNoteTitles(noteTitles))));
+}
+
+/** Note titles of one lead (newest first). Empty on error. */
+export async function fetchLeadNoteTitles(leadId: string): Promise<string[]> {
+  try {
+    const data = await zohoRequest(`Leads/${leadId}/Notes?fields=Note_Title&per_page=200`);
+    return (data?.data || []).map((n: any) => String(n.Note_Title || ""));
+  } catch (err) {
+    console.error("[Zoho Lead Notes Error]", err);
+    return [];
+  }
+}
+
 export async function findZohoLeadByPhone(phone: string): Promise<any | null> {
   try {
     // Normalize phone number (last 10 digits)
