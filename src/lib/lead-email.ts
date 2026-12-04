@@ -5,7 +5,7 @@ import { readEnv } from "@/lib/env";
  * Supabase function. Uses Resend's HTTP API. Only runs when RESEND_API_KEY is set in Vercel;
  * without it, nothing is sent here and the old backup email keeps working as before.
  *
- * Optional env: LEAD_EMAIL_TO (default sales@kailashsolar.com),
+ * Optional env: LEAD_EMAIL_TO — one or more addresses, comma-separated (default sales@kailashsolar.com),
  * LEAD_EMAIL_FROM (default "Kailash Solar Leads <leads@app.kailashsolar.com>" — the domain
  * app.kailashsolar.com is verified in the Kailash Solar Resend account).
  */
@@ -41,7 +41,12 @@ export async function sendLeadEmail(lead: LeadEmail): Promise<boolean> {
   const key = readEnv("RESEND_API_KEY");
   if (!key) return false;
 
-  const to = readEnv("LEAD_EMAIL_TO", "sales@kailashsolar.com");
+  const to = readEnv("LEAD_EMAIL_TO", "sales@kailashsolar.com")
+    .split(/[,;\s]+/)
+    .map((a) => a.trim())
+    .filter((a) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(a))
+    .slice(0, 10);
+  if (!to.length) to.push("sales@kailashsolar.com");
   const from = readEnv("LEAD_EMAIL_FROM", "Kailash Solar Leads <leads@app.kailashsolar.com>");
   const area = (lead.address || "").replace(/^\d{6}\s*\(|\)$/g, "").trim() || lead.pincode || "";
   const subject = [`[${lead.shortSource}] New lead: ${lead.name}`, area, lead.monthlyBill && `bill ${lead.monthlyBill}`]
@@ -92,7 +97,7 @@ export async function sendLeadEmail(lead: LeadEmail): Promise<boolean> {
     const res = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to: [to], subject, html, text }),
+      body: JSON.stringify({ from, to, subject, html, text }),
     });
     if (!res.ok) {
       console.error(`Lead email failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
