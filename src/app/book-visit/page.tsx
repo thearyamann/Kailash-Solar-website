@@ -17,7 +17,7 @@ import {
 } from "@/lib/pincode";
 import { usePincodeVerifier } from "@/hooks/use-pincode-verifier";
 import AreaPicker from "@/components/AreaPicker";
-import { areaProblem, addressWithArea, AREA_REQUIRED_MESSAGE } from "@/lib/pincode";
+import { areaProblem, addressWithArea, AREA_REQUIRED_MESSAGE, BLOCKED_AREA_MESSAGE } from "@/lib/pincode";
 import { trackMetaLead } from "@/lib/meta-pixel";
 import { 
   recordSubmission, 
@@ -721,7 +721,7 @@ export default function BookVisitPage() {
             <Button 
               type="submit"
               form="booking-form" 
-              disabled={isSubmitting}
+              disabled={isSubmitting || pincodeVerifier.isInvalid || areaProblem(formData.pincode, area) === BLOCKED_AREA_MESSAGE}
               className="flex-grow h-[52px] rounded-[14px] text-[16px] font-bold bg-primary hover:bg-primary/90 text-white transition-transform active:scale-[0.98] flex items-center justify-center gap-2"
             >
               {isSubmitting ? (
