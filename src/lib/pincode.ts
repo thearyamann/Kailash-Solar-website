@@ -167,10 +167,12 @@ export const PIN_AREAS: Record<string, AreaChoice[]> = {
     { label: "Jali Kothi / Kesarganj / Nadir Ali", blocked: true },
     { label: "Kishanpura", blocked: true },
     { label: "Zahidpur / Ghosipur", blocked: true },
+    { label: "Other area" },
   ],
   "250501": [
     { label: "Jani", blocked: true },
     { label: "Siwal Khas", blocked: true },
+    { label: "Other village" },
   ],
 };
 
