@@ -19,6 +19,8 @@ import {
   OUTSIDE_REGION_ERROR 
 } from "@/lib/pincode";
 import { usePincodeVerifier } from "@/hooks/use-pincode-verifier";
+import AreaPicker from "@/components/AreaPicker";
+import { areaProblem, addressWithArea } from "@/lib/pincode";
 import { 
   recordSubmission, 
   checkDuplicateSubmission 
@@ -49,6 +51,7 @@ export function QuoteActionModal({ children, quoteData }: QuoteActionModalProps)
   });
 
   const pincodeVerifier = usePincodeVerifier(formData.pincode);
+  const [area, setArea] = useState("");
 
   // Load from local storage
   useEffect(() => {
@@ -99,6 +102,12 @@ export function QuoteActionModal({ children, quoteData }: QuoteActionModalProps)
       return;
     }
 
+    const areaError = areaProblem(trimmedPin, area);
+    if (areaError) {
+      setSubmitError(areaError);
+      return;
+    }
+
     // Check duplicate submission
     const duplicateCheck = checkDuplicateSubmission({
       phone: formData.phone,
@@ -120,7 +129,7 @@ export function QuoteActionModal({ children, quoteData }: QuoteActionModalProps)
       name: trimmedName,
       phone: formData.phone,
       city: pinCheck.region || "Meerut",
-      address: `${trimmedPin} (${pinCheck.region})`,
+      address: addressWithArea(trimmedPin, pinCheck.region, area),
       pincode: trimmedPin,
       plant_size_kw: Number(quoteData.systemSize) || undefined,
       monthly_bill: `${quoteData.systemSize}kW System`,
@@ -131,7 +140,7 @@ export function QuoteActionModal({ children, quoteData }: QuoteActionModalProps)
     sendInquiryEmail({
       name: trimmedName,
       phone: formData.phone,
-      address: `${trimmedPin} (${pinCheck.region})`,
+      address: addressWithArea(trimmedPin, pinCheck.region, area),
       monthlyBill: `${quoteData.systemSize}kW System`,
       customerType: "residential"
     });
@@ -322,11 +331,12 @@ export function QuoteActionModal({ children, quoteData }: QuoteActionModalProps)
                   </div>
                 )}
               </div>
+              <AreaPicker pincode={formData.pincode} value={area} onChange={(v) => { setArea(v); setSubmitError(""); }} />
 
               <div className="pt-2">
                 <Button 
                   type="submit" 
-                  disabled={isSubmitting || pincodeVerifier.isBlocked}
+                  disabled={isSubmitting || pincodeVerifier.isBlocked || !!areaProblem(formData.pincode, area)}
                   className="w-full h-[52px] rounded-[14px] text-[16px] font-bold bg-primary hover:bg-primary/90 text-primary-foreground transition-all"
                 >
                   {isSubmitting ? "Submitting..." : "Book Solar Installation"}

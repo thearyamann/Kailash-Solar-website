@@ -144,3 +144,63 @@ export function validatePincode(pincode: string): {
     region: getPincodeRegion(cleaned) || "Meerut / Modipuram / Modinagar",
   };
 }
+
+/**
+ * Areas the owner does not want leads from (same places blocked in Meta ads, 4 Dec 2026).
+ * They share PIN codes with good areas, so people with these PINs pick their area from a
+ * short list. Everyone else never sees the list.
+ */
+export interface AreaChoice {
+  label: string;
+  blocked?: boolean;
+}
+
+export const PIN_AREAS: Record<string, AreaChoice[]> = {
+  "250002": [
+    { label: "Delhi Road / Malyana" },
+    { label: "Rohta Road" },
+    { label: "Thapar Nagar / Khair Nagar" },
+    { label: "Ghanta Ghar / Bachha Park" },
+    { label: "Lisari / Lisari Gate", blocked: true },
+    { label: "Kabari Bazaar / Sarafa Bazaar", blocked: true },
+    { label: "Anaj Mandi / Baghpat Gate", blocked: true },
+    { label: "Jali Kothi / Kesarganj / Nadir Ali", blocked: true },
+    { label: "Kishanpura", blocked: true },
+    { label: "Zahidpur / Ghosipur", blocked: true },
+  ],
+  "250501": [
+    { label: "Jani", blocked: true },
+    { label: "Siwal Khas", blocked: true },
+  ],
+};
+
+export const BLOCKED_AREA_MESSAGE =
+  "Bookings are closed in this area for now.";
+export const AREA_REQUIRED_MESSAGE = "Please choose your area.";
+
+export function areaChoicesFor(pincode: string): AreaChoice[] | null {
+  return PIN_AREAS[(pincode || "").replace(/\D/g, "").slice(0, 6)] || null;
+}
+
+/** "" when fine, otherwise the message to show (area missing or blocked). */
+export function areaProblem(pincode: string, area: string): string {
+  const choices = areaChoicesFor(pincode);
+  if (!choices) return "";
+  const picked = choices.find((c) => c.label === area);
+  if (!picked) return AREA_REQUIRED_MESSAGE;
+  return picked.blocked ? BLOCKED_AREA_MESSAGE : "";
+}
+
+/** Server check: does an address text name a blocked area? */
+export function textHasBlockedArea(text: string): boolean {
+  const t = (text || "").toLowerCase();
+  return Object.values(PIN_AREAS)
+    .flat()
+    .some((c) => c.blocked && t.includes(c.label.toLowerCase()));
+}
+
+/** "250002 (Meerut City / Lisari...)" → "250002 (Rohta Road, Meerut City...)" */
+export function addressWithArea(pincode: string, region: string | undefined, area: string): string {
+  const parts = [area, region].filter(Boolean).join(", ");
+  return `${pincode} (${parts})`;
+}

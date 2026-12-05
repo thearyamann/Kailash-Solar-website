@@ -11,6 +11,7 @@ import { sendCustomerAcknowledgement, sendTeamLeadAlert } from "@/lib/whatsapp";
 import { istNowString, toWhatsappNumber } from "@/lib/env";
 import { leadEmailEnabled, sendLeadEmail } from "@/lib/lead-email";
 import { LEAD_STATUS, monthlyBillLabel } from "@/lib/lead-status";
+import { BLOCKED_AREA_MESSAGE, textHasBlockedArea } from "@/lib/pincode";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -119,6 +120,11 @@ export async function POST(request: NextRequest) {
     const plantSize = str(body.plant_size_kw || body.recommended_plant_size_kw);
     const monthlyBill = str(body.monthly_bill || body.monthlyBill);
     const message = str(body.message).slice(0, 500);
+
+    // Areas the owner does not serve (also blocked in the forms): no lead, no alerts.
+    if (textHasBlockedArea(address)) {
+      return NextResponse.json({ success: false, error: BLOCKED_AREA_MESSAGE }, { status: 422, headers: corsHeaders });
+    }
 
     if (!rawPhone) {
       return NextResponse.json({ success: false, error: "Phone number is required" }, { status: 400, headers: corsHeaders });

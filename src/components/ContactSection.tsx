@@ -20,6 +20,8 @@ import {
   OUTSIDE_REGION_ERROR 
 } from "@/lib/pincode";
 import { usePincodeVerifier } from "@/hooks/use-pincode-verifier";
+import AreaPicker from "@/components/AreaPicker";
+import { areaProblem, addressWithArea } from "@/lib/pincode";
 import { 
   recordSubmission, 
   checkDuplicateSubmission 
@@ -39,6 +41,7 @@ const ContactSection = () => {
   });
 
   const pincodeVerifier = usePincodeVerifier(formData.pincode);
+  const [area, setArea] = useState("");
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -57,6 +60,12 @@ const ContactSection = () => {
     const pinCheck = validatePincode(trimmedPin);
     if (!pinCheck.isValid) {
       toast({ title: "Region Not Serviceable", description: pinCheck.error!, variant: "destructive" });
+      return;
+    }
+
+    const areaError = areaProblem(trimmedPin, area);
+    if (areaError) {
+      toast({ title: "Area", description: areaError, variant: "destructive" });
       return;
     }
 
@@ -81,7 +90,7 @@ const ContactSection = () => {
     }
 
     setIsSubmitting(true);
-    const fullAddress = `${trimmedPin} (${pinCheck.region})`;
+    const fullAddress = addressWithArea(trimmedPin, pinCheck.region, area);
 
     // Sync lead to Zoho CRM + instant WhatsApp alert to the team (never blocks the form)
     const crmResult = await submitBookVisitToCRM({
@@ -354,6 +363,7 @@ const ContactSection = () => {
                   </div>
                 )}
               </div>
+              <AreaPicker pincode={formData.pincode} value={area} onChange={setArea} />
 
               <div className="grid md:grid-cols-2 gap-6">
                 <div className="space-y-2">
@@ -402,7 +412,7 @@ const ContactSection = () => {
 
               <Button 
                 type="submit" 
-                disabled={isSubmitting || pincodeVerifier.isBlocked}
+                disabled={isSubmitting || pincodeVerifier.isBlocked || !!areaProblem(formData.pincode, area)}
                 className="w-full h-14 rounded-xl text-lg font-bold bg-[#133B76] hover:bg-[#133B76]/90 text-white transition-all duration-300 mt-4 shadow-none"
               >
                 <Send className="w-5 h-5 mr-2" />

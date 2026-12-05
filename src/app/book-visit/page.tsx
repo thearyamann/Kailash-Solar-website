@@ -16,6 +16,8 @@ import {
   getPincodeRegion,
 } from "@/lib/pincode";
 import { usePincodeVerifier } from "@/hooks/use-pincode-verifier";
+import AreaPicker from "@/components/AreaPicker";
+import { areaProblem, addressWithArea, AREA_REQUIRED_MESSAGE } from "@/lib/pincode";
 import { trackMetaLead } from "@/lib/meta-pixel";
 import { 
   recordSubmission, 
@@ -58,6 +60,7 @@ export default function BookVisitPage() {
   });
 
   const pincodeVerifier = usePincodeVerifier(formData.pincode);
+  const [area, setArea] = useState("");
   const { lang, setLang, t } = useFormLanguage();
 
   // Native scrolling, no animation tricks: the photo is fixed behind and the form sheet is a normal
@@ -318,6 +321,9 @@ export default function BookVisitPage() {
       const digits = trimmedPin.replace(/\D/g, "");
       return fail("pincode", !digits ? t.pinRequired : digits.length !== 6 ? t.pinInvalid : t.outsideRegion);
     }
+    const areaError = areaProblem(trimmedPin, area);
+    if (areaError === AREA_REQUIRED_MESSAGE) return fail("pincode", areaError);
+    if (areaError) return; // blocked area: the one-line note under the list already says why
 
     if (!formData.monthlyBill) return fail("bill-options", t.billError);
 
@@ -340,8 +346,8 @@ export default function BookVisitPage() {
     const formattedBill = formData.monthlyBill || 'Not specified';
     const userCity = pinCheck.region || "Meerut";
     const fullAddress = formData.address.trim() 
-      ? `${formData.address.trim()}, PIN: ${trimmedPin} (${userCity})` 
-      : `${trimmedPin} (${userCity})`;
+      ? `${formData.address.trim()}, PIN: ${addressWithArea(trimmedPin, userCity, area)}` 
+      : addressWithArea(trimmedPin, userCity, area);
 
     const formattedPhone = formData.phone.startsWith("+91")
       ? formData.phone
@@ -664,6 +670,7 @@ export default function BookVisitPage() {
                     </div>
                   )}
                 </div>
+                <AreaPicker pincode={formData.pincode} value={area} onChange={setArea} heightClass="h-[52px]" />
 
                 {/* Monthly Electricity Bill */}
                 <div>

@@ -19,6 +19,8 @@ import {
   OUTSIDE_REGION_ERROR 
 } from "@/lib/pincode";
 import { usePincodeVerifier } from "@/hooks/use-pincode-verifier";
+import AreaPicker from "@/components/AreaPicker";
+import { areaProblem, addressWithArea } from "@/lib/pincode";
 import { trackMetaLead } from "@/lib/meta-pixel";
 import { 
   isPopupSuppressed, 
@@ -51,6 +53,7 @@ export function BookVisitModal({ children, autoOpenDelay }: { children?: React.R
   });
 
   const pincodeVerifier = usePincodeVerifier(formData.pincode);
+  const [area, setArea] = useState("");
 
   // Load from local storage
   useEffect(() => {
@@ -156,6 +159,12 @@ export function BookVisitModal({ children, autoOpenDelay }: { children?: React.R
       return;
     }
 
+    const areaError = areaProblem(trimmedPin, area);
+    if (areaError) {
+      setSubmitError(areaError);
+      return;
+    }
+
     if (!formData.monthlyBill) {
       setSubmitError("Please select your monthly electricity bill.");
       return;
@@ -178,7 +187,7 @@ export function BookVisitModal({ children, autoOpenDelay }: { children?: React.R
     setIsSubmitting(true);
 
     const userCity = pinCheck.region || "Meerut";
-    const fullAddress = `${trimmedPin} (${userCity})`;
+    const fullAddress = addressWithArea(trimmedPin, userCity, area);
     const formattedPhone = formData.phone.startsWith("+91") ? formData.phone : `+91 ${formData.phone}`;
     const calculatedPlantSize = estimatePlantSizeFromBill(formData.monthlyBill);
 
@@ -396,6 +405,7 @@ export function BookVisitModal({ children, autoOpenDelay }: { children?: React.R
                         </div>
                       )}
                     </div>
+                    <AreaPicker pincode={formData.pincode} value={area} onChange={(v) => { setArea(v); setSubmitError(""); }} />
                     
                     <div className="flex items-center h-[42px] bg-background border border-border rounded-[10px] overflow-hidden focus-within:border-slate-400 transition-colors">
                       <div className="h-full px-3 flex items-center justify-center text-muted-foreground font-bold bg-muted/40 border-r border-border shrink-0 select-none text-[13px]">
@@ -432,7 +442,7 @@ export function BookVisitModal({ children, autoOpenDelay }: { children?: React.R
                   <div className="pt-2 flex gap-2 sm:gap-3">
                     <Button 
                       type="submit" 
-                      disabled={isSubmitting || pincodeVerifier.isBlocked} 
+                      disabled={isSubmitting || pincodeVerifier.isBlocked || !!areaProblem(formData.pincode, area)} 
                       className="flex-grow h-[48px] rounded-[10px] text-[16px] font-bold transition-all active:scale-[0.98] bg-primary text-primary-foreground hover:bg-primary/90"
                     >
                       {isSubmitting ? "Booking..." : "Book FREE Consultation"}

@@ -19,6 +19,8 @@ import {
   OUTSIDE_REGION_ERROR 
 } from "@/lib/pincode";
 import { usePincodeVerifier } from "@/hooks/use-pincode-verifier";
+import AreaPicker from "@/components/AreaPicker";
+import { areaProblem, addressWithArea } from "@/lib/pincode";
 import { 
   recordSubmission, 
   checkDuplicateSubmission 
@@ -39,6 +41,7 @@ export function SolarConsultationForm() {
   });
 
   const pincodeVerifier = usePincodeVerifier(formData.pincode);
+  const [area, setArea] = useState("");
 
   const billOptions = [
     "Less than ₹1500",
@@ -95,6 +98,12 @@ export function SolarConsultationForm() {
       return;
     }
 
+    const areaError = areaProblem(trimmedPin, area);
+    if (areaError) {
+      setSubmitError(areaError);
+      return;
+    }
+
     if (!formData.monthlyBill) {
       setSubmitError("Please select your monthly electricity bill.");
       return;
@@ -115,7 +124,7 @@ export function SolarConsultationForm() {
 
     setIsSubmitting(true);
 
-    const fullAddress = `${trimmedPin} (${pinCheck.region})`;
+    const fullAddress = addressWithArea(trimmedPin, pinCheck.region, area);
 
     // Sync lead to Zoho CRM + instant WhatsApp alert to the team (never blocks the form)
     const crmResult = await submitBookVisitToCRM({
@@ -300,6 +309,7 @@ export function SolarConsultationForm() {
                 </div>
               )}
             </div>
+            <AreaPicker pincode={formData.pincode} value={area} onChange={(v) => { setArea(v); setSubmitError(""); }} />
 
             <div className="flex items-center h-[52px] bg-background border border-border rounded-[12px] overflow-hidden focus-within:border-slate-400 transition-colors">
               <div className="h-full px-4 flex items-center justify-center text-muted-foreground font-bold bg-muted/40 border-r border-border shrink-0 select-none">
@@ -335,7 +345,7 @@ export function SolarConsultationForm() {
             <div className="pt-2 flex gap-3">
               <Button 
                 type="submit" 
-                disabled={isSubmitting || pincodeVerifier.isBlocked}
+                disabled={isSubmitting || pincodeVerifier.isBlocked || !!areaProblem(formData.pincode, area)}
                 className="flex-grow h-[56px] rounded-[14px] text-[16px] font-bold bg-primary hover:bg-primary/90 text-primary-foreground transition-all   active:scale-[0.98]"
               >
                 {isSubmitting ? "Redirecting..." : "Book FREE Consultation"}
