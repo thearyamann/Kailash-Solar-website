@@ -324,7 +324,7 @@ export default function InstallationsExplorer() {
 
   function pick(i: Installation) {
     setSelected(i);
-    window.history.replaceState(null, "", `?home=${i.id}`);
+    { const q = new URLSearchParams(window.location.search); q.set("home", i.id); window.history.replaceState(null, "", `?${q}`); }
     setSheetOpen(false);
     const map = mapRef.current;
     if (!map) return;
@@ -339,7 +339,12 @@ export default function InstallationsExplorer() {
 
   function clearSel() {
     setSelected(null);
-    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+    const q = new URLSearchParams(window.location.search);
+    if (q.has("home")) {
+      q.delete("home");
+      const rest = q.toString();
+      window.history.replaceState(null, "", rest ? `?${rest}` : window.location.pathname);
+    }
   }
 
   const zoomBy = (d: number) => mapRef.current?.setZoom((mapRef.current?.getZoom() || 11) + d);
@@ -652,7 +657,9 @@ export default function InstallationsExplorer() {
 function InstallCard({ i, onClose }: { i: Installation; onClose: () => void }) {
   const [copied, setCopied] = useState(false);
   async function share() {
-    const url = `${window.location.origin}/our-installations?home=${i.id}`;
+    const q = new URLSearchParams(window.location.search);
+    q.set("home", i.id);
+    const url = `${window.location.origin}/our-installations?${q}`;
     const text = `${i.kw} kW rooftop solar installed by Kailash Solar in ${i.area}`;
     try {
       if (navigator.share) await navigator.share({ title: "Kailash Solar", text, url });
