@@ -17,7 +17,9 @@ export function PostHogProvider({ children }: { children: React.ReactNode }) {
       api_host: process.env.NEXT_PUBLIC_POSTHOG_HOST as string,
       person_profiles: 'identified_only',
       capture_pageview: false,
-      opt_out_capturing_by_default: isOptedOut
+      opt_out_capturing_by_default: isOptedOut,
+      disable_session_recording: true,
+      disable_surveys: true,
     })
   }, [])
 

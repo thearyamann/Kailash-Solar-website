@@ -8,6 +8,9 @@ import type { Map as LMap, LayerGroup, Circle } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import posthog from "posthog-js";
 import { MAP_TEXT, detectMapLang, type MapLang, type MapText } from "./map-text";
+
+// Begin downloading the map library immediately on the client, not after the first render.
+const leafletReady = typeof window !== "undefined" ? import("leaflet") : null;
 import { ArrowLeft, ArrowUpRight, Phone, X, Plus, Minus, Share2, Check, Search, LocateFixed, MapPin } from "lucide-react";
 import {
   INSTALLATIONS,
@@ -133,7 +136,7 @@ export default function InstallationsExplorer() {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const L = await import("leaflet");
+      const L = await (leafletReady ?? import("leaflet"));
       if (cancelled || !mapEl.current || mapRef.current) return;
       LRef.current = L;
       const map = L.map(mapEl.current, {
@@ -658,7 +661,7 @@ export default function InstallationsExplorer() {
           <h1 className="mt-3 font-montserrat text-[27px] leading-[1.15] font-extrabold tracking-[-0.025em] text-[#0B1B33]">
             {t.h1a}
             <br />
-            <span className="text-[#133B76]">{t.h1b}</span>
+            <span className="text-[#F7931E]">{t.h1b}</span>
           </h1>
           <p className="mt-3 text-[14.5px] leading-relaxed text-[#6B7486]">
             {t.intro(INSTALLATIONS.length)}
@@ -812,7 +815,7 @@ export default function InstallationsExplorer() {
                 <div className="ks-fold-in px-5">
                   <p className="ks-live"><i /> {t.live}</p>
                   <h1 className="mt-2 font-montserrat text-[21px] leading-[1.15] font-extrabold tracking-[-0.02em] text-[#0B1B33]">
-                    {t.h1a} <span className="whitespace-nowrap text-[#133B76]">{t.h1b}</span>
+                    {t.h1a} <span className="whitespace-nowrap text-[#F7931E]">{t.h1b}</span>
                   </h1>
                   <div className="mt-3.5">{SearchBox}</div>
                   <div className="mt-3">{Filters}</div>

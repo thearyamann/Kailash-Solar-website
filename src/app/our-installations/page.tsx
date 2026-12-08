@@ -27,5 +27,11 @@ export default function Page({ searchParams }: { searchParams: { preview?: strin
       </main>
     );
   }
-  return <InstallationsExplorer />;
+  return (
+    <>
+      <link rel="preconnect" href="https://tile.openstreetmap.org" crossOrigin="" />
+      <link rel="dns-prefetch" href="https://tile.openstreetmap.org" />
+      <InstallationsExplorer />
+    </>
+  );
 }
