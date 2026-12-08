@@ -6,6 +6,8 @@ import Image from "next/image";
 import logo from "@/assets/kailash-logo.png";
 import type { Map as LMap, LayerGroup, Circle } from "leaflet";
 import "leaflet/dist/leaflet.css";
+import posthog from "posthog-js";
+import { MAP_TEXT, detectMapLang, type MapLang, type MapText } from "./map-text";
 import { ArrowLeft, ArrowUpRight, Phone, X, Plus, Minus, Share2, Check, Search, LocateFixed, MapPin } from "lucide-react";
 import {
   INSTALLATIONS,
@@ -25,6 +27,15 @@ const ZONES: { region: Region; lat: number; lng: number; r: number; label: [numb
 ];
 
 const MARK = `<svg viewBox="0 0 60 56" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g stroke="#F7931E" stroke-width="3.6" stroke-linecap="round"><path d="M30 6.5v6"/><path d="M16.8 10.5l3.4 5"/><path d="M43.2 10.5l-3.4 5"/><path d="M7.5 21l6 3"/><path d="M52.5 21l-6 3"/><path d="M6 35.5l7-1.2"/></g><path d="M17.5 34.5a12.5 12.5 0 1 1 25 0z" fill="#F7931E"/><g fill="#1158B7"><path d="M22 36h15l-6.2 8H15.4z"/><path d="M39.5 36h16.5l-7.4 8H33.4z"/><path d="M12.6 47h15.6l-7.6 8.5H4.8z"/><path d="M31.6 47h16l-7.4 8.5H24z"/></g></svg>`;
+
+// Demand tracking (PostHog). Only colony names / counts — never GPS or personal data.
+function track(event: string, props: Record<string, unknown> = {}) {
+  try {
+    posthog.capture(event, { page: "our-installations", ...props });
+  } catch {
+    /* analytics must never break the map */
+  }
+}
 
 // Privacy: markers are drawn ~80–120 m away from the real roof, deterministically per home.
 function pos(i: Installation): [number, number] {
@@ -53,8 +64,8 @@ const SIZES = [
 
 const TODAY = new Date("2026-12-08");
 const isNew = (d: string) => (TODAY.getTime() - new Date(d).getTime()) / 86400000 <= 30;
-const monthLabel = (d: string) =>
-  new Date(d).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+let LOCALE = "en-IN";
+const monthLabel = (d: string) => new Date(d).toLocaleDateString(LOCALE, { month: "short", year: "numeric" });
 const inr = (n: number) => "₹" + n.toLocaleString("en-IN");
 const REGION_ZOOM = 13;
 const AREA_ZOOM = 15;
@@ -84,10 +95,19 @@ export default function InstallationsExplorer() {
   const touchY = useRef<number | null>(null);
   const [q, setQ] = useState("");
   const [qOpen, setQOpen] = useState(false);
+  const lastMiss = useRef("");
   const [focus, setFocus] = useState<{ kind: "start" | "homes" | "first" | "far" | "off"; n: number; place: string; near?: string[]; nearest?: { area: string; km: number; n: number } } | null>(null);
   const meRef = useRef<import("leaflet").Marker | null>(null);
   const chooseAreaRef = useRef<(a: string) => void>(() => {});
   const [ready, setReady] = useState(false);
+  const [lang, setLang] = useState<MapLang>("en");
+  const t: MapText = MAP_TEXT[lang] as MapText;
+  LOCALE = t.locale;
+  useEffect(() => {
+    const l = detectMapLang();
+    setLang(l);
+    document.documentElement.lang = l;
+  }, []);
   const tier = zoom < REGION_ZOOM ? 0 : zoom < AREA_ZOOM ? 1 : 2;
   const density = tier === 1 ? 0 : Math.round(zoom * 2);
   const drawn = useRef(false);
@@ -247,7 +267,10 @@ export default function InstallationsExplorer() {
           latlng: pos(i),
           z: Math.round((29.2 - i.lat) * 10000),
           html: `<span class="ks-mini${i.id === selected?.id ? " is-sel" : ""}" style="${first ? `animation-delay:${150 + idx * 14}ms` : "animation:none"}">${MARK}</span>`,
-          onClick: () => flyArea(i.area, 14.2),
+          onClick: () => {
+            track("map_colony_tap", { colony: i.area, region: i.region, source: "map_logo" });
+            flyArea(i.area, 14.2);
+          },
         });
       });
       ZONES.forEach((z) => {
@@ -259,8 +282,11 @@ export default function InstallationsExplorer() {
           key: "t:" + z.region,
           latlng: z.label,
           z: 500,
-          html: `<div class="ks-tag${active ? " is-active" : ""}"><span class="ks-tag-name"><i>${MARK}</i>${z.region}</span><span class="ks-tag-meta"><b>${list.length}</b> homes<em></em><span class="ks-tag-kw"><b>${kw}</b> kW</span></span></div>`,
-          onClick: () => setRegion(z.region),
+          html: `<div class="ks-tag${active ? " is-active" : ""}"><span class="ks-tag-name"><i>${MARK}</i>${t.region(z.region)}</span><span class="ks-tag-meta"><b>${list.length}</b> ${t.homesWord(list.length)}<em></em><span class="ks-tag-kw"><b>${kw}</b> kW</span></span></div>`,
+          onClick: () => {
+            track("map_region_tap", { region: z.region, source: "region_tag" });
+            setRegion(z.region);
+          },
         });
       });
     } else if (tier === 1) {
@@ -275,6 +301,7 @@ export default function InstallationsExplorer() {
           latlng: [lat, lng],
           html: `<div class="ks-area${active ? " is-active" : ""}"><i class="ks-area-d">${MARK}</i><span class="ks-area-t">${area}</span><span class="ks-area-n">${list.length}</span></div>`,
           onClick: () => {
+            track("map_colony_tap", { colony: area, region: list[0].region, homes: list.length, source: "area_tag" });
             map.flyToBounds(L.latLngBounds(list.map((i) => pos(i))), {
               maxZoom: 16,
               duration: 0.9,
@@ -328,7 +355,7 @@ export default function InstallationsExplorer() {
       live.set(w.key, entry);
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, visible, tier, density, selected, hovered]);
+  }, [ready, visible, tier, density, selected, hovered, lang]);
 
   // Keep one marker per screen cell so marks never pile up; selected always kept.
   function declutter(list: Installation[], cw: number, ch: number) {
@@ -370,22 +397,23 @@ export default function InstallationsExplorer() {
     return Math.hypot((a.lat - b.lat) * 110.6, (a.lng - b.lng) * 97.4);
   }
 
-  function chooseArea(area: string) {
+  function chooseArea(area: string, source = "search") {
     const a = AREAS.find((x) => x.area === area);
     if (!a) return;
+    track("map_colony_select", { colony: area, region: a.region, homes: a.n, source, query: source === "search" ? q.trim() : undefined });
     setQ(area);
     setQOpen(false);
     clearSel();
     if (region !== "All" && region !== a.region) setRegion("All");
     const near = AREAS.filter((x) => x.area !== area && km(x, a) < 3.5).slice(0, 3).map((x) => x.area);
-    setFocus({ kind: "homes", n: a.n, place: `in ${area}`, near });
+    setFocus({ kind: "homes", n: a.n, place: t.placeIn(area), near });
     setTimeout(() => flyArea(area, 15.4), region !== "All" && region !== a.region ? 350 : 0);
     if (window.innerWidth < 1024) setSheet(0);
   }
 
   chooseAreaRef.current = (a: string) => {
     const hitA = AREAS.find((x) => x.area.toLowerCase() === a.toLowerCase());
-    if (hitA) chooseArea(hitA.area);
+    if (hitA) chooseArea(hitA.area, "link");
   };
 
   function locateMe() {
@@ -404,14 +432,15 @@ export default function InstallationsExplorer() {
         const n = INSTALLATIONS.filter((i) => km(i, me) <= 2).length;
         const near = AREAS.filter((a) => km(a, me) < 3).slice(0, 3).map((a) => a.area);
         const nearestA = AREAS.map((a) => ({ a, d: km(a, me) })).sort((x, y) => x.d - y.d)[0];
-        if (n) setFocus({ kind: "homes", n, place: "within 2 km of you", near });
+        track("map_near_me", { result: n ? "homes" : nearestA && nearestA.d < 25 ? "first" : "far", homes_within_2km: n, nearest_colony: nearestA?.a.area, nearest_km: nearestA ? Math.round(nearestA.d) : undefined });
+        if (n) setFocus({ kind: "homes", n, place: t.placeNear, near });
         else if (nearestA && nearestA.d < 25) setFocus({ kind: "first", n: 0, place: "", nearest: { area: nearestA.a.area, km: Math.round(nearestA.d * 10) / 10, n: nearestA.a.n } });
         else setFocus({ kind: "far", n: 0, place: "" });
         clearSel();
         if (window.innerWidth < 1024) setSheet(0);
         map.flyTo([me.lat, me.lng], n ? 14.6 : 13, { duration: 1, easeLinearity: 0.2 });
       },
-      () => { setFocus({ kind: "off", n: 0, place: "" }); if (window.innerWidth < 1024) setSheet(0); },
+      () => { track("map_near_me", { result: "location_off" }); setFocus({ kind: "off", n: 0, place: "" }); if (window.innerWidth < 1024) setSheet(0); },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 },
     );
   }
@@ -431,7 +460,8 @@ export default function InstallationsExplorer() {
     });
   }
 
-  function pick(i: Installation) {
+  function pick(i: Installation, source = "map") {
+    track("map_home_open", { colony: i.area, region: i.region, kw: i.kw, source });
     setSelected(i);
     { const q = new URLSearchParams(window.location.search); q.set("home", i.id); window.history.replaceState(null, "", `?${q}`); }
     setSheetOpen(false);
@@ -462,6 +492,19 @@ export default function InstallationsExplorer() {
     ? AREAS.filter((a) => a.area.toLowerCase().includes(q.trim().toLowerCase()) || a.region.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6)
     : AREAS.slice(0, 6);
 
+  // Log searches that find no colony (where people want solar but we have no installs yet)
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 3 || matches.length > 0) return;
+    const t = setTimeout(() => {
+      if (lastMiss.current === term.toLowerCase()) return;
+      lastMiss.current = term.toLowerCase();
+      track("map_search_no_result", { query: term.slice(0, 40) });
+    }, 1500);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [q]);
+
   const SearchBox = (
     <div className="relative">
       <div className="flex gap-2">
@@ -479,10 +522,10 @@ export default function InstallationsExplorer() {
             }}
             onBlur={() => setTimeout(() => setQOpen(false), 150)}
             onKeyDown={(e) => {
-              if (e.key === "Enter" && matches[0]) chooseArea(matches[0].area);
+              if (e.key === "Enter" && matches[0]) chooseArea(matches[0].area, "search");
             }}
-            placeholder="Find your colony"
-            aria-label="Find your colony"
+            placeholder={t.search}
+            aria-label={t.search}
             enterKeyHint="search"
           />
           {q && (
@@ -492,24 +535,24 @@ export default function InstallationsExplorer() {
           )}
         </label>
         <button onClick={locateMe} className="ks-near" aria-label="Show homes near me">
-          <LocateFixed className="h-4 w-4" /> <span>Near me</span>
+          <LocateFixed className="h-4 w-4" /> <span>{t.nearMe}</span>
         </button>
       </div>
       {qOpen && matches.length > 0 && (
         <ul className="ks-suggest">
           {matches.map((a) => (
             <li key={a.area}>
-              <button onMouseDown={(e) => e.preventDefault()} onClick={() => chooseArea(a.area)}>
+              <button onMouseDown={(e) => e.preventDefault()} onClick={() => chooseArea(a.area, "search")}>
                 <MapPin className="h-4 w-4 shrink-0 text-[#133B76]" />
                 <span className="min-w-0 flex-1 truncate text-left"><b>{a.area}</b> <em>{a.region}</em></span>
-                <span className="ks-suggest-n">{a.n} homes</span>
+                <span className="ks-suggest-n">{t.nHomes(a.n)}</span>
               </button>
             </li>
           ))}
         </ul>
       )}
       {qOpen && q.trim() && matches.length === 0 && (
-        <div className="ks-suggest px-4 py-3 text-[13px] text-[#6B7486]">No homes listed there yet. Kailash still installs across Meerut. <Link href="/book-visit" className="font-bold text-[#133B76]">Book a visit</Link></div>
+        <div className="ks-suggest px-4 py-3 text-[13px] text-[#6B7486]">{t.noResult} <Link href="/book-visit" onClick={() => track("map_book_click", { from: "search_no_result", query: q.trim().slice(0, 40) })} className="font-bold text-[#133B76]">{t.bookAVisit}</Link></div>
       )}
     </div>
   );
@@ -522,10 +565,10 @@ export default function InstallationsExplorer() {
             key={r}
             role="tab"
             aria-selected={region === r}
-            onClick={() => setRegion(r)}
+            onClick={() => { track("map_region_tab", { region: r }); setRegion(r); }}
             className={region === r ? "is-on" : ""}
           >
-            {r}
+            {t.region(r)}
           </button>
         ))}
       </div>
@@ -536,7 +579,7 @@ export default function InstallationsExplorer() {
             onClick={() => setSize(s.key)}
             className={`ks-chip ${size === s.key ? "is-on" : ""}`}
           >
-            {s.label}
+            {s.key === "all" ? t.sizeAll : s.label}
           </button>
         ))}
       </div>
@@ -546,18 +589,18 @@ export default function InstallationsExplorer() {
   const Stats = (
     <dl className="grid grid-cols-3">
       <div className="py-4 pr-3">
-        <dt className="ks-label">Homes</dt>
+        <dt className="ks-label">{t.homes}</dt>
         <dd className="ks-num">{stats.homes}</dd>
       </div>
       <div className="py-4 px-3">
-        <dt className="ks-label">Capacity</dt>
+        <dt className="ks-label">{t.capacity}</dt>
         <dd className="ks-num">
           {stats.kw}
           <small> kW</small>
         </dd>
       </div>
       <div className="py-4 pl-3">
-        <dt className="ks-label">Saved / yr</dt>
+        <dt className="ks-label">{t.savedYr}</dt>
         <dd className="ks-num">
           {(stats.saving / 100000).toFixed(1)}
           <small> L</small>
@@ -571,7 +614,7 @@ export default function InstallationsExplorer() {
       {visible.map((i) => (
         <li key={i.id}>
           <button
-            onClick={() => pick(i)}
+            onClick={() => pick(i, "list")}
             onMouseEnter={() => setHovered(i.id)}
             onMouseLeave={() => setHovered(null)}
             className={`ks-row ${selected?.id === i.id ? "is-on" : ""}`}
@@ -582,10 +625,10 @@ export default function InstallationsExplorer() {
             <span className="min-w-0 flex-1 text-left">
               <span className="flex items-center gap-2">
                 <span className="truncate font-semibold text-[15px] text-[#0B1B33]">{i.area}</span>
-                {isNew(i.installed) && <span className="ks-new">New</span>}
+                {isNew(i.installed) && <span className="ks-new">{t.isNew}</span>}
               </span>
               <span className="block text-[13px] text-[#6B7486]">
-                {i.region} · {monthLabel(i.installed)}
+                {t.region(i.region)} · {monthLabel(i.installed)}
               </span>
             </span>
             <span className="ks-kw">{i.kw} kW</span>
@@ -593,7 +636,7 @@ export default function InstallationsExplorer() {
         </li>
       ))}
       {!visible.length && (
-        <li className="py-10 text-center text-sm text-[#6B7486]">No homes match these filters yet.</li>
+        <li className="py-10 text-center text-sm text-[#6B7486]">{t.noFilter}</li>
       )}
     </ul>
   );
@@ -611,14 +654,14 @@ export default function InstallationsExplorer() {
               <ArrowLeft className="h-4 w-4" />
             </Link>
           </div>
-          <p className="mt-9 ks-live"><i /> Live map · installed homes</p>
+          <p className="mt-9 ks-live"><i /> {t.live}</p>
           <h1 className="mt-3 font-montserrat text-[27px] leading-[1.15] font-extrabold tracking-[-0.025em] text-[#0B1B33]">
-            Meerut runs on
+            {t.h1a}
             <br />
-            <span className="text-[#133B76]">Kailash Solar.</span>
+            <span className="text-[#133B76]">{t.h1b}</span>
           </h1>
           <p className="mt-3 text-[14.5px] leading-relaxed text-[#6B7486]">
-            Meerut&apos;s No.1 solar company. {INSTALLATIONS.length}+ homes powered across Meerut, Modipuram &amp; Modinagar. Tap any home to see it.
+            {t.intro(INSTALLATIONS.length)}
           </p>
           <div className="mt-6">{Stats}</div>
           <div className="mt-5">{SearchBox}</div>
@@ -626,8 +669,8 @@ export default function InstallationsExplorer() {
         </div>
         <div className="mt-4 flex-1 overflow-y-auto px-4 pb-4">{List}</div>
         <div className="border-t px-6 py-4">
-          <Link href="/book-visit" className="ks-cta w-full">
-            Book free visit now <ArrowUpRight className="h-4 w-4" />
+          <Link href="/book-visit" onClick={() => track("map_book_click", { from: "panel" })} className="ks-cta w-full">
+            {t.book} <ArrowUpRight className="h-4 w-4" />
           </Link>
         </div>
       </aside>
@@ -643,8 +686,8 @@ export default function InstallationsExplorer() {
           </Link>
           <div className="flex-1 rounded-full bg-white/95 px-4 py-2.5 backdrop-blur">
             <p className="text-[13px] font-semibold leading-tight">
-              <span className="text-[#133B76]">{stats.homes} homes</span> <span className="text-[#6B7A93]">powered ·</span>{" "}
-              <span className="text-[#133B76]">{stats.kw} kW</span>
+              <span className="text-[#133B76]">{t.topBar(stats.homes, stats.kw)[0]}</span> <span className="text-[#6B7A93]">{t.topBar(stats.homes, stats.kw)[1]}</span>{" "}
+              <span className="text-[#133B76]">{t.topBar(stats.homes, stats.kw)[2]}</span>
             </p>
           </div>
         </div>
@@ -654,12 +697,12 @@ export default function InstallationsExplorer() {
             <button onClick={() => setFocus(null)} aria-label="Close" className="ks-focus-x"><X className="h-3.5 w-3.5" /></button>
             {focus.kind === "homes" && (
               <div className="flex items-center gap-3">
-                <div className="ks-focus-n"><b>{focus.n}</b><span>{focus.n > 1 ? "homes" : "home"}</span></div>
+                <div className="ks-focus-n"><b>{focus.n}</b><span>{t.homesWord(focus.n)}</span></div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">Kailash homes <span className="text-[#133B76]">{focus.place}</span></p>
-                  {focus.near && focus.near.length > 0 && <p className="mt-0.5 truncate text-[12px] text-[#6B7486]">Nearby: {focus.near.join(" · ")}</p>}
+                  <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">{lang === "hi" ? <><span className="text-[#133B76]">{focus.place}</span> {t.homesIn(focus.place)[1]}</> : <>{t.homesIn(focus.place)[0]} <span className="text-[#133B76]">{focus.place}</span></>}</p>
+                  {focus.near && focus.near.length > 0 && <p className="mt-0.5 truncate text-[12px] text-[#6B7486]">{t.nearby} {focus.near.join(" · ")}</p>}
                 </div>
-                <Link href="/book-visit" className="ks-focus-cta">Book free visit now</Link>
+                <Link href="/book-visit" onClick={() => track("map_book_click", { from: "colony_card", place: focus.place })} className="ks-focus-cta">{t.book}</Link>
               </div>
             )}
             {focus.kind === "first" && focus.nearest && (
@@ -667,15 +710,15 @@ export default function InstallationsExplorer() {
                 <div className="flex items-center gap-3">
                   <div className="ks-focus-n" dangerouslySetInnerHTML={{ __html: `<i class="ks-focus-mark">${MARK}</i>` }} />
                   <div className="min-w-0 flex-1">
-                    <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">Be the first Kailash home here</p>
+                    <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">{t.beFirst}</p>
                     <p className="mt-0.5 text-[12px] text-[#6B7486]">
-                      Nearest: <b className="font-semibold text-[#0B1B33]">{focus.nearest.area}</b> · {focus.nearest.km} km · {focus.nearest.n} homes
+                      {t.nearest} <b className="font-semibold text-[#0B1B33]">{focus.nearest.area}</b> · {focus.nearest.km} km · {t.nHomes(focus.nearest.n)}
                     </p>
                   </div>
                 </div>
                 <div className="mt-2.5 flex gap-2">
-                  <button onClick={() => chooseArea(focus.nearest!.area)} className="ks-focus-ghost flex-1">Show {focus.nearest.area}</button>
-                  <Link href="/book-visit" className="ks-focus-cta flex-1 justify-center">Book free visit now</Link>
+                  <button onClick={() => chooseArea(focus.nearest!.area, "nearest_from_near_me")} className="ks-focus-ghost flex-1">{t.show(focus.nearest.area)}</button>
+                  <Link href="/book-visit" onClick={() => track("map_book_click", { from: "be_first_card", nearest_colony: focus.nearest?.area })} className="ks-focus-cta flex-1 justify-center">{t.book}</Link>
                 </div>
               </div>
             )}
@@ -683,10 +726,10 @@ export default function InstallationsExplorer() {
               <div className="flex items-center gap-3">
                 <div className="ks-focus-n"><MapPin className="h-5 w-5 text-[#133B76]" /></div>
                 <div className="min-w-0 flex-1">
-                  <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">We still come to you</p>
-                  <p className="mt-0.5 text-[12px] text-[#6B7486]">Book a free visit and our team will check your roof.</p>
+                  <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">{t.farTitle}</p>
+                  <p className="mt-0.5 text-[12px] text-[#6B7486]">{t.farSub}</p>
                 </div>
-                <Link href="/book-visit" className="ks-focus-cta">Book free visit now</Link>
+                <Link href="/book-visit" onClick={() => track("map_book_click", { from: "far_card" })} className="ks-focus-cta">{t.book}</Link>
               </div>
             )}
             {(focus.kind === "off" || focus.kind === "start") && (
@@ -697,21 +740,21 @@ export default function InstallationsExplorer() {
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">
-                      {focus.kind === "start" ? "Find Kailash homes near you" : "Location is off"}
+                      {focus.kind === "start" ? t.startTitle : t.offTitle}
                     </p>
                     <p className="mt-0.5 text-[12px] text-[#6B7486]">
-                      {focus.kind === "start" ? "Pick your area, or use your location." : "Pick your area to see Kailash homes near you."}
+                      {focus.kind === "start" ? t.startSub : t.offSub}
                     </p>
                   </div>
                   {focus.kind === "start" && (
                     <button onClick={locateMe} className="ks-focus-cta" aria-label="Use my location">
-                      <LocateFixed className="mr-1.5 h-3.5 w-3.5" /> Near me
+                      <LocateFixed className="mr-1.5 h-3.5 w-3.5" /> {t.nearMe}
                     </button>
                   )}
                 </div>
                 <div className="ks-focus-chips">
                   {AREAS.slice(0, 6).map((a) => (
-                    <button key={a.area} onClick={() => chooseArea(a.area)}>{a.area}</button>
+                    <button key={a.area} onClick={() => chooseArea(a.area, focus.kind === "off" ? "chip_location_off" : "chip_start")}>{a.area}</button>
                   ))}
                 </div>
               </div>
@@ -725,8 +768,8 @@ export default function InstallationsExplorer() {
           <button onClick={() => zoomBy(-1)} className="ks-zoom" aria-label="Zoom out"><Minus className="h-4 w-4" /></button>
         </div>
         <div className="absolute left-[432px] top-4 z-[500] hidden lg:flex items-center gap-4 rounded-full bg-white/95 px-4 py-2 text-[12px] font-medium text-[#3D4F6B] backdrop-blur">
-          <span className="flex items-center gap-1.5"><i className="ks-lg-zone" /> Kailash service area</span>
-          <span className="flex items-center gap-1.5"><i className="ks-lg-mark" dangerouslySetInnerHTML={{ __html: MARK }} /> Installed home</span>
+          <span className="flex items-center gap-1.5"><i className="ks-lg-zone" /> {t.legendArea}</span>
+          <span className="flex items-center gap-1.5"><i className="ks-lg-mark" dangerouslySetInnerHTML={{ __html: MARK }} /> {t.legendHome}</span>
          
         </div>
 
@@ -735,7 +778,7 @@ export default function InstallationsExplorer() {
         {/* Selected card — desktop floating */}
         {selected && (
           <div className="hidden lg:block absolute left-[432px] bottom-4 z-[600] w-[360px] ks-enter">
-            <InstallCard i={selected} onClose={clearSel} />
+            <InstallCard i={selected} onClose={clearSel} t={t} />
           </div>
         )}
 
@@ -743,7 +786,7 @@ export default function InstallationsExplorer() {
         <div className="lg:hidden absolute inset-x-0 bottom-0 z-[600]">
           {selected ? (
             <div className="px-3 pb-3 ks-enter">
-              <InstallCard i={selected} onClose={clearSel} />
+              <InstallCard i={selected} onClose={clearSel} t={t} />
             </div>
           ) : (
             <div
@@ -767,9 +810,9 @@ export default function InstallationsExplorer() {
               />
               <div className={`ks-fold ${sheet >= 1 ? "is-open" : ""}`}>
                 <div className="ks-fold-in px-5">
-                  <p className="ks-live"><i /> Live map · installed homes</p>
+                  <p className="ks-live"><i /> {t.live}</p>
                   <h1 className="mt-2 font-montserrat text-[21px] leading-[1.15] font-extrabold tracking-[-0.02em] text-[#0B1B33]">
-                    Meerut runs on <span className="whitespace-nowrap text-[#133B76]">Kailash Solar.</span>
+                    {t.h1a} <span className="whitespace-nowrap text-[#133B76]">{t.h1b}</span>
                   </h1>
                   <div className="mt-3.5">{SearchBox}</div>
                   <div className="mt-3">{Filters}</div>
@@ -780,9 +823,9 @@ export default function InstallationsExplorer() {
               </div>
               <div className={`flex gap-2 px-5 ${sheet === 0 ? "mt-0" : "mt-4"}`}>
                 <button onClick={() => setSheet(sheet === 2 ? 1 : 2)} className="ks-ghost flex-1">
-                  {sheet === 2 ? "Show map" : `See all ${visible.length} homes`}
+                  {sheet === 2 ? t.showMap : t.seeAll(visible.length)}
                 </button>
-                <Link href="/book-visit" className="ks-cta flex-1">Book free visit now</Link>
+                <Link href="/book-visit" onClick={() => track("map_book_click", { from: "phone_sheet" })} className="ks-cta flex-1">{t.book}</Link>
               </div>
             </div>
           )}
@@ -937,7 +980,7 @@ export default function InstallationsExplorer() {
   );
 }
 
-function InstallCard({ i, onClose }: { i: Installation; onClose: () => void }) {
+function InstallCard({ i, onClose, t }: { i: Installation; onClose: () => void; t: MapText }) {
   const [copied, setCopied] = useState(false);
   async function share() {
     const q = new URLSearchParams(window.location.search);
@@ -963,7 +1006,7 @@ function InstallCard({ i, onClose }: { i: Installation; onClose: () => void }) {
           </span>
           {isNew(i.installed) && (
             <span className="rounded-lg bg-white px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#133B76]">
-              New
+              {t.isNew}
             </span>
           )}
         </div>
@@ -978,20 +1021,20 @@ function InstallCard({ i, onClose }: { i: Installation; onClose: () => void }) {
       </div>
       <div className="p-5">
         <p className="text-[12px] font-semibold uppercase tracking-[.1em] text-[#8790A2]">
-          {i.region} · {i.type}
+          {t.region(i.region)} · {t.onGrid}
         </p>
         <h2 className="mt-1 font-montserrat text-[22px] font-extrabold leading-tight tracking-[-0.01em]">
-          {i.kw} kW home in {i.area}
+          {t.cardTitle(i.kw, i.area)}
         </h2>
         <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 pt-4">
-          <Fact k="Installed" v={monthLabel(i.installed)} />
-          <Fact k="Panels" v={`${panelsFor(i.kw)} × 545 W`} />
-          <Fact k="Saves about" v={`${inr(yearlySavingFor(i.kw))}/yr`} />
-          <Fact k="Subsidy" v={inr(subsidyFor(i.kw))} accent />
+          <Fact k={t.installed} v={monthLabel(i.installed)} />
+          <Fact k={t.panels} v={`${panelsFor(i.kw)} × 545 W`} />
+          <Fact k={t.saves} v={`${inr(yearlySavingFor(i.kw))}${t.perYr}`} />
+          <Fact k={t.subsidy} v={inr(subsidyFor(i.kw))} accent />
         </dl>
         <div className="mt-5 flex gap-2">
-          <Link href="/book-visit" className="ks-cta flex-1 !h-12 !text-[14px]">
-            Get this in {i.area.split(" ")[0]} <ArrowUpRight className="h-4 w-4" />
+          <Link href="/book-visit" onClick={() => track("map_book_click", { from: "home_card", colony: i.area, kw: i.kw })} className="ks-cta flex-1 !h-12 !text-[14px]">
+            {t.getThis(i.area.split(" ")[0])} <ArrowUpRight className="h-4 w-4" />
           </Link>
           <a href="tel:+918999999654" aria-label="Call Kailash Solar" className="grid h-12 w-12 place-items-center rounded-[14px] text-[#0B1B33]">
             <Phone className="h-5 w-5" />
