@@ -35,6 +35,13 @@ function pos(i: Installation): [number, number] {
   return [i.lat + r * Math.sin(a), i.lng + r * Math.cos(a) * 1.14];
 }
 
+// Extra service coverage along NH334 between Meerut and Modinagar (Partapur side) — drawn, not labelled.
+const CORRIDOR: { lat: number; lng: number; r: number }[] = [
+  { lat: 28.937, lng: 77.67, r: 3600 },
+  { lat: 28.9, lng: 77.64, r: 3300 },
+  { lat: 28.866, lng: 77.608, r: 3200 },
+];
+
 const REGIONS: ("All" | Region)[] = ["All", "Meerut", "Modipuram", "Modinagar"];
 const SIZES = [
   { key: "all", label: "All", test: (_: number) => true },
@@ -57,6 +64,7 @@ export default function InstallationsExplorer() {
   const mapRef = useRef<LMap | null>(null);
   const layerRef = useRef<LayerGroup | null>(null);
   const zoneRefs = useRef<Map<Region, Circle>>(new Map());
+  const zonePane = useRef<HTMLElement | null>(null);
   const markersRef = useRef<Map<string, { m: import("leaflet").Marker; html: string; click?: () => void }>>(new Map());
   const pickRef = useRef<(i: Installation) => void>(() => {});
   const LRef = useRef<typeof import("leaflet") | null>(null);
@@ -110,7 +118,7 @@ export default function InstallationsExplorer() {
       LRef.current = L;
       const map = L.map(mapEl.current, {
         zoomControl: false,
-        attributionControl: true,
+        attributionControl: false,
         minZoom: 10,
         maxZoom: 16.5,
         zoomSnap: 0,
@@ -126,28 +134,28 @@ export default function InstallationsExplorer() {
         markerZoomAnimation: true,
       }).setView([28.97, 77.66], 11);
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        attribution: '<a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OSM</a>',
         maxZoom: 19,
         keepBuffer: 6,
         updateWhenZooming: false,
         className: "ks-tiles",
       }).addTo(map);
+      const zp = map.createPane("zones");
+      zp.style.zIndex = "350";
+      zp.style.opacity = "0.16";
+      zp.style.transition = "opacity .35s ease";
+      zonePane.current = zp;
+      const zoneStyle = { pane: "zones", radius: 0, stroke: false, fillColor: YELLOW, fillOpacity: 1, className: "ks-zone" };
       ZONES.forEach((z) => {
-        const c = L.circle([z.lat, z.lng], {
-          radius: z.r,
-          stroke: false,
-          fillColor: YELLOW,
-          fillOpacity: 0.12,
-          className: "ks-zone",
-        }).addTo(map);
-        c.on("mouseover", () => { if (map.getZoom() < AREA_ZOOM) c.setStyle({ fillOpacity: 0.2 }); });
-        c.on("mouseout", () => c.setStyle({ fillOpacity: map.getZoom() < REGION_ZOOM ? 0.12 : map.getZoom() < AREA_ZOOM ? 0.05 : 0 }));
+        const c = L.circle([z.lat, z.lng], { ...zoneStyle, radius: z.r }).addTo(map);
         c.on("click", (e) => {
           L.DomEvent.stopPropagation(e);
           if (map.getZoom() < REGION_ZOOM) map.flyToBounds(c.getBounds(), { paddingTopLeft: [window.innerWidth >= 1024 ? 440 : 20, 60], paddingBottomRight: [40, window.innerWidth < 1024 ? 280 : 40], duration: 1.0, easeLinearity: 0.2 });
         });
         zoneRefs.current.set(z.region, c);
       });
+      CORRIDOR.forEach((z) => L.circle([z.lat, z.lng], { ...zoneStyle, radius: z.r, interactive: false }).addTo(map));
+      L.control.attribution({ prefix: false, position: "bottomright" }).addTo(map);
       layerRef.current = L.layerGroup().addTo(map);
       map.on("zoomend", () => setZoom(map.getZoom()));
       map.on("dragstart", () => { if (window.innerWidth < 1024) setSheet(0); });
@@ -225,7 +233,7 @@ export default function InstallationsExplorer() {
     const map = mapRef.current;
     if (!L || !layer || !map) return;
 
-    zoneRefs.current.forEach((c) => c.setStyle({ fillOpacity: tier === 0 ? 0.12 : tier === 1 ? 0.05 : 0 }));
+    if (zonePane.current) zonePane.current.style.opacity = tier === 0 ? "0.16" : tier === 1 ? "0.07" : "0";
 
     type Want = { key: string; latlng: [number, number]; html: string; z?: number; onClick?: () => void };
     const want: Want[] = [];
@@ -858,6 +866,8 @@ export default function InstallationsExplorer() {
         .ks-focus-cta { flex: none; height: 34px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 999px; background: ${NAVY}; color: #fff; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
         .ks-me { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 999px; background: ${NAVY}; }
         .ks-me::after { content: ""; position: absolute; inset: -10px; border-radius: 999px; background: rgba(19,59,118,.18); animation: ks-pulse 2s ease-out infinite; }
+        .leaflet-control-attribution { background: transparent !important; font-size: 8.5px !important; opacity: .45; padding: 0 4px !important; }
+        .leaflet-control-attribution a { color: #6B7486 !important; }
         .ks-enter { animation: ks-in .28s cubic-bezier(.2,.8,.2,1); }
         @keyframes ks-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
         .no-scrollbar::-webkit-scrollbar { display: none; }
