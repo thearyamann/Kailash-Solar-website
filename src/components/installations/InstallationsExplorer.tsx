@@ -78,6 +78,7 @@ export default function InstallationsExplorer() {
   const [qOpen, setQOpen] = useState(false);
   const [focus, setFocus] = useState<{ title: string; n: number; near?: string[] } | null>(null);
   const meRef = useRef<import("leaflet").Marker | null>(null);
+  const chooseAreaRef = useRef<(a: string) => void>(() => {});
   const [ready, setReady] = useState(false);
   const tier = zoom < REGION_ZOOM ? 0 : zoom < AREA_ZOOM ? 1 : 2;
   const density = tier === 1 ? 0 : Math.round(zoom * 2);
@@ -161,6 +162,8 @@ export default function InstallationsExplorer() {
       const id = new URLSearchParams(window.location.search).get("home");
       const hit = INSTALLATIONS.find((i) => i.id === id);
       if (hit) setTimeout(() => pick(hit), 50);
+      const areaQ = new URLSearchParams(window.location.search).get("area");
+      if (!hit && areaQ) setTimeout(() => chooseAreaRef.current(areaQ), 300);
     })();
     return () => {
       cancelled = true;
@@ -370,6 +373,11 @@ export default function InstallationsExplorer() {
     setTimeout(() => flyArea(area, 15.4), region !== "All" && region !== a.region ? 350 : 0);
     if (window.innerWidth < 1024) setSheet(0);
   }
+
+  chooseAreaRef.current = (a: string) => {
+    const hitA = AREAS.find((x) => x.area.toLowerCase() === a.toLowerCase());
+    if (hitA) chooseArea(hitA.area);
+  };
 
   function locateMe() {
     if (!navigator.geolocation) return;
@@ -637,9 +645,9 @@ export default function InstallationsExplorer() {
           <div className="ks-focus ks-enter">
             <MapPin className="h-4 w-4 shrink-0 text-[#133B76]" />
             <div className="min-w-0 flex-1">
-              <p className="truncate text-[13.5px] font-bold text-[#0B1B33]">{focus.title}</p>
+              <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">{focus.title}</p>
               {focus.near && focus.near.length > 0 && (
-                <p className="truncate text-[12px] text-[#6B7486]">Also nearby: {focus.near.join(", ")}</p>
+                <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-[#6B7486]">Also nearby: {focus.near.join(", ")}</p>
               )}
             </div>
             <Link href="/book-visit" className="ks-focus-cta">Book visit</Link>
@@ -648,7 +656,7 @@ export default function InstallationsExplorer() {
         )}
 
         {/* Zoom + legend (desktop) */}
-        <div className="absolute right-4 top-4 z-[500] hidden lg:flex flex-col overflow-hidden rounded-2xl bg-white">
+        <div className={`ks-zoombox absolute right-3 z-[500] flex flex-col overflow-hidden rounded-2xl bg-white lg:right-4 lg:top-4 ${focus && !selected ? "top-[150px]" : "top-[68px]"}`}>
           <button onClick={() => zoomBy(1)} className="ks-zoom" aria-label="Zoom in"><Plus className="h-4 w-4" /></button>
           <button onClick={() => zoomBy(-1)} className="ks-zoom" aria-label="Zoom out"><Minus className="h-4 w-4" /></button>
         </div>
