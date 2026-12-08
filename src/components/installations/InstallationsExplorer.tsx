@@ -26,6 +26,15 @@ const ZONES: { region: Region; lat: number; lng: number; r: number; label: [numb
 
 const MARK = `<svg viewBox="0 0 60 56" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g stroke="#F7931E" stroke-width="3.6" stroke-linecap="round"><path d="M30 6.5v6"/><path d="M16.8 10.5l3.4 5"/><path d="M43.2 10.5l-3.4 5"/><path d="M7.5 21l6 3"/><path d="M52.5 21l-6 3"/><path d="M6 35.5l7-1.2"/></g><path d="M17.5 34.5a12.5 12.5 0 1 1 25 0z" fill="#F7931E"/><g fill="#1158B7"><path d="M22 36h15l-6.2 8H15.4z"/><path d="M39.5 36h16.5l-7.4 8H33.4z"/><path d="M12.6 47h15.6l-7.6 8.5H4.8z"/><path d="M31.6 47h16l-7.4 8.5H24z"/></g></svg>`;
 
+// Privacy: markers are drawn ~80–120 m away from the real roof, deterministically per home.
+function pos(i: Installation): [number, number] {
+  let h = 0;
+  for (const c of i.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  const a = ((h % 360) * Math.PI) / 180;
+  const r = 0.00075 + ((h >> 9) % 40) * 0.00001;
+  return [i.lat + r * Math.sin(a), i.lng + r * Math.cos(a) * 1.14];
+}
+
 const REGIONS: ("All" | Region)[] = ["All", "Meerut", "Modipuram", "Modinagar"];
 const SIZES = [
   { key: "all", label: "All", test: (_: number) => true },
@@ -57,7 +66,14 @@ export default function InstallationsExplorer() {
   const [selected, setSelected] = useState<Installation | null>(null);
   const [hovered, setHovered] = useState<string | null>(null);
   const [zoom, setZoom] = useState(11);
-  const [sheetOpen, setSheetOpen] = useState(false);
+  // Mobile sheet: 0 = collapsed (buttons only), 1 = normal (headline + filters), 2 = full list
+  const [sheet, setSheet] = useState<0 | 1 | 2>(1);
+  const sheetOpen = sheet === 2;
+  const setSheetOpen = (v: boolean | ((o: boolean) => boolean)) => {
+    const next = typeof v === "function" ? v(sheet === 2) : v;
+    setSheet(next ? 2 : 1);
+  };
+  const touchY = useRef<number | null>(null);
   const [ready, setReady] = useState(false);
   const tier = zoom < REGION_ZOOM ? 0 : zoom < AREA_ZOOM ? 1 : 2;
   const density = tier === 1 ? 0 : Math.round(zoom * 2);
@@ -91,7 +107,7 @@ export default function InstallationsExplorer() {
         zoomControl: false,
         attributionControl: true,
         minZoom: 10,
-        maxZoom: 17,
+        maxZoom: 16.5,
         zoomSnap: 0,
         zoomDelta: 0.5,
         wheelPxPerZoomLevel: 110,
@@ -119,8 +135,8 @@ export default function InstallationsExplorer() {
           fillOpacity: 0.12,
           className: "ks-zone",
         }).addTo(map);
-        c.on("mouseover", () => c.setStyle({ fillOpacity: 0.2 }));
-        c.on("mouseout", () => c.setStyle({ fillOpacity: map.getZoom() >= REGION_ZOOM ? 0.05 : 0.12 }));
+        c.on("mouseover", () => { if (map.getZoom() < AREA_ZOOM) c.setStyle({ fillOpacity: 0.2 }); });
+        c.on("mouseout", () => c.setStyle({ fillOpacity: map.getZoom() < REGION_ZOOM ? 0.12 : map.getZoom() < AREA_ZOOM ? 0.05 : 0 }));
         c.on("click", (e) => {
           L.DomEvent.stopPropagation(e);
           if (map.getZoom() < REGION_ZOOM) map.flyToBounds(c.getBounds(), { paddingTopLeft: [window.innerWidth >= 1024 ? 440 : 20, 60], paddingBottomRight: [40, window.innerWidth < 1024 ? 280 : 40], duration: 1.0, easeLinearity: 0.2 });
@@ -129,6 +145,7 @@ export default function InstallationsExplorer() {
       });
       layerRef.current = L.layerGroup().addTo(map);
       map.on("zoomend", () => setZoom(map.getZoom()));
+      map.on("dragstart", () => { if (window.innerWidth < 1024) setSheet(0); });
       const ro = new ResizeObserver(() => map.invalidateSize());
       ro.observe(mapEl.current);
       map.on("unload", () => ro.disconnect());
@@ -201,7 +218,7 @@ export default function InstallationsExplorer() {
     const map = mapRef.current;
     if (!L || !layer || !map) return;
 
-    zoneRefs.current.forEach((c) => c.setStyle({ fillOpacity: tier > 0 ? 0.05 : 0.12 }));
+    zoneRefs.current.forEach((c) => c.setStyle({ fillOpacity: tier === 0 ? 0.12 : tier === 1 ? 0.05 : 0 }));
 
     type Want = { key: string; latlng: [number, number]; html: string; z?: number; onClick?: () => void };
     const want: Want[] = [];
@@ -211,10 +228,10 @@ export default function InstallationsExplorer() {
       declutter(visible, 5, 5).forEach((i, idx) => {
         want.push({
           key: "h:" + i.id,
-          latlng: [i.lat, i.lng],
+          latlng: pos(i),
           z: Math.round((29.2 - i.lat) * 10000),
           html: `<span class="ks-mini${i.id === selected?.id ? " is-sel" : ""}" style="${first ? `animation-delay:${150 + idx * 14}ms` : "animation:none"}">${MARK}</span>`,
-          onClick: () => pickRef.current(i),
+          onClick: () => flyArea(i.area, 14.2),
         });
       });
       ZONES.forEach((z) => {
@@ -242,9 +259,8 @@ export default function InstallationsExplorer() {
           latlng: [lat, lng],
           html: `<div class="ks-area${active ? " is-active" : ""}"><i class="ks-area-d">${MARK}</i><span class="ks-area-t">${area}</span><span class="ks-area-n">${list.length}</span></div>`,
           onClick: () => {
-            if (list.length === 1) return pickRef.current(list[0]);
-            map.flyToBounds(L.latLngBounds(list.map((i) => [i.lat, i.lng] as [number, number])), {
-              maxZoom: 16.5,
+            map.flyToBounds(L.latLngBounds(list.map((i) => pos(i))), {
+              maxZoom: 16,
               duration: 0.9,
               easeLinearity: 0.2,
               paddingTopLeft: [window.innerWidth >= 1024 ? 440 : 30, 80],
@@ -254,11 +270,11 @@ export default function InstallationsExplorer() {
         });
       });
     } else {
-      (zoom >= 16.5 ? visible.map((i) => ({ i, n: 1 })) : declutterGroups(visible, 70, 30)).forEach(({ i }) => {
+      (zoom >= 16.2 ? visible.map((i) => ({ i, n: 1 })) : declutterGroups(visible, 70, 30)).forEach(({ i }) => {
         const cls = ["ks-pin", i.id === selected?.id ? "is-selected" : "", i.id === hovered ? "is-hover" : ""].join(" ");
         want.push({
           key: "p:" + i.id,
-          latlng: [i.lat, i.lng],
+          latlng: pos(i),
           z: i.id === selected?.id ? 1000 : 0,
           html: `<div class="${cls}"><i>${MARK}</i><span>${i.kw} kW</span></div>`,
           onClick: () => pickRef.current(i),
@@ -322,6 +338,21 @@ export default function InstallationsExplorer() {
     return kept.map((k) => k.g);
   }
 
+  function flyArea(area: string, maxZoom: number) {
+    const L = LRef.current, map = mapRef.current;
+    if (!L || !map) return;
+    const list = visible.filter((i) => i.area === area);
+    if (!list.length) return;
+    const wide = window.innerWidth >= 1024;
+    map.flyToBounds(L.latLngBounds(list.map((i) => pos(i))).pad(0.6), {
+      maxZoom,
+      duration: 0.95,
+      easeLinearity: 0.2,
+      paddingTopLeft: [wide ? 440 : 30, 80],
+      paddingBottomRight: [40, wide ? 40 : 280],
+    });
+  }
+
   function pick(i: Installation) {
     setSelected(i);
     { const q = new URLSearchParams(window.location.search); q.set("home", i.id); window.history.replaceState(null, "", `?${q}`); }
@@ -330,7 +361,7 @@ export default function InstallationsExplorer() {
     if (!map) return;
     const z = Math.max(map.getZoom(), 15);
     const mobile = window.innerWidth < 1024;
-    const pt = map.project([i.lat, i.lng], z);
+    const pt = map.project(pos(i), z);
     const target = map.unproject(mobile ? pt.add([0, 150]) : pt.subtract([300, 0]), z);
     map.flyTo(target, z, { duration: 0.95, easeLinearity: 0.2 });
   }
@@ -511,27 +542,39 @@ export default function InstallationsExplorer() {
             </div>
           ) : (
             <div
-              className={`ks-sheet ${sheetOpen ? "is-open" : ""}`}
-              style={{ paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}
+              className="ks-sheet"
+              style={{ paddingBottom: "max(14px, env(safe-area-inset-bottom))" }}
+              onTouchStart={(e) => (touchY.current = e.touches[0].clientY)}
+              onTouchEnd={(e) => {
+                if (touchY.current == null) return;
+                const dy = e.changedTouches[0].clientY - touchY.current;
+                touchY.current = null;
+                const inList = (e.target as HTMLElement).closest(".ks-sheet-list");
+                if (inList && sheet === 2 && (inList as HTMLElement).scrollTop > 0) return;
+                if (dy > 40) setSheet((s0) => (s0 > 0 ? ((s0 - 1) as 0 | 1) : 0));
+                else if (dy < -40) setSheet((s0) => (s0 < 2 ? ((s0 + 1) as 1 | 2) : 2));
+              }}
             >
               <button
-                onClick={() => setSheetOpen((o) => !o)}
+                onClick={() => setSheet((s0) => (s0 === 0 ? 1 : 0))}
                 className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-[#D5DAE3]"
-                aria-label={sheetOpen ? "Collapse list" : "Expand list"}
+                aria-label={sheet === 0 ? "Show more" : "Show less"}
               />
-              <div className="px-5">
-                <p className="ks-live"><i /> Live map · installed homes</p>
-                <h1 className="mt-2 font-montserrat text-[21px] leading-[1.15] font-extrabold tracking-[-0.02em] text-[#0B1B33]">
-                  Meerut runs on <span className="whitespace-nowrap text-[#133B76]">Kailash Solar.</span>
-                </h1>
-                <div className="mt-4">{Filters}</div>
+              <div className={`ks-fold ${sheet >= 1 ? "is-open" : ""}`}>
+                <div className="ks-fold-in px-5">
+                  <p className="ks-live"><i /> Live map · installed homes</p>
+                  <h1 className="mt-2 font-montserrat text-[21px] leading-[1.15] font-extrabold tracking-[-0.02em] text-[#0B1B33]">
+                    Meerut runs on <span className="whitespace-nowrap text-[#133B76]">Kailash Solar.</span>
+                  </h1>
+                  <div className="mt-4">{Filters}</div>
+                </div>
               </div>
-              <div className={`overflow-y-auto px-2 transition-[max-height] duration-300 ${sheetOpen ? "max-h-[45vh] mt-3" : "max-h-0"}`}>
+              <div className={`ks-sheet-list overflow-y-auto overscroll-contain px-2 transition-[max-height,margin] duration-300 ease-out ${sheet === 2 ? "mt-3 max-h-[42vh]" : "max-h-0"}`}>
                 {List}
               </div>
-              <div className="px-5 mt-4 flex gap-2">
-                <button onClick={() => setSheetOpen((o) => !o)} className="ks-ghost flex-1">
-                  {sheetOpen ? "Show map" : `See all ${visible.length} homes`}
+              <div className={`flex gap-2 px-5 ${sheet === 0 ? "mt-0" : "mt-4"}`}>
+                <button onClick={() => setSheet(sheet === 2 ? 1 : 2)} className="ks-ghost flex-1">
+                  {sheet === 2 ? "Show map" : `See all ${visible.length} homes`}
                 </button>
                 <Link href="/book-visit" className="ks-cta flex-1">Book visit</Link>
               </div>
@@ -544,7 +587,7 @@ export default function InstallationsExplorer() {
         .ks-root { font-feature-settings: "tnum" 1; }
         .ks-map { background: #F4F5F7; }
         .ks-panel { background: rgba(255,255,255,.97); border-radius: 28px; backdrop-filter: blur(12px); }
-        .ks-tiles { filter: grayscale(1) contrast(1.02) brightness(1.02); }
+        .ks-tiles { filter: grayscale(.55) saturate(.9) contrast(1.08) brightness(1.01); }
         .ks-map .leaflet-control-attribution { background: rgba(255,255,255,.8); font-size: 10px; border-radius: 6px 0 0 0; }
         .leaflet-container { font-family: Inter, sans-serif; }
         .leaflet-bar, .leaflet-control { box-shadow: none !important; }
@@ -585,7 +628,10 @@ export default function InstallationsExplorer() {
         .ks-zoom:hover { background: #F6F7FA; }
         .ks-dot { width: 9px; height: 9px; border-radius: 999px; display: inline-block; }
 
-        .ks-sheet { background: #fff; border-radius: 22px 22px 0 0; padding-top: 10px; }
+        .ks-sheet { background: #fff; border-radius: 22px 22px 0 0; padding-top: 10px; touch-action: pan-y; }
+        .ks-fold { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .32s cubic-bezier(.2,.8,.2,1), opacity .25s; opacity: 0; }
+        .ks-fold.is-open { grid-template-rows: 1fr; opacity: 1; }
+        .ks-fold-in { overflow: hidden; min-height: 0; }
 
         /* Coverage zones + name tags */
         .ks-zone { cursor: pointer; transition: fill-opacity .25s, stroke-opacity .25s; animation: ks-fadein .9s ease-out both; }
