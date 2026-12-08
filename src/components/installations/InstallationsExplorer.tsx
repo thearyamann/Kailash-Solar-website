@@ -76,7 +76,7 @@ export default function InstallationsExplorer() {
   const touchY = useRef<number | null>(null);
   const [q, setQ] = useState("");
   const [qOpen, setQOpen] = useState(false);
-  const [focus, setFocus] = useState<{ title: string; n: number; near?: string[] } | null>(null);
+  const [focus, setFocus] = useState<{ n: number; place: string; near?: string[]; msg?: string } | null>(null);
   const meRef = useRef<import("leaflet").Marker | null>(null);
   const chooseAreaRef = useRef<(a: string) => void>(() => {});
   const [ready, setReady] = useState(false);
@@ -369,7 +369,7 @@ export default function InstallationsExplorer() {
     clearSel();
     if (region !== "All" && region !== a.region) setRegion("All");
     const near = AREAS.filter((x) => x.area !== area && km(x, a) < 3.5).slice(0, 3).map((x) => x.area);
-    setFocus({ title: `${a.n} Kailash home${a.n > 1 ? "s" : ""} in ${area}`, n: a.n, near });
+    setFocus({ n: a.n, place: `in ${area}`, near });
     setTimeout(() => flyArea(area, 15.4), region !== "All" && region !== a.region ? 350 : 0);
     if (window.innerWidth < 1024) setSheet(0);
   }
@@ -394,16 +394,12 @@ export default function InstallationsExplorer() {
         }).addTo(map);
         const n = INSTALLATIONS.filter((i) => km(i, me) <= 2).length;
         const near = AREAS.filter((a) => km(a, me) < 3).slice(0, 3).map((a) => a.area);
-        setFocus(
-          n
-            ? { title: `${n} Kailash home${n > 1 ? "s" : ""} within 2 km of you`, n, near }
-            : { title: "Kailash installs in your area too", n: 0, near },
-        );
+        setFocus(n ? { n, place: "within 2 km of you", near } : { n: 0, place: "", near, msg: "Kailash installs in your area too" });
         clearSel();
         if (window.innerWidth < 1024) setSheet(0);
         map.flyTo([me.lat, me.lng], n ? 14.6 : 13, { duration: 1, easeLinearity: 0.2 });
       },
-      () => setFocus({ title: "Location is off. Type your colony instead.", n: 0 }),
+      () => setFocus({ n: 0, place: "", msg: "Location is off. Type your colony instead." }),
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 },
     );
   }
@@ -643,15 +639,24 @@ export default function InstallationsExplorer() {
 
         {focus && !selected && (
           <div className="ks-focus ks-enter">
-            <MapPin className="h-4 w-4 shrink-0 text-[#133B76]" />
+            {focus.n > 0 ? (
+              <div className="ks-focus-n">
+                <b>{focus.n}</b>
+                <span>{focus.n > 1 ? "homes" : "home"}</span>
+              </div>
+            ) : (
+              <div className="ks-focus-n"><MapPin className="h-5 w-5 text-[#133B76]" /></div>
+            )}
             <div className="min-w-0 flex-1">
-              <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">{focus.title}</p>
+              <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">
+                {focus.msg ?? <>Kailash homes <span className="text-[#133B76]">{focus.place}</span></>}
+              </p>
               {focus.near && focus.near.length > 0 && (
-                <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-[#6B7486]">Also nearby: {focus.near.join(", ")}</p>
+                <p className="mt-0.5 truncate text-[12px] text-[#6B7486]">Nearby: {focus.near.join(" · ")}</p>
               )}
             </div>
             <Link href="/book-visit" className="ks-focus-cta">Book visit</Link>
-            <button onClick={() => setFocus(null)} aria-label="Close" className="text-[#8790A2]"><X className="h-4 w-4" /></button>
+            <button onClick={() => setFocus(null)} aria-label="Close" className="ks-focus-x"><X className="h-3.5 w-3.5" /></button>
           </div>
         )}
 
@@ -832,19 +837,25 @@ export default function InstallationsExplorer() {
         .ks-lg-mark { width: 16px; height: 15px; display: inline-block; position: relative; }
         .ks-lg-mark svg { width: 100%; height: 100%; display: block; position: relative; }
 
-        .ks-search { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px; border-radius: 14px; background: #EDF0F4; }
-        .ks-search input { flex: 1; min-width: 0; background: transparent; outline: none; font-size: 16px; color: #0B1B33; }
+        .ks-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; background: #EDF0F4; transition: background .15s; }
+        .ks-search:focus-within { background: #E6EAF0; }
+        .ks-search input { flex: 1; min-width: 0; background: transparent; outline: none; font-size: 16px; line-height: 1; color: #0B1B33; }
         .ks-search input::placeholder { color: #8790A2; }
-        .ks-near { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 12px; border-radius: 14px; background: #EDF0F4; color: ${NAVY}; font-weight: 700; font-size: 13.5px; white-space: nowrap; }
+        .ks-near { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 40px; padding: 0 14px; border-radius: 999px; background: ${NAVY}; color: #fff; font-weight: 700; font-size: 13px; white-space: nowrap; transition: transform .1s, background .15s; }
+        .ks-near:hover { background: #0F3060; }
         .ks-near:active { transform: scale(.97); }
-        .ks-suggest { position: absolute; left: 0; right: 0; top: 52px; z-index: 20; background: #fff; border-radius: 16px; padding: 6px; outline: 1px solid #E8ECF2; }
+        .ks-suggest { position: absolute; left: 0; right: 0; top: 46px; z-index: 20; background: #fff; border-radius: 16px; padding: 6px; outline: 1px solid #E8ECF2; }
         .ks-suggest button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 10px; border-radius: 10px; font-size: 14px; color: #0B1B33; }
         .ks-suggest button:hover { background: #F4F6F9; }
         .ks-suggest em { font-style: normal; color: #8790A2; font-size: 12.5px; margin-left: 4px; }
         .ks-suggest-n { font-size: 12px; font-weight: 700; color: ${NAVY}; }
-        .ks-focus { position: absolute; z-index: 650; left: 12px; right: 12px; top: 64px; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 16px; padding: 10px 12px; }
+        .ks-focus { position: absolute; z-index: 650; left: 12px; right: 12px; top: 64px; display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 18px; padding: 10px 10px 10px 10px; }
+        .ks-focus-n { flex: none; width: 48px; height: 48px; border-radius: 12px; background: #F4F6F9; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+        .ks-focus-n b { font: 800 19px Montserrat, sans-serif; color: ${NAVY}; }
+        .ks-focus-n span { margin-top: 3px; font: 600 9.5px Inter, sans-serif; color: #6B7486; text-transform: uppercase; letter-spacing: .06em; }
+        .ks-focus-x { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border-radius: 999px; background: #EDF0F4; display: grid; place-items: center; color: #6B7486; }
         @media (min-width: 1024px) { .ks-focus { left: 432px; right: auto; top: 64px; max-width: 460px; } }
-        .ks-focus-cta { height: 34px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 10px; background: ${NAVY}; color: #fff; font-weight: 700; font-size: 13px; white-space: nowrap; }
+        .ks-focus-cta { flex: none; height: 34px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 999px; background: ${NAVY}; color: #fff; font-weight: 700; font-size: 12.5px; white-space: nowrap; }
         .ks-me { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 999px; background: ${NAVY}; }
         .ks-me::after { content: ""; position: absolute; inset: -10px; border-radius: 999px; background: rgba(19,59,118,.18); animation: ks-pulse 2s ease-out infinite; }
         .ks-enter { animation: ks-in .28s cubic-bezier(.2,.8,.2,1); }
