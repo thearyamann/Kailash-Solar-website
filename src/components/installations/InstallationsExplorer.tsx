@@ -841,7 +841,7 @@ export default function InstallationsExplorer() {
         .ks-panel { background: rgba(255,255,255,.97); border-radius: 28px; backdrop-filter: blur(12px); }
         .ks-tiles { filter: grayscale(.55) saturate(.9) contrast(1.08) brightness(1.01); }
         .ks-map .leaflet-control-attribution { background: rgba(255,255,255,.8); font-size: 10px; border-radius: 6px 0 0 0; }
-        .leaflet-container { font-family: Inter, sans-serif; }
+        .leaflet-container { font-family: var(--font-inter), sans-serif; }
         .leaflet-bar, .leaflet-control { box-shadow: none !important; }
         .ks-icon { background: none; }
 
@@ -855,7 +855,7 @@ export default function InstallationsExplorer() {
         .ks-line::after { content: ""; position: absolute; left: 0; right: 4px; bottom: -4px; height: 3px; border-radius: 3px; background: ${YELLOW}; }
         .ks-underline { background: linear-gradient(transparent 62%, ${YELLOW} 62%, ${YELLOW} 92%, transparent 92%); padding: 0 2px; }
         .ks-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8790A2; font-weight: 600; }
-        .ks-num { font-family: Montserrat, sans-serif; font-weight: 800; font-size: 26px; letter-spacing: -.02em; color: ${NAVY}; line-height: 1.1; margin-top: 4px; }
+        .ks-num { font-family: var(--font-montserrat), sans-serif; font-weight: 800; font-size: 26px; letter-spacing: -.02em; color: ${NAVY}; line-height: 1.1; margin-top: 4px; }
         .ks-num small { font-size: 14px; font-weight: 700; color: #8790A2; }
 
         .ks-seg { display: grid; grid-template-columns: repeat(4, 1fr); background: #EDF0F4; border-radius: 12px; padding: 3px; }
@@ -868,7 +868,7 @@ export default function InstallationsExplorer() {
         .ks-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; transition: background .15s; }
         .ks-row:hover { background: #F6F7FA; }
         .ks-row.is-on { background: #F4F6F9; }
-        .ks-kw { font-family: Montserrat, sans-serif; font-weight: 800; font-size: 13px; color: ${NAVY}; background: #F4F6F9; padding: 4px 9px; border-radius: 8px; }
+        .ks-kw { font-family: var(--font-montserrat), sans-serif; font-weight: 800; font-size: 13px; color: ${NAVY}; background: #F4F6F9; padding: 4px 9px; border-radius: 8px; }
         .ks-new { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #fff; background: ${YELLOW}; padding: 2px 6px; border-radius: 5px; }
 
         .ks-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: ${NAVY}; color: #fff; font-weight: 700; font-size: 15px; height: 48px; padding: 0 20px; border-radius: 14px; transition: background .15s, transform .1s; }
@@ -892,9 +892,9 @@ export default function InstallationsExplorer() {
         .ks-dot-new::after { content: ""; position: absolute; inset: -4px; border-radius: 999px; background: rgba(255,194,14,.3); z-index: -1; }
         .ks-tag { position: absolute; transform: translate(8px, -50%); display: flex; flex-direction: column; align-items: flex-start; gap: 1px; background: #fff; color: #0B1B33; padding: 7px 12px; border-radius: 12px; white-space: nowrap; cursor: pointer; animation: ks-tagin .5s .35s cubic-bezier(.2,.8,.2,1) both; transition: transform .2s, border-color .2s; }
         .ks-tag:hover, .ks-tag.is-active { transform: translate(11px, -50%); }
-        .ks-tag-name { display: flex; align-items: center; gap: 6px; font: 800 13.5px Montserrat, sans-serif; color: ${NAVY}; }
+        .ks-tag-name { display: flex; align-items: center; gap: 6px; font: 800 13.5px var(--font-montserrat), sans-serif; color: ${NAVY}; }
         .ks-tag-name i { width: 16px; height: 15px; display: block; }
-        .ks-tag-meta { display: flex; align-items: center; gap: 6px; font: 500 11.5px Inter, sans-serif; color: #6B7486; }
+        .ks-tag-meta { display: flex; align-items: center; gap: 6px; font: 500 11.5px var(--font-inter), sans-serif; color: #6B7486; }
         .ks-tag-meta b { color: ${NAVY}; font-weight: 800; }
         .ks-tag-meta em { width: 3px; height: 3px; border-radius: 9px; background: #C5CCD8; }
         .ks-mini { position: absolute; width: 22px; height: 21px; margin: -10.5px 0 0 -11px; display: block; cursor: pointer; transition: transform .2s cubic-bezier(.2,.8,.2,1); animation: ks-markin .7s cubic-bezier(.22,.9,.3,1) both; }
@@ -904,7 +904,7 @@ export default function InstallationsExplorer() {
         .ks-tag-kw { display: inline-flex; gap: 3px; }
         @media (max-width: 1023px) {
           .ks-tag { padding: 5px 9px; border-radius: 10px; }
-        .ks-tag-name { display: flex; align-items: center; gap: 6px; font: 800 13.5px Montserrat, sans-serif; color: ${NAVY}; }
+        .ks-tag-name { display: flex; align-items: center; gap: 6px; font: 800 13.5px var(--font-montserrat), sans-serif; color: ${NAVY}; }
         .ks-tag-name i { width: 16px; height: 15px; display: block; }
           .ks-tag-meta { font-size: 10.5px; }
           .ks-tag-meta em, .ks-tag-kw { display: none; }
@@ -916,9 +916,9 @@ export default function InstallationsExplorer() {
 
         /* Region bubbles */
         .ks-reg { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; cursor: pointer; }
-        .ks-reg-c { display: grid; place-items: center; border-radius: 999px; background: ${NAVY}; color: ${YELLOW}; font: 800 18px Montserrat, sans-serif; transition: transform .25s cubic-bezier(.2,.8,.2,1), outline-width .25s; }
+        .ks-reg-c { display: grid; place-items: center; border-radius: 999px; background: ${NAVY}; color: ${YELLOW}; font: 800 18px var(--font-montserrat), sans-serif; transition: transform .25s cubic-bezier(.2,.8,.2,1), outline-width .25s; }
         .ks-reg:hover .ks-reg-c, .ks-reg.is-active .ks-reg-c { transform: scale(1.08); }
-        .ks-reg-t { margin-top: 8px; display: flex; gap: 6px; align-items: baseline; background: #fff; border-radius: 999px; padding: 3px 10px; font: 700 12.5px Inter, sans-serif; color: #0B1B33; white-space: nowrap; }
+        .ks-reg-t { margin-top: 8px; display: flex; gap: 6px; align-items: baseline; background: #fff; border-radius: 999px; padding: 3px 10px; font: 700 12.5px var(--font-inter), sans-serif; color: #0B1B33; white-space: nowrap; }
         .ks-reg-t b { font-weight: 700; color: ${NAVY}; }
 
         /* Area pills */
@@ -926,13 +926,13 @@ export default function InstallationsExplorer() {
         .ks-area:hover, .ks-area.is-active { transform: translate(-50%, -50%) scale(1.04); }
         .ks-area-d { width: 16px; height: 15px; display: block; position: relative; }
 
-        .ks-area-t { font: 600 12.5px Inter, sans-serif; color: #0B1B33; }
-        .ks-area-n { font: 800 11px Montserrat, sans-serif; color: #fff; background: ${NAVY}; border-radius: 999px; padding: 2px 7px; }
+        .ks-area-t { font: 600 12.5px var(--font-inter), sans-serif; color: #0B1B33; }
+        .ks-area-n { font: 800 11px var(--font-montserrat), sans-serif; color: #fff; background: ${NAVY}; border-radius: 999px; padding: 2px 7px; }
 
         /* Home dots */
         .ks-pin { position: absolute; transform: translate(-14px, -50%); display: flex; align-items: center; gap: 6px; cursor: pointer; }
         .ks-pin i { position: relative; width: 28px; height: 26px; flex: none; display: block; transition: transform .2s cubic-bezier(.2,.8,.2,1); }
-        .ks-pin span { font: 600 12px Inter, sans-serif; color: #0B1B33; background: #fff; padding: 3px 8px; border-radius: 8px; white-space: nowrap; }
+        .ks-pin span { font: 600 12px var(--font-inter), sans-serif; color: #0B1B33; background: #fff; padding: 3px 8px; border-radius: 8px; white-space: nowrap; }
 
         .ks-pin:hover i, .ks-pin.is-hover i { transform: scale(1.2); }
         .ks-pin.is-selected i { transform: scale(1.35); }
@@ -956,8 +956,8 @@ export default function InstallationsExplorer() {
         .ks-suggest-n { font-size: 12px; font-weight: 700; color: ${NAVY}; }
         .ks-focus { position: absolute; z-index: 650; left: 12px; right: 12px; top: 64px; background: #fff; border-radius: 18px; padding: 10px; }
         .ks-focus-n { flex: none; width: 48px; height: 48px; border-radius: 12px; background: #F4F6F9; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
-        .ks-focus-n b { font: 800 19px Montserrat, sans-serif; color: ${NAVY}; }
-        .ks-focus-n span { margin-top: 3px; font: 600 9.5px Inter, sans-serif; color: #6B7486; text-transform: uppercase; letter-spacing: .06em; }
+        .ks-focus-n b { font: 800 19px var(--font-montserrat), sans-serif; color: ${NAVY}; }
+        .ks-focus-n span { margin-top: 3px; font: 600 9.5px var(--font-inter), sans-serif; color: #6B7486; text-transform: uppercase; letter-spacing: .06em; }
         .ks-focus-x { position: absolute; top: -8px; right: -8px; width: 24px; height: 24px; border-radius: 999px; background: #EDF0F4; display: grid; place-items: center; color: #6B7486; }
         @media (min-width: 1024px) { .ks-focus { left: 432px; right: auto; top: 64px; max-width: 460px; } }
         .ks-focus-cta { flex: none; height: 34px; padding: 0 14px; display: inline-flex; align-items: center; border-radius: 999px; background: ${NAVY}; color: #fff; font-weight: 700; font-size: 12.5px; white-space: nowrap; }

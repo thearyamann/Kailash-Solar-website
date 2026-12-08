@@ -9,6 +9,10 @@ import NavigationLoader from '../components/NavigationLoader';
 import AttributionCapture from '../components/AttributionCapture';
 import { PostHogProvider } from './providers';
 import '../index.css'; // Use existing global styles
+import { Montserrat, Inter } from 'next/font/google';
+
+const montserrat = Montserrat({ subsets: ['latin'], weight: ['400', '500', '600', '700', '800', '900'], variable: '--font-montserrat', display: 'swap' });
+const inter = Inter({ subsets: ['latin'], weight: ['300', '400', '500', '600', '700'], variable: '--font-inter', display: 'swap' });
 
 export const viewport: Viewport = {
   // The site is always light, so keep the phone status bar white even in dark mode
@@ -136,7 +140,7 @@ export default function RootLayout({
     }
   };
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" suppressHydrationWarning className={`${montserrat.variable} ${inter.variable}`}>
       <head>
         <link rel="preload" as="video" href="/herosection.mp4" type="video/mp4" />
         <script

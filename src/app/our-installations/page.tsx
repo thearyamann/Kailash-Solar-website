@@ -31,6 +31,13 @@ export default function Page({ searchParams }: { searchParams: { preview?: strin
     <>
       <link rel="preconnect" href="https://tile.openstreetmap.org" crossOrigin="" />
       <link rel="dns-prefetch" href="https://tile.openstreetmap.org" />
+      {/* First map squares over Meerut–Modinagar: download before the map code runs */}
+      <link rel="preload" as="image" href="https://tile.openstreetmap.org/11/1465/850.png" />
+      <link rel="preload" as="image" href="https://tile.openstreetmap.org/11/1466/850.png" />
+      <link rel="preload" as="image" href="https://tile.openstreetmap.org/11/1465/851.png" />
+      <link rel="preload" as="image" href="https://tile.openstreetmap.org/11/1466/851.png" />
+      <link rel="preload" as="image" href="https://tile.openstreetmap.org/11/1465/852.png" />
+      <link rel="preload" as="image" href="https://tile.openstreetmap.org/11/1466/852.png" />
       <InstallationsExplorer />
     </>
   );

@@ -142,7 +142,7 @@ const HeroSection = () => {
             {/* Block 2: MNRE */}
             <div className="flex flex-col md:flex-row items-center justify-end md:justify-start gap-1.5 md:gap-4 text-center md:text-left w-full md:w-auto h-full">
               <div className="h-14 md:h-auto flex items-end justify-center">
-                <Image src="/mnre-logo.svg" alt="MNRE" width={150} height={50} priority className="h-9 md:h-8 lg:h-10 w-auto object-contain brightness-0 invert flex-shrink-0" />
+                <Image src="/opt/mnre-logo-v2.webp" alt="MNRE" width={150} height={50} priority className="h-9 md:h-8 lg:h-10 w-auto object-contain brightness-0 invert flex-shrink-0" />
               </div>
               <div className="hidden md:block w-[1px] h-8 lg:h-10 bg-white/20" />
               <div className="flex flex-col justify-center">

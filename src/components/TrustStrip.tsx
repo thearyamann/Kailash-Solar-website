@@ -15,7 +15,7 @@ const TrustStrip = () => {
           <div className="flex items-center flex-wrap justify-center gap-8 md:gap-16">
             {/* MNRE */}
             <img 
-              src="/mnre-logo.svg" 
+              src="/opt/mnre-logo-v2.webp" 
               alt="MNRE Approved" 
               loading="lazy"
               className="h-10 md:h-12 w-auto object-contain grayscale hover:grayscale-0 transition-all duration-300 hover:scale-105"

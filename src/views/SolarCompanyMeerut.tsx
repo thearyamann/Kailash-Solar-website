@@ -1,5 +1,6 @@
 import { Metadata } from 'next';
 import Header from '@/components/Header';
+import HeroVideo from '@/components/HeroVideo';
 import Footer from '@/components/Footer';
 import StickyCTA from '@/components/StickyCTA';
 import { BookVisitModal } from '@/components/BookVisitModal';
@@ -95,14 +96,9 @@ const SolarCompanyMeerut = () => {
 
       <section id="home" className="relative min-h-[75dvh] md:min-h-[80vh] flex flex-col justify-between md:justify-center overflow-hidden pt-20 pb-0 md:pb-10">
         <div className="absolute inset-0 w-full h-full z-0 overflow-hidden">
-          <video
+          <HeroVideo
             src="/opt/hero-loop.mp4"
             poster="/opt/hero-loop-poster.webp"
-            autoPlay
-            loop
-            muted
-            playsInline
-            preload="auto"
             className="w-full h-full object-cover object-[92%_0%] md:object-[50%_0%] scale-x-[-1]"
           />
           {/* Lighter dark overlay to keep text readable but show more video */}
@@ -139,7 +135,7 @@ const SolarCompanyMeerut = () => {
 
               {/* Block 2: MNRE */}
               <div className="flex flex-col md:flex-row items-center justify-start gap-2 md:gap-3 text-center md:text-left">
-                <Image src="/mnre-logo.svg" alt="MNRE" width={150} height={50} priority className="h-10 md:h-12 w-auto object-contain brightness-0 invert flex-shrink-0 drop-shadow-lg" />
+                <Image src="/opt/mnre-logo-v2.webp" alt="MNRE" width={150} height={50} priority className="h-10 md:h-12 w-auto object-contain brightness-0 invert flex-shrink-0 drop-shadow-lg" />
                 <div className="hidden md:block w-[1px] h-10 bg-white/30" />
                 <h4 className="text-white font-bold text-[10px] leading-[1.1] md:text-xs md:tracking-wide drop-shadow-md">MNRE<br/>Approved</h4>
               </div>
@@ -299,10 +295,8 @@ const SolarCompanyMeerut = () => {
             {/* 500+ More Customers Card */}
             <BookVisitModal>
               <div className="col-span-2 relative flex flex-col items-center justify-center rounded-2xl md:rounded-[2rem] p-8 md:p-16 overflow-hidden cursor-pointer group hover:scale-[1.02] transition-transform duration-500 shadow-sm hover:shadow-xl">
-                <div 
-                  className="absolute inset-0 bg-cover bg-center"
-                  style={{ backgroundImage: `url('/opt/Happyfamily.webp')` }}
-                ></div>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/opt/Happyfamily.webp" alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
                 <div className="absolute inset-0 bg-slate-900/60 group-hover:bg-slate-900/50 transition-colors duration-500"></div>
                 
                 <div className="relative z-10 flex flex-col items-center">
@@ -500,10 +494,8 @@ const SolarCompanyMeerut = () => {
 
       {/* 11 & 12. CTA & Form Section */}
       <section id="contact" className="py-24 text-white relative overflow-hidden">
-        <div 
-          className="absolute inset-0 bg-cover bg-center"
-          style={{ backgroundImage: `url('/opt/panel.webp')` }}
-        ></div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/opt/panel.webp" alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
         <div className="absolute inset-0 bg-primary/40"></div>
         <div className="container mx-auto px-4 relative z-10">
           <div className="text-center max-w-3xl mx-auto space-y-8">

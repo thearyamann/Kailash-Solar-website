@@ -15,8 +15,8 @@ export default {
     },
     extend: {
       fontFamily: {
-        montserrat: ["Montserrat", "sans-serif"],
-        inter: ["Inter", "sans-serif"],
+        montserrat: ["var(--font-montserrat)", "Montserrat", "sans-serif"],
+        inter: ["var(--font-inter)", "Inter", "sans-serif"],
       },
       colors: {
         blue: {
