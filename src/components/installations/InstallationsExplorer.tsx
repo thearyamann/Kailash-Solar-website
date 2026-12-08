@@ -1,0 +1,722 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import Image from "next/image";
+import logo from "@/assets/kailash-logo.png";
+import type { Map as LMap, LayerGroup, Circle } from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { ArrowLeft, ArrowUpRight, Phone, X, Plus, Minus, Share2, Check } from "lucide-react";
+import {
+  INSTALLATIONS,
+  type Installation,
+  type Region,
+  subsidyFor,
+  yearlySavingFor,
+  panelsFor,
+} from "@/data/installations";
+
+const NAVY = "#133B76";
+const YELLOW = "#FFC20E";
+const ZONES: { region: Region; lat: number; lng: number; r: number; label: [number, number] }[] = [
+  { region: "Meerut", lat: 28.985, lng: 77.705, r: 8200, label: [28.985, 77.789] },
+  { region: "Modipuram", lat: 29.064, lng: 77.712, r: 4300, label: [29.064, 77.756] },
+  { region: "Modinagar", lat: 28.834, lng: 77.578, r: 4600, label: [28.834, 77.626] },
+];
+
+const MARK = `<svg viewBox="0 0 60 56" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g stroke="#F7931E" stroke-width="3.6" stroke-linecap="round"><path d="M30 6.5v6"/><path d="M16.8 10.5l3.4 5"/><path d="M43.2 10.5l-3.4 5"/><path d="M7.5 21l6 3"/><path d="M52.5 21l-6 3"/><path d="M6 35.5l7-1.2"/></g><path d="M17.5 34.5a12.5 12.5 0 1 1 25 0z" fill="#F7931E"/><g fill="#1158B7"><path d="M22 36h15l-6.2 8H15.4z"/><path d="M39.5 36h16.5l-7.4 8H33.4z"/><path d="M12.6 47h15.6l-7.6 8.5H4.8z"/><path d="M31.6 47h16l-7.4 8.5H24z"/></g></svg>`;
+
+const REGIONS: ("All" | Region)[] = ["All", "Meerut", "Modipuram", "Modinagar"];
+const SIZES = [
+  { key: "all", label: "All", test: (_: number) => true },
+  { key: "2", label: "≤2 kW", test: (k: number) => k <= 2 },
+  { key: "3", label: "3 kW", test: (k: number) => k === 3 },
+  { key: "4", label: "4 kW", test: (k: number) => k === 4 },
+  { key: "5", label: "5 kW+", test: (k: number) => k >= 5 },
+] as const;
+
+const TODAY = new Date("2026-12-08");
+const isNew = (d: string) => (TODAY.getTime() - new Date(d).getTime()) / 86400000 <= 30;
+const monthLabel = (d: string) =>
+  new Date(d).toLocaleDateString("en-IN", { month: "short", year: "numeric" });
+const inr = (n: number) => "₹" + n.toLocaleString("en-IN");
+const REGION_ZOOM = 13;
+const AREA_ZOOM = 15;
+
+export default function InstallationsExplorer() {
+  const mapEl = useRef<HTMLDivElement>(null);
+  const mapRef = useRef<LMap | null>(null);
+  const layerRef = useRef<LayerGroup | null>(null);
+  const zoneRefs = useRef<Map<Region, Circle>>(new Map());
+  const markersRef = useRef<Map<string, { m: import("leaflet").Marker; html: string; click?: () => void }>>(new Map());
+  const pickRef = useRef<(i: Installation) => void>(() => {});
+  const LRef = useRef<typeof import("leaflet") | null>(null);
+
+  const [region, setRegion] = useState<"All" | Region>("All");
+  const [size, setSize] = useState<(typeof SIZES)[number]["key"]>("all");
+  const [selected, setSelected] = useState<Installation | null>(null);
+  const [hovered, setHovered] = useState<string | null>(null);
+  const [zoom, setZoom] = useState(11);
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [ready, setReady] = useState(false);
+  const tier = zoom < REGION_ZOOM ? 0 : zoom < AREA_ZOOM ? 1 : 2;
+  const density = tier === 1 ? 0 : Math.round(zoom * 2);
+  const drawn = useRef(false);
+
+  const visible = useMemo(() => {
+    const t = SIZES.find((s) => s.key === size)!.test;
+    return INSTALLATIONS.filter((i) => (region === "All" || i.region === region) && t(i.kw)).sort(
+      (a, b) => b.installed.localeCompare(a.installed),
+    );
+  }, [region, size]);
+
+  const stats = useMemo(() => {
+    const kw = visible.reduce((s, i) => s + i.kw, 0);
+    return {
+      homes: visible.length,
+      kw,
+      subsidy: visible.reduce((s, i) => s + subsidyFor(i.kw), 0),
+      saving: visible.reduce((s, i) => s + yearlySavingFor(i.kw), 0),
+    };
+  }, [visible]);
+
+  // Init map once
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const L = await import("leaflet");
+      if (cancelled || !mapEl.current || mapRef.current) return;
+      LRef.current = L;
+      const map = L.map(mapEl.current, {
+        zoomControl: false,
+        attributionControl: true,
+        minZoom: 10,
+        maxZoom: 17,
+        zoomSnap: 0,
+        zoomDelta: 0.5,
+        wheelPxPerZoomLevel: 110,
+        wheelDebounceTime: 10,
+        inertia: true,
+        inertiaDeceleration: 2600,
+        easeLinearity: 0.2,
+        bounceAtZoomLimits: false,
+        fadeAnimation: true,
+        zoomAnimation: true,
+        markerZoomAnimation: true,
+      }).setView([28.97, 77.66], 11);
+      L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        maxZoom: 19,
+        keepBuffer: 6,
+        updateWhenZooming: false,
+        className: "ks-tiles",
+      }).addTo(map);
+      ZONES.forEach((z) => {
+        const c = L.circle([z.lat, z.lng], {
+          radius: z.r,
+          stroke: false,
+          fillColor: YELLOW,
+          fillOpacity: 0.12,
+          className: "ks-zone",
+        }).addTo(map);
+        c.on("mouseover", () => c.setStyle({ fillOpacity: 0.2 }));
+        c.on("mouseout", () => c.setStyle({ fillOpacity: map.getZoom() >= REGION_ZOOM ? 0.05 : 0.12 }));
+        c.on("click", (e) => {
+          L.DomEvent.stopPropagation(e);
+          if (map.getZoom() < REGION_ZOOM) map.flyToBounds(c.getBounds(), { paddingTopLeft: [window.innerWidth >= 1024 ? 440 : 20, 60], paddingBottomRight: [40, window.innerWidth < 1024 ? 280 : 40], duration: 1.0, easeLinearity: 0.2 });
+        });
+        zoneRefs.current.set(z.region, c);
+      });
+      layerRef.current = L.layerGroup().addTo(map);
+      map.on("zoomend", () => setZoom(map.getZoom()));
+      const ro = new ResizeObserver(() => map.invalidateSize());
+      ro.observe(mapEl.current);
+      map.on("unload", () => ro.disconnect());
+      map.on("click", () => clearSel());
+      mapRef.current = map;
+      fitZones(false);
+      setZoom(map.getZoom());
+      setReady(true);
+      const id = new URLSearchParams(window.location.search).get("home");
+      const hit = INSTALLATIONS.find((i) => i.id === id);
+      if (hit) setTimeout(() => pick(hit), 50);
+    })();
+    return () => {
+      cancelled = true;
+      mapRef.current?.remove();
+      mapRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function fitZones(animate: boolean) {
+    const map = mapRef.current;
+    if (!map || !zoneRefs.current.size) return;
+    let b: ReturnType<Circle["getBounds"]> | null = null;
+    zoneRefs.current.forEach((c) => (b = b ? b.extend(c.getBounds()) : c.getBounds()));
+    const wide = window.innerWidth >= 1024;
+    const opts = {
+      paddingTopLeft: [wide ? 440 : 12, wide ? 50 : 70] as [number, number],
+      paddingBottomRight: [wide ? 170 : 120, wide ? 40 : 300] as [number, number],
+    };
+    if (animate) map.flyToBounds(b!, { ...opts, duration: 1.0, easeLinearity: 0.2 });
+    else map.fitBounds(b!, { ...opts, animate: false });
+  }
+
+  function fit(list: Installation[], animate = true) {
+    const L = LRef.current;
+    const map = mapRef.current;
+    if (!L || !map || !list.length) return;
+    const b = L.latLngBounds(list.map((i) => [i.lat, i.lng] as [number, number]));
+    const wide = window.innerWidth >= 1024;
+    map.fitBounds(b, {
+      paddingTopLeft: [wide ? 440 : 24, wide ? 40 : 90],
+      paddingBottomRight: [wide ? 40 : 24, wide ? 40 : 330],
+      maxZoom: 15,
+      animate,
+    });
+  }
+
+  // Re-fit when region changes
+  useEffect(() => {
+    if (!mapRef.current) return;
+    const zc = region !== "All" ? zoneRefs.current.get(region) : null;
+    if (zc) {
+      const wide = window.innerWidth >= 1024;
+      mapRef.current.flyToBounds(zc.getBounds(), {
+        paddingTopLeft: [wide ? 440 : 16, wide ? 40 : 80],
+        paddingBottomRight: [wide ? 40 : 16, wide ? 40 : 300],
+        duration: 1.0,
+        easeLinearity: 0.2,
+      });
+    } else fitZones(true);
+    clearSel();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [region]);
+
+  // Draw markers — keyed diff: only add/remove/update what changed (no flicker)
+  useEffect(() => {
+    const L = LRef.current;
+    const layer = layerRef.current;
+    const map = mapRef.current;
+    if (!L || !layer || !map) return;
+
+    zoneRefs.current.forEach((c) => c.setStyle({ fillOpacity: tier > 0 ? 0.05 : 0.12 }));
+
+    type Want = { key: string; latlng: [number, number]; html: string; z?: number; onClick?: () => void };
+    const want: Want[] = [];
+    const first = !drawn.current;
+
+    if (tier === 0) {
+      declutter(visible, 5, 5).forEach((i, idx) => {
+        want.push({
+          key: "h:" + i.id,
+          latlng: [i.lat, i.lng],
+          z: Math.round((29.2 - i.lat) * 10000),
+          html: `<span class="ks-mini${i.id === selected?.id ? " is-sel" : ""}" style="${first ? `animation-delay:${150 + idx * 14}ms` : "animation:none"}">${MARK}</span>`,
+          onClick: () => pickRef.current(i),
+        });
+      });
+      ZONES.forEach((z) => {
+        const list = visible.filter((i) => i.region === z.region);
+        if (!list.length) return;
+        const kw = list.reduce((s, i) => s + i.kw, 0);
+        const active = list.some((i) => i.id === hovered || i.id === selected?.id);
+        want.push({
+          key: "t:" + z.region,
+          latlng: z.label,
+          z: 500,
+          html: `<div class="ks-tag${active ? " is-active" : ""}"><span class="ks-tag-name"><i>${MARK}</i>${z.region}</span><span class="ks-tag-meta"><b>${list.length}</b> homes<em></em><span class="ks-tag-kw"><b>${kw}</b> kW</span></span></div>`,
+          onClick: () => setRegion(z.region),
+        });
+      });
+    } else if (tier === 1) {
+      const groups = new Map<string, Installation[]>();
+      visible.forEach((i) => groups.set(i.area, [...(groups.get(i.area) || []), i]));
+      groups.forEach((list, area) => {
+        const lat = list.reduce((s, i) => s + i.lat, 0) / list.length;
+        const lng = list.reduce((s, i) => s + i.lng, 0) / list.length;
+        const active = list.some((i) => i.id === hovered || i.id === selected?.id);
+        want.push({
+          key: "a:" + area,
+          latlng: [lat, lng],
+          html: `<div class="ks-area${active ? " is-active" : ""}"><i class="ks-area-d">${MARK}</i><span class="ks-area-t">${area}</span><span class="ks-area-n">${list.length}</span></div>`,
+          onClick: () => {
+            if (list.length === 1) return pickRef.current(list[0]);
+            map.flyToBounds(L.latLngBounds(list.map((i) => [i.lat, i.lng] as [number, number])), {
+              maxZoom: 16.5,
+              duration: 0.9,
+              easeLinearity: 0.2,
+              paddingTopLeft: [window.innerWidth >= 1024 ? 440 : 30, 80],
+              paddingBottomRight: [40, window.innerWidth < 1024 ? 280 : 40],
+            });
+          },
+        });
+      });
+    } else {
+      (zoom >= 16.5 ? visible.map((i) => ({ i, n: 1 })) : declutterGroups(visible, 70, 30)).forEach(({ i }) => {
+        const cls = ["ks-pin", i.id === selected?.id ? "is-selected" : "", i.id === hovered ? "is-hover" : ""].join(" ");
+        want.push({
+          key: "p:" + i.id,
+          latlng: [i.lat, i.lng],
+          z: i.id === selected?.id ? 1000 : 0,
+          html: `<div class="${cls}"><i>${MARK}</i><span>${i.kw} kW</span></div>`,
+          onClick: () => pickRef.current(i),
+        });
+      });
+    }
+    drawn.current = true;
+
+    const live = markersRef.current;
+    const keep = new Set(want.map((w) => w.key));
+    live.forEach((v, k) => {
+      if (!keep.has(k)) {
+        layer.removeLayer(v.m);
+        live.delete(k);
+      }
+    });
+    want.forEach((w) => {
+      const cur = live.get(w.key);
+      if (cur) {
+        if (cur.html !== w.html) {
+          cur.m.setIcon(L.divIcon({ html: w.html, className: "ks-icon", iconSize: [0, 0] }));
+          cur.html = w.html;
+        }
+        cur.m.setZIndexOffset(w.z || 0);
+        cur.click = w.onClick;
+        return;
+      }
+      const m = L.marker(w.latlng, { icon: L.divIcon({ html: w.html, className: "ks-icon", iconSize: [0, 0] }), zIndexOffset: w.z || 0 });
+      const entry = { m, html: w.html, click: w.onClick };
+      m.on("click", (e) => {
+        L.DomEvent.stopPropagation(e);
+        entry.click?.();
+      });
+      layer.addLayer(m);
+      live.set(w.key, entry);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, visible, tier, density, selected, hovered]);
+
+  // Keep one marker per screen cell so marks never pile up; selected always kept.
+  function declutter(list: Installation[], cw: number, ch: number) {
+    return declutterGroups(list, cw, ch).map((g) => g.i);
+  }
+
+  // One marker per spot; every hidden neighbour is counted on the marker that covers it.
+  function declutterGroups(list: Installation[], cw: number, ch: number) {
+    const map = mapRef.current;
+    if (!map) return list.map((i) => ({ i, n: 1 }));
+    const z = map.getZoom();
+    const kept: { x: number; y: number; g: { i: Installation; n: number } }[] = [];
+    const ordered = selected && list.some((x) => x.id === selected.id) ? [selected, ...list.filter((i) => i.id !== selected.id)] : list;
+    for (const i of ordered) {
+      const p = map.project([i.lat, i.lng], z);
+      const hit = kept.find((k) => Math.abs(k.x - p.x) < cw && Math.abs(k.y - p.y) < ch);
+      if (hit) {
+        hit.g.n++;
+        continue;
+      }
+      kept.push({ x: p.x, y: p.y, g: { i, n: 1 } });
+    }
+    return kept.map((k) => k.g);
+  }
+
+  function pick(i: Installation) {
+    setSelected(i);
+    window.history.replaceState(null, "", `?home=${i.id}`);
+    setSheetOpen(false);
+    const map = mapRef.current;
+    if (!map) return;
+    const z = Math.max(map.getZoom(), 15);
+    const mobile = window.innerWidth < 1024;
+    const pt = map.project([i.lat, i.lng], z);
+    const target = map.unproject(mobile ? pt.add([0, 150]) : pt.subtract([300, 0]), z);
+    map.flyTo(target, z, { duration: 0.95, easeLinearity: 0.2 });
+  }
+
+  pickRef.current = pick;
+
+  function clearSel() {
+    setSelected(null);
+    if (window.location.search) window.history.replaceState(null, "", window.location.pathname);
+  }
+
+  const zoomBy = (d: number) => mapRef.current?.setZoom((mapRef.current?.getZoom() || 11) + d);
+
+  const Filters = (
+    <div className="space-y-3">
+      <div className="ks-seg" role="tablist" aria-label="Region">
+        {REGIONS.map((r) => (
+          <button
+            key={r}
+            role="tab"
+            aria-selected={region === r}
+            onClick={() => setRegion(r)}
+            className={region === r ? "is-on" : ""}
+          >
+            {r}
+          </button>
+        ))}
+      </div>
+      <div className="flex gap-1 rounded-[14px] bg-[#EDF0F4] p-1">
+        {SIZES.map((s) => (
+          <button
+            key={s.key}
+            onClick={() => setSize(s.key)}
+            className={`ks-chip ${size === s.key ? "is-on" : ""}`}
+          >
+            {s.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
+  const Stats = (
+    <dl className="grid grid-cols-3">
+      <div className="py-4 pr-3">
+        <dt className="ks-label">Homes</dt>
+        <dd className="ks-num">{stats.homes}</dd>
+      </div>
+      <div className="py-4 px-3">
+        <dt className="ks-label">Capacity</dt>
+        <dd className="ks-num">
+          {stats.kw}
+          <small> kW</small>
+        </dd>
+      </div>
+      <div className="py-4 pl-3">
+        <dt className="ks-label">Saved / yr</dt>
+        <dd className="ks-num">
+          {(stats.saving / 100000).toFixed(1)}
+          <small> L</small>
+        </dd>
+      </div>
+    </dl>
+  );
+
+  const List = (
+    <ul className="divide-y divide-[#EEF0F4]">
+      {visible.map((i) => (
+        <li key={i.id}>
+          <button
+            onClick={() => pick(i)}
+            onMouseEnter={() => setHovered(i.id)}
+            onMouseLeave={() => setHovered(null)}
+            className={`ks-row ${selected?.id === i.id ? "is-on" : ""}`}
+          >
+            <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-lg bg-[#F4F6F9]">
+              <Image src={i.photo} alt="" fill sizes="48px" className="object-cover" />
+            </span>
+            <span className="min-w-0 flex-1 text-left">
+              <span className="flex items-center gap-2">
+                <span className="truncate font-semibold text-[15px] text-[#0B1B33]">{i.area}</span>
+                {isNew(i.installed) && <span className="ks-new">New</span>}
+              </span>
+              <span className="block text-[13px] text-[#6B7486]">
+                {i.region} · {monthLabel(i.installed)}
+              </span>
+            </span>
+            <span className="ks-kw">{i.kw} kW</span>
+          </button>
+        </li>
+      ))}
+      {!visible.length && (
+        <li className="py-10 text-center text-sm text-[#6B7486]">No homes match these filters yet.</li>
+      )}
+    </ul>
+  );
+
+  return (
+    <div className="ks-root fixed inset-0 bg-[#F4F6F9] text-[#0B1B33]">
+      {/* Desktop side panel */}
+      <aside className="ks-panel hidden lg:flex absolute left-4 top-4 bottom-4 z-[700] w-[400px] flex-col overflow-hidden">
+        <div className="px-7 pt-6">
+          <div className="flex items-center justify-between">
+            <Link href="/" aria-label="Kailash Solar home">
+              <Image src={logo} alt="Kailash Solar" height={40} className="h-10 w-auto" priority />
+            </Link>
+            <Link href="/" className="ks-back" aria-label="Back to website">
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
+          </div>
+          <p className="mt-9 ks-live"><i /> Live map · installed homes</p>
+          <h1 className="mt-3 font-montserrat text-[27px] leading-[1.15] font-extrabold tracking-[-0.025em] text-[#0B1B33]">
+            Meerut runs on
+            <br />
+            <span className="text-[#133B76]">Kailash Solar.</span>
+          </h1>
+          <p className="mt-3 text-[14.5px] leading-relaxed text-[#6B7486]">
+            Meerut&apos;s No.1 solar company. {INSTALLATIONS.length}+ homes powered across Meerut, Modipuram &amp; Modinagar. Tap any home to see it.
+          </p>
+          <div className="mt-6">{Stats}</div>
+          <div className="mt-5">{Filters}</div>
+        </div>
+        <div className="mt-4 flex-1 overflow-y-auto px-4 pb-4">{List}</div>
+        <div className="border-t px-6 py-4">
+          <Link href="/book-visit" className="ks-cta w-full">
+            Book a free site visit <ArrowUpRight className="h-4 w-4" />
+          </Link>
+        </div>
+      </aside>
+
+      {/* Map */}
+      <div className="absolute inset-0">
+        <div ref={mapEl} className="absolute inset-0 ks-map" />
+
+        {/* Mobile top bar */}
+        <div className="lg:hidden absolute left-3 right-3 top-3 z-[500] flex items-center gap-2">
+          <Link href="/" aria-label="Back" className="ks-round">
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
+          <div className="flex-1 rounded-full bg-white/95 px-4 py-2.5 backdrop-blur">
+            <p className="text-[13px] font-semibold leading-tight">
+              <span className="text-[#133B76]">{stats.homes} homes</span> <span className="text-[#6B7A93]">powered ·</span>{" "}
+              <span className="text-[#133B76]">{stats.kw} kW</span>
+            </p>
+          </div>
+        </div>
+
+        {/* Zoom + legend (desktop) */}
+        <div className="absolute right-4 top-4 z-[500] hidden lg:flex flex-col overflow-hidden rounded-2xl bg-white">
+          <button onClick={() => zoomBy(1)} className="ks-zoom" aria-label="Zoom in"><Plus className="h-4 w-4" /></button>
+          <button onClick={() => zoomBy(-1)} className="ks-zoom" aria-label="Zoom out"><Minus className="h-4 w-4" /></button>
+        </div>
+        <div className="absolute left-[432px] top-4 z-[500] hidden lg:flex items-center gap-4 rounded-full bg-white/95 px-4 py-2 text-[12px] font-medium text-[#3D4F6B] backdrop-blur">
+          <span className="flex items-center gap-1.5"><i className="ks-lg-zone" /> Kailash service area</span>
+          <span className="flex items-center gap-1.5"><i className="ks-lg-mark" dangerouslySetInnerHTML={{ __html: MARK }} /> Installed home</span>
+         
+        </div>
+
+
+
+        {/* Selected card — desktop floating */}
+        {selected && (
+          <div className="hidden lg:block absolute left-[432px] bottom-4 z-[600] w-[360px] ks-enter">
+            <InstallCard i={selected} onClose={clearSel} />
+          </div>
+        )}
+
+        {/* Mobile bottom sheet */}
+        <div className="lg:hidden absolute inset-x-0 bottom-0 z-[600]">
+          {selected ? (
+            <div className="px-3 pb-3 ks-enter">
+              <InstallCard i={selected} onClose={clearSel} />
+            </div>
+          ) : (
+            <div
+              className={`ks-sheet ${sheetOpen ? "is-open" : ""}`}
+              style={{ paddingBottom: "max(16px, env(safe-area-inset-bottom))" }}
+            >
+              <button
+                onClick={() => setSheetOpen((o) => !o)}
+                className="mx-auto mb-3 block h-1.5 w-10 rounded-full bg-[#D5DAE3]"
+                aria-label={sheetOpen ? "Collapse list" : "Expand list"}
+              />
+              <div className="px-5">
+                <p className="ks-live"><i /> Live map · installed homes</p>
+                <h1 className="mt-2 font-montserrat text-[21px] leading-[1.15] font-extrabold tracking-[-0.02em] text-[#0B1B33]">
+                  Meerut runs on <span className="whitespace-nowrap text-[#133B76]">Kailash Solar.</span>
+                </h1>
+                <div className="mt-4">{Filters}</div>
+              </div>
+              <div className={`overflow-y-auto px-2 transition-[max-height] duration-300 ${sheetOpen ? "max-h-[45vh] mt-3" : "max-h-0"}`}>
+                {List}
+              </div>
+              <div className="px-5 mt-4 flex gap-2">
+                <button onClick={() => setSheetOpen((o) => !o)} className="ks-ghost flex-1">
+                  {sheetOpen ? "Show map" : `See all ${visible.length} homes`}
+                </button>
+                <Link href="/book-visit" className="ks-cta flex-1">Book visit</Link>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <style jsx global>{`
+        .ks-root { font-feature-settings: "tnum" 1; }
+        .ks-map { background: #F4F5F7; }
+        .ks-panel { background: rgba(255,255,255,.97); border-radius: 28px; backdrop-filter: blur(12px); }
+        .ks-tiles { filter: grayscale(1) contrast(1.02) brightness(1.02); }
+        .ks-map .leaflet-control-attribution { background: rgba(255,255,255,.8); font-size: 10px; border-radius: 6px 0 0 0; }
+        .leaflet-container { font-family: Inter, sans-serif; }
+        .leaflet-bar, .leaflet-control { box-shadow: none !important; }
+        .ks-icon { background: none; }
+
+        .ks-eyebrow { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 700; color: ${NAVY}; }
+        .ks-back { background: #F4F6F9; height: 36px; width: 36px; border-radius: 999px; display: grid; place-items: center; color: #566074; transition: all .15s; }
+        .ks-back:hover { color: ${NAVY}; }
+        .ks-live { display: inline-flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 600; color: #566074; }
+        .ks-live i { width: 8px; height: 8px; border-radius: 999px; background: ${YELLOW}; }
+        @keyframes ks-blink { 50% { outline-color: rgba(255,194,14,.05); } }
+        .ks-line { position: relative; white-space: nowrap; }
+        .ks-line::after { content: ""; position: absolute; left: 0; right: 4px; bottom: -4px; height: 3px; border-radius: 3px; background: ${YELLOW}; }
+        .ks-underline { background: linear-gradient(transparent 62%, ${YELLOW} 62%, ${YELLOW} 92%, transparent 92%); padding: 0 2px; }
+        .ks-label { font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: #8790A2; font-weight: 600; }
+        .ks-num { font-family: Montserrat, sans-serif; font-weight: 800; font-size: 26px; letter-spacing: -.02em; color: ${NAVY}; line-height: 1.1; margin-top: 4px; }
+        .ks-num small { font-size: 14px; font-weight: 700; color: #8790A2; }
+
+        .ks-seg { display: grid; grid-template-columns: repeat(4, 1fr); background: #EDF0F4; border-radius: 12px; padding: 3px; }
+        .ks-seg button { font-size: 13px; font-weight: 600; color: #566074; padding: 8px 0; border-radius: 9px; transition: background .2s, color .2s; }
+        .ks-seg button.is-on { background: ${NAVY}; color: #fff; }
+        .ks-chip { border: 0; flex: 1; background: transparent !important; white-space: nowrap; font-size: 13px; font-weight: 600; color: #3E4859; padding: 7px 0; border-radius: 999px; background: #fff; transition: all .15s; }
+        .ks-chip:hover { filter: brightness(.97); }
+        .ks-chip.is-on { background: #fff !important; color: ${NAVY}; font-weight: 800; }
+
+        .ks-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 12px; transition: background .15s; }
+        .ks-row:hover { background: #F6F7FA; }
+        .ks-row.is-on { background: #F4F6F9; }
+        .ks-kw { font-family: Montserrat, sans-serif; font-weight: 800; font-size: 13px; color: ${NAVY}; background: #F4F6F9; padding: 4px 9px; border-radius: 8px; }
+        .ks-new { font-size: 10px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: #fff; background: ${YELLOW}; padding: 2px 6px; border-radius: 5px; }
+
+        .ks-cta { display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: ${NAVY}; color: #fff; font-weight: 700; font-size: 15px; height: 48px; padding: 0 20px; border-radius: 14px; transition: background .15s, transform .1s; }
+        .ks-cta:hover { background: #0f3060; }
+        .ks-cta:active { transform: scale(.98); }
+        .ks-ghost { background: #F4F6F9 !important; height: 48px; border-radius: 14px; font-weight: 700; font-size: 15px; color: #0B1B33; background: #fff; }
+        .ks-round { background: #fff; height: 44px; width: 44px; border-radius: 999px; display: grid; place-items: center; background: rgba(255,255,255,.95); color: #0B1B33; }
+        .ks-zoom { height: 40px; width: 40px; display: grid; place-items: center; color: #0B1B33; }
+        .ks-zoom:hover { background: #F6F7FA; }
+        .ks-dot { width: 9px; height: 9px; border-radius: 999px; display: inline-block; }
+
+        .ks-sheet { background: #fff; border-radius: 22px 22px 0 0; padding-top: 10px; }
+
+        /* Coverage zones + name tags */
+        .ks-zone { cursor: pointer; transition: fill-opacity .25s, stroke-opacity .25s; animation: ks-fadein .9s ease-out both; }
+        .ks-lg-zone { width: 13px; height: 13px; border-radius: 999px; background: rgba(255,194,14,.35); display: inline-block; }
+        .ks-dot-new { background: ${YELLOW}; position: relative; }
+        .ks-dot-new::after { content: ""; position: absolute; inset: -4px; border-radius: 999px; background: rgba(255,194,14,.3); z-index: -1; }
+        .ks-tag { position: absolute; transform: translate(8px, -50%); display: flex; flex-direction: column; align-items: flex-start; gap: 1px; background: #fff; color: #0B1B33; padding: 7px 12px; border-radius: 12px; white-space: nowrap; cursor: pointer; animation: ks-tagin .5s .35s cubic-bezier(.2,.8,.2,1) both; transition: transform .2s, border-color .2s; }
+        .ks-tag:hover, .ks-tag.is-active { transform: translate(11px, -50%); }
+        .ks-tag-name { display: flex; align-items: center; gap: 6px; font: 800 13.5px Montserrat, sans-serif; color: ${NAVY}; }
+        .ks-tag-name i { width: 16px; height: 15px; display: block; }
+        .ks-tag-meta { display: flex; align-items: center; gap: 6px; font: 500 11.5px Inter, sans-serif; color: #6B7486; }
+        .ks-tag-meta b { color: ${NAVY}; font-weight: 800; }
+        .ks-tag-meta em { width: 3px; height: 3px; border-radius: 9px; background: #C5CCD8; }
+        .ks-mini { position: absolute; width: 22px; height: 21px; margin: -10.5px 0 0 -11px; display: block; cursor: pointer; transition: transform .2s cubic-bezier(.2,.8,.2,1); animation: ks-markin .7s cubic-bezier(.22,.9,.3,1) both; }
+        .ks-mini:hover, .ks-mini.is-sel { transform: scale(1.25); }
+        .ks-mini svg, .ks-pin i svg, .ks-tag-name i svg, .ks-area-d svg { position: relative; display: block; width: 100%; height: 100%; }
+
+        .ks-tag-kw { display: inline-flex; gap: 3px; }
+        @media (max-width: 1023px) {
+          .ks-tag { padding: 5px 9px; border-radius: 10px; }
+        .ks-tag-name { display: flex; align-items: center; gap: 6px; font: 800 13.5px Montserrat, sans-serif; color: ${NAVY}; }
+        .ks-tag-name i { width: 16px; height: 15px; display: block; }
+          .ks-tag-meta { font-size: 10.5px; }
+          .ks-tag-meta em, .ks-tag-kw { display: none; }
+        }
+        @keyframes ks-tagin { from { opacity: 0; transform: translate(20px, -50%); } to { opacity: 1; transform: translate(8px, -50%); } }
+        @keyframes ks-popin { from { transform: scale(0); } to { transform: scale(1); } }
+        @keyframes ks-markin { from { opacity: 0; transform: translateY(4px) scale(.9); } to { opacity: 1; transform: none; } }
+        @keyframes ks-fadein { from { opacity: 0; } to { opacity: 1; } }
+
+        /* Region bubbles */
+        .ks-reg { position: absolute; transform: translate(-50%, -50%); display: flex; flex-direction: column; align-items: center; cursor: pointer; }
+        .ks-reg-c { display: grid; place-items: center; border-radius: 999px; background: ${NAVY}; color: ${YELLOW}; font: 800 18px Montserrat, sans-serif; transition: transform .25s cubic-bezier(.2,.8,.2,1), outline-width .25s; }
+        .ks-reg:hover .ks-reg-c, .ks-reg.is-active .ks-reg-c { transform: scale(1.08); }
+        .ks-reg-t { margin-top: 8px; display: flex; gap: 6px; align-items: baseline; background: #fff; border-radius: 999px; padding: 3px 10px; font: 700 12.5px Inter, sans-serif; color: #0B1B33; white-space: nowrap; }
+        .ks-reg-t b { font-weight: 700; color: ${NAVY}; }
+
+        /* Area pills */
+        .ks-area { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 7px; background: #fff; border-radius: 999px; padding: 5px 6px 5px 9px; white-space: nowrap; cursor: pointer; transition: transform .2s, border-color .2s; }
+        .ks-area:hover, .ks-area.is-active { transform: translate(-50%, -50%) scale(1.04); }
+        .ks-area-d { width: 16px; height: 15px; display: block; position: relative; }
+
+        .ks-area-t { font: 600 12.5px Inter, sans-serif; color: #0B1B33; }
+        .ks-area-n { font: 800 11px Montserrat, sans-serif; color: #fff; background: ${NAVY}; border-radius: 999px; padding: 2px 7px; }
+
+        /* Home dots */
+        .ks-pin { position: absolute; transform: translate(-14px, -50%); display: flex; align-items: center; gap: 6px; cursor: pointer; }
+        .ks-pin i { position: relative; width: 28px; height: 26px; flex: none; display: block; transition: transform .2s cubic-bezier(.2,.8,.2,1); }
+        .ks-pin span { font: 600 12px Inter, sans-serif; color: #0B1B33; background: #fff; padding: 3px 8px; border-radius: 8px; white-space: nowrap; }
+
+        .ks-pin:hover i, .ks-pin.is-hover i { transform: scale(1.2); }
+        .ks-pin.is-selected i { transform: scale(1.35); }
+        .ks-pin.is-selected span { background: ${NAVY}; color: #fff; }
+        @keyframes ks-pulse { 0% { transform: scale(.8); opacity: .8; } 100% { transform: scale(2.2); opacity: 0; } }
+
+        .ks-lg-mark { width: 16px; height: 15px; display: inline-block; position: relative; }
+        .ks-lg-mark svg { width: 100%; height: 100%; display: block; position: relative; }
+
+        .ks-enter { animation: ks-in .28s cubic-bezier(.2,.8,.2,1); }
+        @keyframes ks-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { scrollbar-width: none; }
+        @media (prefers-reduced-motion: reduce) { .ks-pin.is-new::after, .ks-enter { animation: none; } }
+      `}</style>
+    </div>
+  );
+}
+
+function InstallCard({ i, onClose }: { i: Installation; onClose: () => void }) {
+  const [copied, setCopied] = useState(false);
+  async function share() {
+    const url = `${window.location.origin}/our-installations?home=${i.id}`;
+    const text = `${i.kw} kW rooftop solar installed by Kailash Solar in ${i.area}`;
+    try {
+      if (navigator.share) await navigator.share({ title: "Kailash Solar", text, url });
+      else {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+        setTimeout(() => setCopied(false), 1600);
+      }
+    } catch {}
+  }
+  return (
+    <article className="overflow-hidden rounded-[22px] bg-white">
+      <div className="relative aspect-[16/9] bg-[#F4F6F9]">
+        <Image src={i.photo} alt={`${i.kw} kW rooftop solar in ${i.area}`} fill sizes="360px" className="object-cover" />
+        <div className="absolute left-3 top-3 flex gap-1.5">
+          <span className="rounded-lg bg-[#FFC20E] px-2.5 py-1 font-montserrat text-[13px] font-extrabold text-white">
+            {i.kw} kW
+          </span>
+          {isNew(i.installed) && (
+            <span className="rounded-lg bg-white px-2 py-1 text-[11px] font-extrabold uppercase tracking-wider text-[#133B76]">
+              New
+            </span>
+          )}
+        </div>
+        <div className="absolute right-3 top-3 flex gap-1.5">
+          <button onClick={share} aria-label="Share this home" className="grid h-9 w-9 place-items-center rounded-full bg-white/95 text-[#0B1B33]">
+            {copied ? <Check className="h-4 w-4" /> : <Share2 className="h-4 w-4" />}
+          </button>
+          <button onClick={onClose} aria-label="Close" className="grid h-9 w-9 place-items-center rounded-full bg-white/95 text-[#0B1B33]">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+      <div className="p-5">
+        <p className="text-[12px] font-semibold uppercase tracking-[.1em] text-[#8790A2]">
+          {i.region} · {i.type}
+        </p>
+        <h2 className="mt-1 font-montserrat text-[22px] font-extrabold leading-tight tracking-[-0.01em]">
+          {i.kw} kW home in {i.area}
+        </h2>
+        <dl className="mt-4 grid grid-cols-2 gap-x-4 gap-y-3 pt-4">
+          <Fact k="Installed" v={monthLabel(i.installed)} />
+          <Fact k="Panels" v={`${panelsFor(i.kw)} × 545 W`} />
+          <Fact k="Saves about" v={`${inr(yearlySavingFor(i.kw))}/yr`} />
+          <Fact k="Subsidy" v={inr(subsidyFor(i.kw))} accent />
+        </dl>
+        <div className="mt-5 flex gap-2">
+          <Link href="/book-visit" className="ks-cta flex-1 !h-12 !text-[14px]">
+            Get this in {i.area.split(" ")[0]} <ArrowUpRight className="h-4 w-4" />
+          </Link>
+          <a href="tel:+918999999654" aria-label="Call Kailash Solar" className="grid h-12 w-12 place-items-center rounded-[14px] text-[#0B1B33]">
+            <Phone className="h-5 w-5" />
+          </a>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function Fact({ k, v, accent }: { k: string; v: string; accent?: boolean }) {
+  return (
+    <div>
+      <dt className="text-[12px] text-[#8790A2]">{k}</dt>
+      <dd className={`mt-0.5 text-[15px] font-bold text-[#0B1B33]`}>{v}</dd>
+    </div>
+  );
+}
