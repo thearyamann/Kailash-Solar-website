@@ -650,7 +650,7 @@ export default function InstallationsExplorer() {
         </div>
 
         {focus && !selected && (
-          <div className="ks-focus ks-enter" key={focus.kind + focus.place}>
+          <div className={`ks-focus ks-enter ${sheet === 2 ? "ks-focus-hide" : ""}`} key={focus.kind + focus.place}>
             <button onClick={() => setFocus(null)} aria-label="Close" className="ks-focus-x"><X className="h-3.5 w-3.5" /></button>
             {focus.kind === "homes" && (
               <div className="flex items-center gap-3">
@@ -926,6 +926,7 @@ export default function InstallationsExplorer() {
         .ks-focus-chips::-webkit-scrollbar { display: none; }
         .ks-focus-chips button { flex: none; height: 32px; padding: 0 12px; border-radius: 999px; background: #EDF0F4; color: #0B1B33; font-weight: 600; font-size: 12.5px; white-space: nowrap; }
         .ks-focus-chips button:active { background: #E2E7EE; }
+        @media (max-width: 1023px) { .ks-focus-hide { display: none; } }
         .ks-enter { animation: ks-in .28s cubic-bezier(.2,.8,.2,1); }
         @keyframes ks-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
         .no-scrollbar::-webkit-scrollbar { display: none; }
