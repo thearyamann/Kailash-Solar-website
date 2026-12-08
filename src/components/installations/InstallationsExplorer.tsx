@@ -6,7 +6,7 @@ import Image from "next/image";
 import logo from "@/assets/kailash-logo.png";
 import type { Map as LMap, LayerGroup, Circle } from "leaflet";
 import "leaflet/dist/leaflet.css";
-import { ArrowLeft, ArrowUpRight, Phone, X, Plus, Minus, Share2, Check } from "lucide-react";
+import { ArrowLeft, ArrowUpRight, Phone, X, Plus, Minus, Share2, Check, Search, LocateFixed, MapPin } from "lucide-react";
 import {
   INSTALLATIONS,
   type Installation,
@@ -74,6 +74,10 @@ export default function InstallationsExplorer() {
     setSheet(next ? 2 : 1);
   };
   const touchY = useRef<number | null>(null);
+  const [q, setQ] = useState("");
+  const [qOpen, setQOpen] = useState(false);
+  const [focus, setFocus] = useState<{ title: string; n: number; near?: string[] } | null>(null);
+  const meRef = useRef<import("leaflet").Marker | null>(null);
   const [ready, setReady] = useState(false);
   const tier = zoom < REGION_ZOOM ? 0 : zoom < AREA_ZOOM ? 1 : 2;
   const density = tier === 1 ? 0 : Math.round(zoom * 2);
@@ -338,6 +342,64 @@ export default function InstallationsExplorer() {
     return kept.map((k) => k.g);
   }
 
+  const AREAS = useMemo(() => {
+    const m = new Map<string, { area: string; region: Region; n: number; lat: number; lng: number }>();
+    INSTALLATIONS.forEach((i) => {
+      const a = m.get(i.area) || { area: i.area, region: i.region, n: 0, lat: 0, lng: 0 };
+      a.n++;
+      a.lat += i.lat;
+      a.lng += i.lng;
+      m.set(i.area, a);
+    });
+    return Array.from(m.values()).map((a) => ({ ...a, lat: a.lat / a.n, lng: a.lng / a.n })).sort((a, b) => b.n - a.n);
+  }, []);
+
+  function km(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+    return Math.hypot((a.lat - b.lat) * 110.6, (a.lng - b.lng) * 97.4);
+  }
+
+  function chooseArea(area: string) {
+    const a = AREAS.find((x) => x.area === area);
+    if (!a) return;
+    setQ(area);
+    setQOpen(false);
+    clearSel();
+    if (region !== "All" && region !== a.region) setRegion("All");
+    const near = AREAS.filter((x) => x.area !== area && km(x, a) < 3.5).slice(0, 3).map((x) => x.area);
+    setFocus({ title: `${a.n} Kailash home${a.n > 1 ? "s" : ""} in ${area}`, n: a.n, near });
+    setTimeout(() => flyArea(area, 15.4), region !== "All" && region !== a.region ? 350 : 0);
+    if (window.innerWidth < 1024) setSheet(0);
+  }
+
+  function locateMe() {
+    if (!navigator.geolocation) return;
+    navigator.geolocation.getCurrentPosition(
+      (p) => {
+        const L = LRef.current, map = mapRef.current;
+        if (!L || !map) return;
+        const me = { lat: p.coords.latitude, lng: p.coords.longitude };
+        meRef.current?.remove();
+        meRef.current = L.marker([me.lat, me.lng], {
+          icon: L.divIcon({ html: '<span class="ks-me"></span>', className: "ks-icon", iconSize: [0, 0] }),
+          interactive: false,
+          zIndexOffset: 2000,
+        }).addTo(map);
+        const n = INSTALLATIONS.filter((i) => km(i, me) <= 2).length;
+        const near = AREAS.filter((a) => km(a, me) < 3).slice(0, 3).map((a) => a.area);
+        setFocus(
+          n
+            ? { title: `${n} Kailash home${n > 1 ? "s" : ""} within 2 km of you`, n, near }
+            : { title: "Kailash installs in your area too", n: 0, near },
+        );
+        clearSel();
+        if (window.innerWidth < 1024) setSheet(0);
+        map.flyTo([me.lat, me.lng], n ? 14.6 : 13, { duration: 1, easeLinearity: 0.2 });
+      },
+      () => setFocus({ title: "Location is off. Type your colony instead.", n: 0 }),
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 },
+    );
+  }
+
   function flyArea(area: string, maxZoom: number) {
     const L = LRef.current, map = mapRef.current;
     if (!L || !map) return;
@@ -379,6 +441,62 @@ export default function InstallationsExplorer() {
   }
 
   const zoomBy = (d: number) => mapRef.current?.setZoom((mapRef.current?.getZoom() || 11) + d);
+
+  const matches = q.trim()
+    ? AREAS.filter((a) => a.area.toLowerCase().includes(q.trim().toLowerCase()) || a.region.toLowerCase().includes(q.trim().toLowerCase())).slice(0, 6)
+    : AREAS.slice(0, 6);
+
+  const SearchBox = (
+    <div className="relative">
+      <div className="flex gap-2">
+        <label className="ks-search min-w-0 flex-1">
+          <Search className="h-4 w-4 shrink-0 text-[#8790A2]" />
+          <input
+            value={q}
+            onChange={(e) => {
+              setQ(e.target.value);
+              setQOpen(true);
+            }}
+            onFocus={() => {
+              setQOpen(true);
+              if (window.innerWidth < 1024) setSheet(1);
+            }}
+            onBlur={() => setTimeout(() => setQOpen(false), 150)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && matches[0]) chooseArea(matches[0].area);
+            }}
+            placeholder="Find your colony"
+            aria-label="Find your colony"
+            enterKeyHint="search"
+          />
+          {q && (
+            <button onMouseDown={(e) => e.preventDefault()} onClick={() => { setQ(""); setFocus(null); }} aria-label="Clear" className="text-[#8790A2]">
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </label>
+        <button onClick={locateMe} className="ks-near" aria-label="Show homes near me">
+          <LocateFixed className="h-4 w-4" /> <span>Near me</span>
+        </button>
+      </div>
+      {qOpen && matches.length > 0 && (
+        <ul className="ks-suggest">
+          {matches.map((a) => (
+            <li key={a.area}>
+              <button onMouseDown={(e) => e.preventDefault()} onClick={() => chooseArea(a.area)}>
+                <MapPin className="h-4 w-4 shrink-0 text-[#133B76]" />
+                <span className="min-w-0 flex-1 truncate text-left"><b>{a.area}</b> <em>{a.region}</em></span>
+                <span className="ks-suggest-n">{a.n} homes</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {qOpen && q.trim() && matches.length === 0 && (
+        <div className="ks-suggest px-4 py-3 text-[13px] text-[#6B7486]">No homes listed there yet. Kailash still installs across Meerut. <Link href="/book-visit" className="font-bold text-[#133B76]">Book a visit</Link></div>
+      )}
+    </div>
+  );
 
   const Filters = (
     <div className="space-y-3">
@@ -487,7 +605,8 @@ export default function InstallationsExplorer() {
             Meerut&apos;s No.1 solar company. {INSTALLATIONS.length}+ homes powered across Meerut, Modipuram &amp; Modinagar. Tap any home to see it.
           </p>
           <div className="mt-6">{Stats}</div>
-          <div className="mt-5">{Filters}</div>
+          <div className="mt-5">{SearchBox}</div>
+          <div className="mt-3">{Filters}</div>
         </div>
         <div className="mt-4 flex-1 overflow-y-auto px-4 pb-4">{List}</div>
         <div className="border-t px-6 py-4">
@@ -513,6 +632,20 @@ export default function InstallationsExplorer() {
             </p>
           </div>
         </div>
+
+        {focus && !selected && (
+          <div className="ks-focus ks-enter">
+            <MapPin className="h-4 w-4 shrink-0 text-[#133B76]" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[13.5px] font-bold text-[#0B1B33]">{focus.title}</p>
+              {focus.near && focus.near.length > 0 && (
+                <p className="truncate text-[12px] text-[#6B7486]">Also nearby: {focus.near.join(", ")}</p>
+              )}
+            </div>
+            <Link href="/book-visit" className="ks-focus-cta">Book visit</Link>
+            <button onClick={() => setFocus(null)} aria-label="Close" className="text-[#8790A2]"><X className="h-4 w-4" /></button>
+          </div>
+        )}
 
         {/* Zoom + legend (desktop) */}
         <div className="absolute right-4 top-4 z-[500] hidden lg:flex flex-col overflow-hidden rounded-2xl bg-white">
@@ -566,7 +699,8 @@ export default function InstallationsExplorer() {
                   <h1 className="mt-2 font-montserrat text-[21px] leading-[1.15] font-extrabold tracking-[-0.02em] text-[#0B1B33]">
                     Meerut runs on <span className="whitespace-nowrap text-[#133B76]">Kailash Solar.</span>
                   </h1>
-                  <div className="mt-4">{Filters}</div>
+                  <div className="mt-3.5">{SearchBox}</div>
+                  <div className="mt-3">{Filters}</div>
                 </div>
               </div>
               <div className={`ks-sheet-list overflow-y-auto overscroll-contain px-2 transition-[max-height,margin] duration-300 ease-out ${sheet === 2 ? "mt-3 max-h-[42vh]" : "max-h-0"}`}>
@@ -690,6 +824,21 @@ export default function InstallationsExplorer() {
         .ks-lg-mark { width: 16px; height: 15px; display: inline-block; position: relative; }
         .ks-lg-mark svg { width: 100%; height: 100%; display: block; position: relative; }
 
+        .ks-search { display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 14px; border-radius: 14px; background: #EDF0F4; }
+        .ks-search input { flex: 1; min-width: 0; background: transparent; outline: none; font-size: 16px; color: #0B1B33; }
+        .ks-search input::placeholder { color: #8790A2; }
+        .ks-near { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 46px; padding: 0 12px; border-radius: 14px; background: #EDF0F4; color: ${NAVY}; font-weight: 700; font-size: 13.5px; white-space: nowrap; }
+        .ks-near:active { transform: scale(.97); }
+        .ks-suggest { position: absolute; left: 0; right: 0; top: 52px; z-index: 20; background: #fff; border-radius: 16px; padding: 6px; outline: 1px solid #E8ECF2; }
+        .ks-suggest button { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 10px; border-radius: 10px; font-size: 14px; color: #0B1B33; }
+        .ks-suggest button:hover { background: #F4F6F9; }
+        .ks-suggest em { font-style: normal; color: #8790A2; font-size: 12.5px; margin-left: 4px; }
+        .ks-suggest-n { font-size: 12px; font-weight: 700; color: ${NAVY}; }
+        .ks-focus { position: absolute; z-index: 650; left: 12px; right: 12px; top: 64px; display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 16px; padding: 10px 12px; }
+        @media (min-width: 1024px) { .ks-focus { left: 432px; right: auto; top: 64px; max-width: 460px; } }
+        .ks-focus-cta { height: 34px; padding: 0 12px; display: inline-flex; align-items: center; border-radius: 10px; background: ${NAVY}; color: #fff; font-weight: 700; font-size: 13px; white-space: nowrap; }
+        .ks-me { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px; border-radius: 999px; background: ${NAVY}; }
+        .ks-me::after { content: ""; position: absolute; inset: -10px; border-radius: 999px; background: rgba(19,59,118,.18); animation: ks-pulse 2s ease-out infinite; }
         .ks-enter { animation: ks-in .28s cubic-bezier(.2,.8,.2,1); }
         @keyframes ks-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
         .no-scrollbar::-webkit-scrollbar { display: none; }
