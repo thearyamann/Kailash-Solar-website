@@ -84,7 +84,7 @@ export default function InstallationsExplorer() {
   const touchY = useRef<number | null>(null);
   const [q, setQ] = useState("");
   const [qOpen, setQOpen] = useState(false);
-  const [focus, setFocus] = useState<{ kind: "homes" | "first" | "far" | "off"; n: number; place: string; near?: string[]; nearest?: { area: string; km: number; n: number } } | null>(null);
+  const [focus, setFocus] = useState<{ kind: "start" | "homes" | "first" | "far" | "off"; n: number; place: string; near?: string[]; nearest?: { area: string; km: number; n: number } } | null>(null);
   const meRef = useRef<import("leaflet").Marker | null>(null);
   const chooseAreaRef = useRef<(a: string) => void>(() => {});
   const [ready, setReady] = useState(false);
@@ -172,6 +172,7 @@ export default function InstallationsExplorer() {
       if (hit) setTimeout(() => pick(hit), 50);
       const areaQ = new URLSearchParams(window.location.search).get("area");
       if (!hit && areaQ) setTimeout(() => chooseAreaRef.current(areaQ), 300);
+      if (!hit && !areaQ) setTimeout(() => setFocus((f) => f ?? { kind: "start", n: 0, place: "" }), 1400);
     })();
     return () => {
       cancelled = true;
@@ -626,7 +627,7 @@ export default function InstallationsExplorer() {
         <div className="mt-4 flex-1 overflow-y-auto px-4 pb-4">{List}</div>
         <div className="border-t px-6 py-4">
           <Link href="/book-visit" className="ks-cta w-full">
-            Book a free site visit <ArrowUpRight className="h-4 w-4" />
+            Book free visit now <ArrowUpRight className="h-4 w-4" />
           </Link>
         </div>
       </aside>
@@ -658,7 +659,7 @@ export default function InstallationsExplorer() {
                   <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">Kailash homes <span className="text-[#133B76]">{focus.place}</span></p>
                   {focus.near && focus.near.length > 0 && <p className="mt-0.5 truncate text-[12px] text-[#6B7486]">Nearby: {focus.near.join(" · ")}</p>}
                 </div>
-                <Link href="/book-visit" className="ks-focus-cta">Book visit</Link>
+                <Link href="/book-visit" className="ks-focus-cta">Book free visit now</Link>
               </div>
             )}
             {focus.kind === "first" && focus.nearest && (
@@ -674,7 +675,7 @@ export default function InstallationsExplorer() {
                 </div>
                 <div className="mt-2.5 flex gap-2">
                   <button onClick={() => chooseArea(focus.nearest!.area)} className="ks-focus-ghost flex-1">Show {focus.nearest.area}</button>
-                  <Link href="/book-visit" className="ks-focus-cta flex-1 justify-center">Book visit</Link>
+                  <Link href="/book-visit" className="ks-focus-cta flex-1 justify-center">Book free visit now</Link>
                 </div>
               </div>
             )}
@@ -685,17 +686,28 @@ export default function InstallationsExplorer() {
                   <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">We still come to you</p>
                   <p className="mt-0.5 text-[12px] text-[#6B7486]">Book a free visit and our team will check your roof.</p>
                 </div>
-                <Link href="/book-visit" className="ks-focus-cta">Book visit</Link>
+                <Link href="/book-visit" className="ks-focus-cta">Book free visit now</Link>
               </div>
             )}
-            {focus.kind === "off" && (
+            {(focus.kind === "off" || focus.kind === "start") && (
               <div>
                 <div className="flex items-center gap-3">
-                  <div className="ks-focus-n"><LocateFixed className="h-5 w-5 text-[#8790A2]" /></div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">Location is off</p>
-                    <p className="mt-0.5 text-[12px] text-[#6B7486]">Pick your area to see Kailash homes near you.</p>
+                  <div className="ks-focus-n">
+                    {focus.kind === "start" ? <MapPin className="h-5 w-5 text-[#133B76]" /> : <LocateFixed className="h-5 w-5 text-[#8790A2]" />}
                   </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">
+                      {focus.kind === "start" ? "Find Kailash homes near you" : "Location is off"}
+                    </p>
+                    <p className="mt-0.5 text-[12px] text-[#6B7486]">
+                      {focus.kind === "start" ? "Pick your area, or use your location." : "Pick your area to see Kailash homes near you."}
+                    </p>
+                  </div>
+                  {focus.kind === "start" && (
+                    <button onClick={locateMe} className="ks-focus-cta" aria-label="Use my location">
+                      <LocateFixed className="mr-1.5 h-3.5 w-3.5" /> Near me
+                    </button>
+                  )}
                 </div>
                 <div className="ks-focus-chips">
                   {AREAS.slice(0, 6).map((a) => (
@@ -708,7 +720,7 @@ export default function InstallationsExplorer() {
         )}
 
         {/* Zoom + legend (desktop) */}
-        <div className={`ks-zoombox absolute right-3 z-[500] flex flex-col overflow-hidden rounded-2xl bg-white lg:right-4 lg:top-4 ${focus && !selected ? "top-[150px]" : "top-[68px]"}`}>
+        <div className={`ks-zoombox absolute right-3 z-[500] flex flex-col overflow-hidden rounded-2xl bg-white lg:right-4 lg:top-4 ${focus && !selected ? "hidden lg:flex" : "top-[68px]"}`}>
           <button onClick={() => zoomBy(1)} className="ks-zoom" aria-label="Zoom in"><Plus className="h-4 w-4" /></button>
           <button onClick={() => zoomBy(-1)} className="ks-zoom" aria-label="Zoom out"><Minus className="h-4 w-4" /></button>
         </div>
@@ -770,7 +782,7 @@ export default function InstallationsExplorer() {
                 <button onClick={() => setSheet(sheet === 2 ? 1 : 2)} className="ks-ghost flex-1">
                   {sheet === 2 ? "Show map" : `See all ${visible.length} homes`}
                 </button>
-                <Link href="/book-visit" className="ks-cta flex-1">Book visit</Link>
+                <Link href="/book-visit" className="ks-cta flex-1">Book free visit now</Link>
               </div>
             </div>
           )}
