@@ -84,7 +84,7 @@ export default function InstallationsExplorer() {
   const touchY = useRef<number | null>(null);
   const [q, setQ] = useState("");
   const [qOpen, setQOpen] = useState(false);
-  const [focus, setFocus] = useState<{ n: number; place: string; near?: string[]; msg?: string } | null>(null);
+  const [focus, setFocus] = useState<{ kind: "homes" | "first" | "far" | "off"; n: number; place: string; near?: string[]; nearest?: { area: string; km: number; n: number } } | null>(null);
   const meRef = useRef<import("leaflet").Marker | null>(null);
   const chooseAreaRef = useRef<(a: string) => void>(() => {});
   const [ready, setReady] = useState(false);
@@ -377,7 +377,7 @@ export default function InstallationsExplorer() {
     clearSel();
     if (region !== "All" && region !== a.region) setRegion("All");
     const near = AREAS.filter((x) => x.area !== area && km(x, a) < 3.5).slice(0, 3).map((x) => x.area);
-    setFocus({ n: a.n, place: `in ${area}`, near });
+    setFocus({ kind: "homes", n: a.n, place: `in ${area}`, near });
     setTimeout(() => flyArea(area, 15.4), region !== "All" && region !== a.region ? 350 : 0);
     if (window.innerWidth < 1024) setSheet(0);
   }
@@ -388,7 +388,7 @@ export default function InstallationsExplorer() {
   };
 
   function locateMe() {
-    if (!navigator.geolocation) return;
+    if (!navigator.geolocation) { setFocus({ kind: "off", n: 0, place: "" }); return; }
     navigator.geolocation.getCurrentPosition(
       (p) => {
         const L = LRef.current, map = mapRef.current;
@@ -402,12 +402,15 @@ export default function InstallationsExplorer() {
         }).addTo(map);
         const n = INSTALLATIONS.filter((i) => km(i, me) <= 2).length;
         const near = AREAS.filter((a) => km(a, me) < 3).slice(0, 3).map((a) => a.area);
-        setFocus(n ? { n, place: "within 2 km of you", near } : { n: 0, place: "", near, msg: "Kailash installs in your area too" });
+        const nearestA = AREAS.map((a) => ({ a, d: km(a, me) })).sort((x, y) => x.d - y.d)[0];
+        if (n) setFocus({ kind: "homes", n, place: "within 2 km of you", near });
+        else if (nearestA && nearestA.d < 25) setFocus({ kind: "first", n: 0, place: "", nearest: { area: nearestA.a.area, km: Math.round(nearestA.d * 10) / 10, n: nearestA.a.n } });
+        else setFocus({ kind: "far", n: 0, place: "" });
         clearSel();
         if (window.innerWidth < 1024) setSheet(0);
         map.flyTo([me.lat, me.lng], n ? 14.6 : 13, { duration: 1, easeLinearity: 0.2 });
       },
-      () => setFocus({ n: 0, place: "", msg: "Location is off. Type your colony instead." }),
+      () => { setFocus({ kind: "off", n: 0, place: "" }); if (window.innerWidth < 1024) setSheet(0); },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 600000 },
     );
   }
@@ -646,25 +649,61 @@ export default function InstallationsExplorer() {
         </div>
 
         {focus && !selected && (
-          <div className="ks-focus ks-enter">
-            {focus.n > 0 ? (
-              <div className="ks-focus-n">
-                <b>{focus.n}</b>
-                <span>{focus.n > 1 ? "homes" : "home"}</span>
-              </div>
-            ) : (
-              <div className="ks-focus-n"><MapPin className="h-5 w-5 text-[#133B76]" /></div>
-            )}
-            <div className="min-w-0 flex-1">
-              <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">
-                {focus.msg ?? <>Kailash homes <span className="text-[#133B76]">{focus.place}</span></>}
-              </p>
-              {focus.near && focus.near.length > 0 && (
-                <p className="mt-0.5 truncate text-[12px] text-[#6B7486]">Nearby: {focus.near.join(" · ")}</p>
-              )}
-            </div>
-            <Link href="/book-visit" className="ks-focus-cta">Book visit</Link>
+          <div className="ks-focus ks-enter" key={focus.kind + focus.place}>
             <button onClick={() => setFocus(null)} aria-label="Close" className="ks-focus-x"><X className="h-3.5 w-3.5" /></button>
+            {focus.kind === "homes" && (
+              <div className="flex items-center gap-3">
+                <div className="ks-focus-n"><b>{focus.n}</b><span>{focus.n > 1 ? "homes" : "home"}</span></div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">Kailash homes <span className="text-[#133B76]">{focus.place}</span></p>
+                  {focus.near && focus.near.length > 0 && <p className="mt-0.5 truncate text-[12px] text-[#6B7486]">Nearby: {focus.near.join(" · ")}</p>}
+                </div>
+                <Link href="/book-visit" className="ks-focus-cta">Book visit</Link>
+              </div>
+            )}
+            {focus.kind === "first" && focus.nearest && (
+              <div>
+                <div className="flex items-center gap-3">
+                  <div className="ks-focus-n" dangerouslySetInnerHTML={{ __html: `<i class="ks-focus-mark">${MARK}</i>` }} />
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">Be the first Kailash home here</p>
+                    <p className="mt-0.5 text-[12px] text-[#6B7486]">
+                      Nearest: <b className="font-semibold text-[#0B1B33]">{focus.nearest.area}</b> · {focus.nearest.km} km · {focus.nearest.n} homes
+                    </p>
+                  </div>
+                </div>
+                <div className="mt-2.5 flex gap-2">
+                  <button onClick={() => chooseArea(focus.nearest!.area)} className="ks-focus-ghost flex-1">Show {focus.nearest.area}</button>
+                  <Link href="/book-visit" className="ks-focus-cta flex-1 justify-center">Book visit</Link>
+                </div>
+              </div>
+            )}
+            {focus.kind === "far" && (
+              <div className="flex items-center gap-3">
+                <div className="ks-focus-n"><MapPin className="h-5 w-5 text-[#133B76]" /></div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">We still come to you</p>
+                  <p className="mt-0.5 text-[12px] text-[#6B7486]">Book a free visit and our team will check your roof.</p>
+                </div>
+                <Link href="/book-visit" className="ks-focus-cta">Book visit</Link>
+              </div>
+            )}
+            {focus.kind === "off" && (
+              <div>
+                <div className="flex items-center gap-3">
+                  <div className="ks-focus-n"><LocateFixed className="h-5 w-5 text-[#8790A2]" /></div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-[13.5px] font-bold leading-snug text-[#0B1B33]">Location is off</p>
+                    <p className="mt-0.5 text-[12px] text-[#6B7486]">Pick your area to see Kailash homes near you.</p>
+                  </div>
+                </div>
+                <div className="ks-focus-chips">
+                  {AREAS.slice(0, 6).map((a) => (
+                    <button key={a.area} onClick={() => chooseArea(a.area)}>{a.area}</button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
 
@@ -857,7 +896,7 @@ export default function InstallationsExplorer() {
         .ks-suggest button:hover { background: #F4F6F9; }
         .ks-suggest em { font-style: normal; color: #8790A2; font-size: 12.5px; margin-left: 4px; }
         .ks-suggest-n { font-size: 12px; font-weight: 700; color: ${NAVY}; }
-        .ks-focus { position: absolute; z-index: 650; left: 12px; right: 12px; top: 64px; display: flex; align-items: center; gap: 12px; background: #fff; border-radius: 18px; padding: 10px 10px 10px 10px; }
+        .ks-focus { position: absolute; z-index: 650; left: 12px; right: 12px; top: 64px; background: #fff; border-radius: 18px; padding: 10px; }
         .ks-focus-n { flex: none; width: 48px; height: 48px; border-radius: 12px; background: #F4F6F9; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
         .ks-focus-n b { font: 800 19px Montserrat, sans-serif; color: ${NAVY}; }
         .ks-focus-n span { margin-top: 3px; font: 600 9.5px Inter, sans-serif; color: #6B7486; text-transform: uppercase; letter-spacing: .06em; }
@@ -868,6 +907,13 @@ export default function InstallationsExplorer() {
         .ks-me::after { content: ""; position: absolute; inset: -10px; border-radius: 999px; background: rgba(19,59,118,.18); animation: ks-pulse 2s ease-out infinite; }
         .leaflet-control-attribution { background: transparent !important; font-size: 8.5px !important; opacity: .45; padding: 0 4px !important; }
         .leaflet-control-attribution a { color: #6B7486 !important; }
+        .ks-focus-ghost { height: 34px; padding: 0 12px; border-radius: 999px; background: #EDF0F4; color: ${NAVY}; font-weight: 700; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ks-focus-mark { display: block; width: 26px; height: 24px; }
+        .ks-focus-mark svg { width: 100%; height: 100%; display: block; }
+        .ks-focus-chips { margin-top: 10px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+        .ks-focus-chips::-webkit-scrollbar { display: none; }
+        .ks-focus-chips button { flex: none; height: 32px; padding: 0 12px; border-radius: 999px; background: #EDF0F4; color: #0B1B33; font-weight: 600; font-size: 12.5px; white-space: nowrap; }
+        .ks-focus-chips button:active { background: #E2E7EE; }
         .ks-enter { animation: ks-in .28s cubic-bezier(.2,.8,.2,1); }
         @keyframes ks-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
         .no-scrollbar::-webkit-scrollbar { display: none; }
