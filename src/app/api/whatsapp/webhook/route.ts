@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { addNoteToZohoLead, addTagsToZohoLead, createZohoLead, effectiveTagNames, fetchLeadNoteTitles, findZohoLeadByPhone, hasZohoCredentials } from "@/lib/zoho";
-import { sendCustomerAcknowledgement, sendTeamLeadAlert, teamWhatsappNumber } from "@/lib/whatsapp";
+import { sendCustomerAcknowledgement, sendTeamLeadAlert, sendWhatsappText, teamWhatsappNumber } from "@/lib/whatsapp";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendTeamReminderList } from "@/lib/team-reminders";
 
@@ -9,6 +9,10 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 let teamListRunning = false;
+
+const REFERRAL_REPLY =
+  "Dhanyavaad! 🙏 Apne dost, rishtedaar ya padosi ka *naam, mobile number aur area* yahan reply karein. " +
+  "Humari team unse baat karegi, aur unka solar install hote hi aapko *₹3,000* milenge. 😊";
 
 const OPT_OUT_PATTERN = /^\s*(stop|unsubscribe|band karo|mat bhejo|no more messages)\s*[.!]*\s*$/i;
 
@@ -94,6 +98,21 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
   }
 
   const profileName = contacts.find((c) => c.wa_id === msg.from)?.profile?.name || contacts[0]?.profile?.name || "Customer";
+
+  // Installed customer tapped "Refer a Friend" (kailash_referral_3000): ask for the friend's details with a free
+  // in-window reply, alert the team, and don't treat the customer as a new sales lead.
+  const isReferralTap = (msg.type === "button" || msg.type === "interactive") && /refer/i.test(text);
+  if (isReferralTap) {
+    await sendWhatsappText(fromPhone, REFERRAL_REPLY);
+    await sendTeamLeadAlert({
+      name: profileName,
+      phone: fromPhone,
+      message: text,
+      source: `Referral – installed customer tapped "${text}" (₹3,000 referral offer)`,
+    });
+    return;
+  }
+
   const isOptOut = OPT_OUT_PATTERN.test(text);
   const isInterestedClick = (msg.type === "button" || msg.type === "interactive") && /interest|book/i.test(text);
   const nowStr = istNowString();
