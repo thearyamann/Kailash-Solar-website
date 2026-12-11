@@ -179,7 +179,7 @@ const HeroSection = () => {
 
                 <div>
                   <div className="text-2xl lg:text-3xl font-bold font-montserrat text-transparent bg-clip-text bg-gradient-to-r from-white to-white/70 leading-none mb-1">
-                    500+
+                    200+
                   </div>
                   <div className="text-accent text-[10px] tracking-[0.2em] uppercase font-bold">
                     Homes & factories powered

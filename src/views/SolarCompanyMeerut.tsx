@@ -6,6 +6,7 @@ import StickyCTA from '@/components/StickyCTA';
 import { BookVisitModal } from '@/components/BookVisitModal';
 import { SolarConsultationForm } from '@/components/SolarConsultationForm';
 import BlogSection from "@/components/BlogSection";
+import HomeInstallationsMap from '@/components/installations/HomeInstallationsMap';
 import { Button } from '@/components/ui/button';
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { 
@@ -112,7 +113,7 @@ const SolarCompanyMeerut = () => {
           {/* TEXT BLOCK: Centered on mobile, normal grid on desktop */}
           <div className="px-4 md:px-0 flex-grow flex flex-col justify-center md:col-span-7 space-y-4 md:space-y-5 pt-6 md:pt-0">
 
-            <h1 className="text-[length:min(calc(7.9vw_-_3px),30px)] md:text-[min(3.2vw,48px)] leading-[1.15] [text-wrap:balance] font-bold font-montserrat text-white tracking-tight mt-2 md:mt-0 drop-shadow-md">
+            <h1 className="text-[length:min(calc(7.9vw_-_3px),30px)] md:text-[min(3.2vw,48px)] leading-[1.15] [text-wrap:balance] font-bold font-montserrat text-white tracking-tight mt-2 md:mt-0">
               {/* Two lines: balanced over two lines on phones, "Meerut's No.1 Solar Company" / "for Home Solar" on desktop */}
               <span className="md:block md:whitespace-nowrap animate-in fade-in duration-700 fill-mode-both">
                 Meerut's No.1 Solar Company
@@ -128,28 +129,28 @@ const SolarCompanyMeerut = () => {
               
               {/* Block 1: PM Surya Ghar Vendor */}
               <div className="flex flex-col md:flex-row items-center justify-start gap-2 md:gap-3 text-center md:text-left">
-                <Image src="/pmsurya.webp" alt="PM Surya Ghar Vendor" width={150} height={50} priority className="h-10 md:h-12 w-auto object-contain brightness-0 invert flex-shrink-0 drop-shadow-lg" />
+                <Image src="/pmsurya.webp" alt="PM Surya Ghar Vendor" width={150} height={50} priority className="h-10 md:h-12 w-auto object-contain brightness-0 invert flex-shrink-0" />
                 <div className="hidden md:block w-[1px] h-10 bg-white/30" />
-                <h4 className="text-white font-bold text-[10px] leading-[1.1] md:text-xs md:tracking-wide drop-shadow-md">PM Surya Ghar<br/>Vendor</h4>
+                <h4 className="text-white font-bold text-[10px] leading-[1.1] md:text-xs md:tracking-wide">PM Surya Ghar<br/>Vendor</h4>
               </div>
 
               {/* Block 2: MNRE */}
               <div className="flex flex-col md:flex-row items-center justify-start gap-2 md:gap-3 text-center md:text-left">
-                <Image src="/opt/mnre-logo-v2.webp" alt="MNRE" width={150} height={50} priority className="h-10 md:h-12 w-auto object-contain brightness-0 invert flex-shrink-0 drop-shadow-lg" />
+                <Image src="/opt/mnre-logo-v2.webp" alt="MNRE" width={150} height={50} priority className="h-10 md:h-12 w-auto object-contain brightness-0 invert flex-shrink-0" />
                 <div className="hidden md:block w-[1px] h-10 bg-white/30" />
-                <h4 className="text-white font-bold text-[10px] leading-[1.1] md:text-xs md:tracking-wide drop-shadow-md">MNRE<br/>Approved</h4>
+                <h4 className="text-white font-bold text-[10px] leading-[1.1] md:text-xs md:tracking-wide">MNRE<br/>Approved</h4>
               </div>
 
               {/* Block 3: UPNEDA */}
               <div className="flex flex-col md:flex-row items-center justify-start gap-1 md:gap-3 text-center md:text-left">
-                <Image src="/upneda-white.png" alt="UPNEDA Approved" width={100} height={100} priority className="h-12 md:h-14 w-auto object-contain brightness-0 invert flex-shrink-0 -mb-1 md:mb-0 drop-shadow-lg" />
+                <Image src="/upneda-white.png" alt="UPNEDA Approved" width={100} height={100} priority className="h-12 md:h-14 w-auto object-contain brightness-0 invert flex-shrink-0 -mb-1 md:mb-0" />
                 <div className="hidden md:block w-[1px] h-10 bg-white/30" />
-                <h4 className="text-white font-bold text-[10px] leading-[1.1] md:text-xs md:tracking-wide drop-shadow-md">UPNEDA<br/>Approved</h4>
+                <h4 className="text-white font-bold text-[10px] leading-[1.1] md:text-xs md:tracking-wide">UPNEDA<br/>Approved</h4>
               </div>
             </div>
 
             <div className="pt-2 md:pt-3 animate-in fade-in slide-in-from-bottom-6 duration-700 delay-1000 fill-mode-both">
-              <div className="hidden md:inline-flex items-center gap-2.5 px-4 py-1.5 md:py-2 bg-white/20 backdrop-blur-md border border-white/40 rounded-full text-white font-bold text-xs md:text-sm shadow-sm">
+              <div className="hidden md:inline-flex items-center gap-2.5 px-4 py-1.5 md:py-2 bg-white/20 backdrop-blur-md border border-white/40 rounded-full text-white font-bold text-xs md:text-sm">
                 <Zap className="w-3.5 h-3.5 md:w-4 md:h-4 text-accent fill-accent" /> &quot;Fastest Subsidy Approval in UP&quot;
               </div>
             </div>
@@ -162,30 +163,24 @@ const SolarCompanyMeerut = () => {
         </div>
       </section>
 
-      {/* Trust Strip */}
-      <section className="bg-primary text-white py-10 relative z-20">
-        <div className="container mx-auto px-4">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-8 text-center divide-x divide-white/20">
-            <div className="flex flex-col items-center justify-center space-y-2 px-4">
-              <Star className="w-8 h-8 text-accent mb-1 fill-accent" />
-              <span className="font-bold text-2xl font-montserrat">4.9/5</span>
-              <span className="text-sm text-white/90 font-medium">Google Reviews</span>
-            </div>
-            <div className="flex flex-col items-center justify-center space-y-2 px-4">
-              <ShieldCheck className="w-8 h-8 text-accent mb-1" />
-              <span className="font-bold text-2xl font-montserrat">15+ Years</span>
-              <span className="text-sm text-white/90 font-medium">Solar Experience</span>
-            </div>
-            <div className="flex flex-col items-center justify-center space-y-2 px-4">
-              <FileText className="w-8 h-8 text-accent mb-1" />
-              <span className="font-bold text-2xl font-montserrat">MNRE</span>
-              <span className="text-sm text-white/90 font-medium">Approved Vendor</span>
-            </div>
-            <div className="flex flex-col items-center justify-center space-y-2 px-4">
-              <Zap className="w-8 h-8 text-accent mb-1" />
-              <span className="font-bold text-2xl font-montserrat">500+</span>
-              <span className="text-sm text-white/90 font-medium">Meerut Projects</span>
-            </div>
+      {/* Trust band — clean 2×2 on phones, one row on desktop, even hairline dividers */}
+      <section className="bg-primary text-white relative z-20">
+        <div className="container mx-auto px-4 py-6 md:py-8">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-white/15 rounded-[24px] overflow-hidden">
+            {[
+              { icon: <Star className="w-5 h-5 text-accent" />, v: "4.9/5", k: "Google reviews" },
+              { icon: <ShieldCheck className="w-5 h-5 text-accent" />, v: "15+ years", k: "Solar experience" },
+              { icon: <FileText className="w-5 h-5 text-accent" />, v: "MNRE", k: "Approved vendor" },
+              { icon: <Zap className="w-5 h-5 text-accent" />, v: "200+", k: "Meerut projects" },
+            ].map((s) => (
+              <div key={s.k} className="bg-primary flex items-center gap-3 px-4 py-4 md:justify-center md:py-5">
+                <span className="w-10 h-10 rounded-full bg-white/10 grid place-items-center shrink-0">{s.icon}</span>
+                <span className="min-w-0">
+                  <span className="block font-bold text-lg md:text-xl font-montserrat leading-tight">{s.v}</span>
+                  <span className="block text-[12px] md:text-sm text-white/75 font-medium leading-tight">{s.k}</span>
+                </span>
+              </div>
+            ))}
           </div>
         </div>
       </section>
@@ -194,7 +189,7 @@ const SolarCompanyMeerut = () => {
       <section id="about" className="pt-16 pb-10 lg:py-24 bg-slate-50">
         <div className="container mx-auto px-4">
           <div className="text-center max-w-3xl mx-auto mb-12 lg:mb-20">
-            <h2 className="text-3xl md:text-5xl font-bold font-montserrat mb-6 text-slate-900">Why Choose Kailash Solar in <span className="text-primary">Meerut?</span></h2>
+            <h2 className="text-3xl md:text-5xl font-bold font-montserrat mb-6 text-slate-900">Why Choose Kailash Solar in <span className="text-accent">Meerut?</span></h2>
             <p className="text-lg text-slate-600 font-medium">As a local Meerut company, we understand the specific energy needs of our city. We provide end-to-end solar EPC solutions with unmatched quality.</p>
           </div>
           
@@ -208,7 +203,7 @@ const SolarCompanyMeerut = () => {
               { title: "Quick Installation", desc: "From site survey to commissioning, we complete residential projects in record time.", img: "/opt/installation.webp" },
             ].map((feature, i) => (
               <div key={i} className="flex flex-col items-center text-center group">
-                <div className="w-32 h-32 sm:w-40 sm:h-40 md:w-56 md:h-56 rounded-2xl overflow-hidden mb-4 md:mb-8 shadow-sm transition-all duration-500 ">
+                <div className="w-32 h-32 sm:w-40 sm:h-40 md:w-56 md:h-56 rounded-2xl overflow-hidden mb-4 md:mb-8 transition-all duration-500 ">
                   <img src={feature.img} alt={feature.title} loading="lazy" decoding="async" width={600} height={600} className="w-full h-full object-cover transition-transform duration-700 " />
                 </div>
                 <h3 className="text-[14px] sm:text-base md:text-2xl font-bold mb-1.5 md:mb-3 text-slate-900 leading-tight">{feature.title}</h3>
@@ -226,7 +221,7 @@ const SolarCompanyMeerut = () => {
             
             <div className="w-full lg:w-1/2 relative group">
               <div className="hidden lg:block absolute inset-0 bg-accent/20 rounded-[2rem] transform rotate-3 transition-transform duration-500 group-hover:rotate-6" />
-              <img src="/opt/van.webp" alt="Benefits of solar panels in Meerut" loading="lazy" decoding="async" width={1100} height={1467} className="relative rounded-2xl lg:rounded-[2rem] shadow-md lg:shadow-lg w-full object-cover z-10" />
+              <img src="/opt/van.webp" alt="Benefits of solar panels in Meerut" loading="lazy" decoding="async" width={1100} height={1467} className="relative rounded-2xl lg:rounded-[2rem] w-full object-cover z-10" />
             </div>
 
             <div className="w-full lg:w-1/2 space-y-6 lg:space-y-8">
@@ -260,174 +255,101 @@ const SolarCompanyMeerut = () => {
         </div>
       </section>
 
-      {/* 4. Happy Customers (Area based) */}
-      <section className="py-12 lg:py-24 bg-slate-50">
-        <div className="container mx-auto px-4">
-          <div className="text-center max-w-3xl mx-auto mb-12 md:mb-16">
-            <h2 className="text-3xl md:text-5xl font-bold font-montserrat mb-4 md:mb-6 text-slate-900">Happy Solar Customers</h2>
-            <p className="text-[16px] md:text-lg text-slate-600 font-medium">Join hundreds of families across Meerut who have slashed their electricity bills and switched to green energy.</p>
+      {/* Kailash homes map (trust) */}
+      <HomeInstallationsMap />
+
+      {/* Happy customers — swipe on phones, grid on desktop */}
+      <section className="py-12 lg:py-20 bg-slate-50">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="text-center max-w-2xl mx-auto mb-8 lg:mb-12">
+            <h2 className="text-[28px] md:text-5xl font-bold font-montserrat text-slate-900 leading-[1.15] mb-3">Happy solar customers</h2>
+            <p className="text-[15px] md:text-lg text-slate-600 font-medium">Families across Meerut who cut their electricity bills with Kailash Solar.</p>
           </div>
-          
-          <div className="grid grid-cols-2 gap-4 md:gap-8 max-w-5xl mx-auto">
+
+          <div className="-mx-4 px-4 flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 ks-noscroll md:mx-0 md:px-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible">
             {[
-              { name: "Happy Customer", location: "Shastri Nagar, Meerut", img: "/opt/happy-customer-1.webp" },
-              { name: "Happy Customer", location: "Pallavpuram, Meerut", img: "/opt/happy-customer-2.webp" },
-              { name: "Happy Customer", location: "Modipuram, Meerut", img: "/opt/happy-customer-3.webp" },
-              { name: "Happy Customer", location: "Partapur, Meerut", img: "/opt/happy-customer-5.webp" },
-              { name: "Happy Customer", location: "Jagriti Vihar, Meerut", img: "/opt/happy-customer-6.webp" },
-              { name: "Happy Family", location: "Ganga Nagar, Meerut", img: "/opt/ganganagar.webp" },
-            ].map((customer, i) => (
-              <BookVisitModal key={i}>
-                <div className="group cursor-pointer text-left">
-                  <div className="rounded-2xl md:rounded-[2rem] overflow-hidden aspect-[4/5] md:aspect-[4/3] mb-3 md:mb-5 bg-slate-200">
-                    <img src={customer.img} alt={`Happy Customer in ${customer.location}`} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
-                  </div>
-                  <div className="px-1 md:px-2">
-                    <h3 className="text-slate-900 font-bold text-[14px] md:text-xl mb-1 leading-tight">{customer.name}</h3>
-                    <div className="flex items-center text-slate-500 font-medium text-[11px] md:text-[15px]">
-                      <MapPin className="w-3 h-3 md:w-4 md:h-4 mr-1 shrink-0 text-slate-400" /> <span className="truncate">{customer.location}</span>
-                    </div>
-                  </div>
+              { location: "Shastri Nagar", img: "/opt/happy-customer-1.webp" },
+              { location: "Pallavpuram", img: "/opt/happy-customer-2.webp" },
+              { location: "Modipuram", img: "/opt/happy-customer-3.webp" },
+              { location: "Partapur", img: "/opt/happy-customer-5.webp" },
+              { location: "Jagriti Vihar", img: "/opt/happy-customer-6.webp" },
+              { location: "Ganga Nagar", img: "/opt/ganganagar.webp" },
+            ].map((c) => (
+              <BookVisitModal key={c.location}>
+                <div className="relative shrink-0 w-[68%] sm:w-[45%] md:w-auto snap-start rounded-[22px] overflow-hidden aspect-[4/5] md:aspect-[4/3] bg-slate-200 cursor-pointer group">
+                  <img src={c.img} alt={`Kailash Solar customer in ${c.location}, Meerut`} loading="lazy" decoding="async" className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105" />
+                  <div className="absolute inset-x-0 bottom-0 h-1/2 bg-gradient-to-t from-black/60 to-transparent" />
+                  <span className="absolute left-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[12px] md:text-sm font-semibold text-slate-800">
+                    <MapPin className="w-3.5 h-3.5 text-primary" /> {c.location}, Meerut
+                  </span>
                 </div>
               </BookVisitModal>
             ))}
-            
-            {/* 500+ More Customers Card */}
-            <BookVisitModal>
-              <div className="col-span-2 relative flex flex-col items-center justify-center rounded-2xl md:rounded-[2rem] p-8 md:p-16 overflow-hidden cursor-pointer group hover:scale-[1.02] transition-transform duration-500 shadow-sm hover:shadow-xl">
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src="/opt/Happyfamily.webp" alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-                <div className="absolute inset-0 bg-slate-900/60 group-hover:bg-slate-900/50 transition-colors duration-500"></div>
-                
-                <div className="relative z-10 flex flex-col items-center">
-                  <div className="w-16 h-16 md:w-20 md:h-20 bg-accent text-white rounded-full flex items-center justify-center mb-4 md:mb-6 shadow-lg transform group-hover:scale-110 transition-transform duration-500">
-                    <Users className="w-8 h-8 md:w-10 md:h-10" />
-                  </div>
-                  <h3 className="text-white font-bold text-3xl md:text-5xl mb-2 text-center">500+</h3>
-                  <p className="text-white/90 font-medium text-[16px] md:text-xl text-center">More Happy Customers</p>
-                </div>
+          </div>
+
+          <BookVisitModal>
+            <button className="mt-4 md:mt-5 w-full rounded-[22px] bg-primary text-white px-5 py-4 md:py-5 flex items-center justify-between gap-4 text-left">
+              <span className="flex items-center gap-3">
+                <span className="w-11 h-11 rounded-full bg-white/10 grid place-items-center shrink-0"><Users className="w-5 h-5 text-accent" /></span>
+                <span>
+                  <span className="block font-bold text-lg md:text-xl font-montserrat leading-tight">200+ happy customers</span>
+                  <span className="block text-[13px] md:text-sm text-white/75">Be the next home in your colony</span>
+                </span>
+              </span>
+              <span className="shrink-0 inline-flex items-center gap-1 rounded-full bg-accent px-4 h-10 text-sm font-bold">Book visit <ArrowRight className="w-4 h-4" /></span>
+            </button>
+          </BookVisitModal>
+        </div>
+      </section>
+
+      {/* PM Surya Ghar subsidy */}
+      <section id="residential" className="py-12 lg:py-20 bg-primary text-white">
+        <div className="container mx-auto px-4 max-w-4xl text-center">
+          <span className="inline-block bg-accent text-white px-4 py-1.5 rounded-full text-[12px] md:text-sm font-bold tracking-wide mb-4">GOVERNMENT SUBSIDY</span>
+          <h2 className="text-[28px] md:text-5xl font-bold font-montserrat leading-[1.15] mb-3">PM Surya Ghar Yojana in Meerut</h2>
+          <p className="text-[15px] md:text-lg text-white/85 font-medium max-w-2xl mx-auto mb-7 md:mb-10">As an MNRE-approved vendor, Kailash Solar helps you claim the full subsidy, straight to your bank account.</p>
+
+          <div className="grid grid-cols-3 gap-2 md:gap-4 mb-7 md:mb-10">
+            {[
+              { kw: "1 kW", amt: "₹45,000", split: "₹30k Central + ₹15k UP" },
+              { kw: "2 kW", amt: "₹90,000", split: "₹60k Central + ₹30k UP" },
+              { kw: "3 kW+", amt: "₹1,08,000", split: "Central + UP combined" },
+            ].map((s) => (
+              <div key={s.kw} className="rounded-[20px] bg-white/10 px-2 py-4 md:px-5 md:py-6">
+                <div className="text-[12px] md:text-sm font-semibold text-white/75">{s.kw} system</div>
+                <div className="text-[17px] md:text-3xl font-bold font-montserrat text-accent leading-tight mt-1">{s.amt}</div>
+                <div className="text-[10px] md:text-[13px] text-white/65 mt-1 leading-tight">{s.split}</div>
               </div>
-            </BookVisitModal>
+            ))}
           </div>
+
+          <BookVisitModal>
+            <Button className="w-full md:w-auto h-12 md:h-14 px-10 rounded-full text-[16px] md:text-lg font-bold bg-accent hover:bg-accent/90 text-white transition-transform active:scale-95">
+              Check your eligibility
+            </Button>
+          </BookVisitModal>
         </div>
       </section>
 
-      {/* 5. PM Surya Subsidy Section (Brand Consistent) */}
-      <section id="residential" className="py-12 lg:py-24 bg-primary text-white">
-        <div className="container mx-auto px-4">
-          <div className="max-w-3xl mx-auto text-center">
-            <div className="inline-block bg-accent text-white px-4 py-1.5 md:px-5 md:py-2 rounded-full text-[12px] md:text-sm font-bold mb-4 md:mb-6 tracking-wide shadow-md">
-              GOVERNMENT SUBSIDY
-            </div>
-            <h2 className="text-[28px] md:text-5xl font-bold font-montserrat mb-4 md:mb-6 leading-[1.2]">PM Surya Ghar Yojana in Meerut</h2>
-            <p className="text-[16px] md:text-xl text-white/90 mb-6 md:mb-10 leading-relaxed font-medium">
-              The Government of India is offering massive subsidies to homeowners in Meerut installing rooftop solar panels. As an MNRE-approved vendor, Kailash Solar helps you claim this subsidy seamlessly.
-            </p>
-            
-            <div className="mb-8 md:mb-12 flex justify-center text-left">
-              <ul className="space-y-4 md:space-y-6">
-                <li className="flex flex-col gap-1">
-                  <div className="flex items-center gap-3 text-[15px] md:text-lg font-bold">
-                    <CheckCircle2 className="w-6 h-6 md:w-7 md:h-7 text-accent shrink-0" /> 1kW System: Up to ₹45,000 Subsidy
-                  </div>
-                  <div className="text-[13px] md:text-[15px] text-white/80 ml-9 md:ml-10 font-medium">
-                    (₹30,000 Central + ₹15,000 UP State)
-                  </div>
-                </li>
-                <li className="flex flex-col gap-1">
-                  <div className="flex items-center gap-3 text-[15px] md:text-lg font-bold">
-                    <CheckCircle2 className="w-6 h-6 md:w-7 md:h-7 text-accent shrink-0" /> 2kW System: Up to ₹90,000 Subsidy
-                  </div>
-                  <div className="text-[13px] md:text-[15px] text-white/80 ml-9 md:ml-10 font-medium">
-                    (₹60,000 Central + ₹30,000 UP State)
-                  </div>
-                </li>
-                <li className="flex flex-col gap-1">
-                  <div className="flex items-center gap-3 text-[15px] md:text-lg font-bold">
-                    <CheckCircle2 className="w-6 h-6 md:w-7 md:h-7 text-accent shrink-0" /> 3kW+ System: Up to ₹1,08,000 Subsidy
-                  </div>
-                  <div className="text-[13px] md:text-[15px] text-white/80 ml-9 md:ml-10 font-medium">
-                    (Combined Central + UP State)
-                  </div>
-                </li>
-              </ul>
-            </div>
-            
-            <div className="flex justify-center">
-              <BookVisitModal>
-                <Button className="w-full md:w-auto h-12 md:h-14 px-10 rounded-full text-[16px] md:text-lg font-bold bg-accent hover:bg-accent/90 text-white shadow-lg transition-transform active:scale-95 hover:-translate-y-0.5">
-                  Check Your Eligibility
-                </Button>
-              </BookVisitModal>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 7. Areas We Serve */}
-      <section className="py-12 lg:py-24 bg-slate-50">
-        <div className="container mx-auto px-4">
-          <div className="text-center max-w-3xl mx-auto mb-10 md:mb-12">
-            <h2 className="text-3xl md:text-4xl font-bold font-montserrat mb-4 md:mb-6 text-slate-900">Service Areas in & Around Meerut</h2>
-            <p className="text-[16px] md:text-lg text-slate-600 font-medium">We proudly install and maintain solar panel systems across the entire Meerut district.</p>
-          </div>
-          
-          <div className="max-w-6xl mx-auto">
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 md:gap-5">
-              {[
-                "Meerut City", "Shastri Nagar", "Jagriti Vihar", "Ganga Nagar", 
-                "Pallavpuram", "Kanker Khera", "Modipuram", "Partapur", 
-                "Sardhana", "Mawana", "Daurala", "Parikshitgarh"
-              ].map((area, i) => (
-                <div key={i} className="bg-white p-3 md:p-5 rounded-2xl border border-slate-200 flex items-center justify-between cursor-default">
-                  <div className="flex items-center gap-3">
-                    <div className="w-8 h-8 md:w-10 md:h-10 rounded-full bg-accent/10 flex items-center justify-center shrink-0">
-                      <MapPin className="w-4 h-4 md:w-5 md:h-5 text-accent" />
-                    </div>
-                    <span className="font-bold text-slate-900 text-[13px] md:text-base leading-tight">{area}</span>
-                  </div>
-                </div>
-              ))}
-              {/* 100+ More Areas Card */}
-              <div className="col-span-2 md:col-span-3 lg:col-span-4 bg-accent/5 p-4 md:p-6 rounded-2xl border border-accent/20 flex items-center justify-center cursor-default">
-                <div className="flex items-center gap-3 md:gap-4">
-                  <div className="w-10 h-10 md:w-12 md:h-12 rounded-full bg-accent text-white flex items-center justify-center shrink-0">
-                    <Plus className="w-5 h-5 md:w-6 md:h-6" />
-                  </div>
-                  <span className="font-bold text-accent text-[15px] md:text-xl leading-tight">100+ More Areas</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 8. Customer Testimonials */}
-      <section className="py-24 bg-background">
-        <div className="container mx-auto px-4">
-          <div className="text-center max-w-3xl mx-auto mb-16">
-            <h2 className="text-3xl md:text-5xl font-bold font-montserrat mb-6 text-slate-900">What Meerut Says About Us</h2>
-          </div>
-          
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
+      {/* Reviews — swipe on phones */}
+      <section className="py-12 lg:py-20 bg-background">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <h2 className="text-[28px] md:text-5xl font-bold font-montserrat text-slate-900 leading-[1.15] mb-8 lg:mb-12 text-center">What Meerut says about us</h2>
+          <div className="-mx-4 px-4 flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 ks-noscroll md:mx-0 md:px-0 md:grid md:grid-cols-3 md:gap-5 md:overflow-visible">
             {[
               { name: "Rahul Verma", area: "Ganga Nagar", text: "Kailash Solar is truly the best solar company in Meerut. They installed a 5kW system at my home in Ganga Nagar. The process was smooth, and they handled the entire subsidy paperwork. My electricity bill is now zero!" },
               { name: "Amit Agarwal", area: "Partapur", text: "Excellent service and highly professional team. We needed a commercial solar setup for our factory in Partapur. Kailash Solar completed it on time with top-quality Adani panels. Highly recommended solar dealer." },
               { name: "Dr. Sneha Sharma", area: "Shastri Nagar", text: "Got a 3kW rooftop solar installed in Shastri Nagar. The finishing is very neat. The engineering team was very polite and explained everything about the inverter and net metering clearly." }
-            ].map((review, i) => (
-              <div key={i} className="bg-white p-10 rounded-[2rem] border border-slate-100 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col h-full">
-                <div className="flex text-accent mb-6">
-                  {[...Array(5)].map((_, j) => <Star key={j} className="w-5 h-5 fill-current" />)}
-                </div>
-                <p className="text-slate-600 italic mb-8 flex-grow text-lg leading-relaxed">"{review.text}"</p>
-                <div className="flex items-center gap-4 border-t border-slate-100 pt-6">
-                   <div className="w-12 h-12 bg-primary/10 rounded-full flex items-center justify-center text-primary font-bold text-lg">
-                    {review.name.charAt(0)}
-                  </div>
-                  <div>
-                    <div className="font-bold text-slate-900">{review.name}</div>
-                    <div className="text-sm text-slate-500">{review.area}, Meerut</div>
-                  </div>
+            ].map((r) => (
+              <div key={r.name} className="shrink-0 w-[85%] sm:w-[60%] md:w-auto snap-start bg-slate-50 rounded-[22px] p-5 md:p-7 flex flex-col">
+                <div className="flex text-accent gap-0.5 mb-3">{[...Array(5)].map((_, j) => <Star key={j} className="w-4 h-4 fill-current" />)}</div>
+                <p className="text-slate-700 text-[15px] md:text-base leading-relaxed flex-grow">&ldquo;{r.text}&rdquo;</p>
+                <div className="flex items-center gap-3 mt-5">
+                  <span className="w-10 h-10 rounded-full bg-primary/10 grid place-items-center text-primary font-bold">{r.name.charAt(0)}</span>
+                  <span>
+                    <span className="block font-bold text-slate-900 text-[15px] leading-tight">{r.name}</span>
+                    <span className="block text-[13px] text-slate-500">{r.area}, Meerut</span>
+                  </span>
                 </div>
               </div>
             ))}
@@ -436,10 +358,10 @@ const SolarCompanyMeerut = () => {
       </section>
 
       {/* 9. FAQs */}
-      <section className="py-24 bg-slate-50">
+      <section className="py-12 lg:py-20 bg-slate-50">
         <div className="container mx-auto px-4 max-w-4xl">
-          <h2 className="text-3xl md:text-5xl font-bold font-montserrat mb-12 text-center text-slate-900">Frequently Asked Questions</h2>
-          <Accordion type="single" collapsible className="w-full bg-white rounded-3xl border border-slate-200 p-8 shadow-sm">
+          <h2 className="text-[28px] md:text-5xl font-bold font-montserrat mb-8 lg:mb-12 text-center text-slate-900 leading-[1.15]">Frequently asked questions</h2>
+          <Accordion type="single" collapsible className="w-full bg-white rounded-[22px] border border-slate-200/70 px-5 md:px-8">
             {[
               {
                 q: "What is the cost of solar panels in Meerut?",
@@ -475,10 +397,10 @@ const SolarCompanyMeerut = () => {
               }
             ].map((faq, i) => (
               <AccordionItem key={i} value={`item-${i}`} className="border-b last:border-0 border-slate-100">
-                <AccordionTrigger className="text-left font-bold text-lg py-5 hover:text-primary transition-colors hover:no-underline">
+                <AccordionTrigger className="text-left font-bold text-[15px] md:text-lg py-4 md:py-5 hover:text-primary transition-colors hover:no-underline">
                   {faq.q}
                 </AccordionTrigger>
-                <AccordionContent className="text-slate-600 leading-relaxed pb-5 text-base">
+                <AccordionContent className="text-slate-600 leading-relaxed pb-4 md:pb-5 text-[15px] md:text-base">
                   {faq.a}
                 </AccordionContent>
               </AccordionItem>
@@ -489,31 +411,31 @@ const SolarCompanyMeerut = () => {
 
       {/* 10. Blog Section for SEO */}
       <div id="blogs">
-        <BlogSection />
+        <BlogSection limit={3} />
       </div>
 
       {/* 11 & 12. CTA & Form Section */}
-      <section id="contact" className="py-24 text-white relative overflow-hidden">
+      <section id="contact" className="py-14 lg:py-24 text-white relative overflow-hidden">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src="/opt/panel.webp" alt="" loading="lazy" decoding="async" className="absolute inset-0 h-full w-full object-cover" />
-        <div className="absolute inset-0 bg-primary/40"></div>
+        <div className="absolute inset-0 bg-primary/60"></div>
         <div className="container mx-auto px-4 relative z-10">
-          <div className="text-center max-w-3xl mx-auto space-y-8">
-            <h2 className="text-4xl md:text-6xl font-bold font-montserrat leading-tight">Ready to Go Solar in Meerut?</h2>
-            <p className="text-xl text-white/90 font-medium">Join hundreds of happy homeowners and businesses in Meerut. Book a free site survey today and find out exactly how much you can save.</p>
-            <div className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-6">
+          <div className="text-center max-w-3xl mx-auto space-y-5 md:space-y-8">
+            <h2 className="text-[30px] md:text-6xl font-bold font-montserrat leading-tight">Ready to go solar in Meerut?</h2>
+            <p className="text-[16px] md:text-xl text-white/90 font-medium">Join hundreds of happy homeowners and businesses in Meerut. Book a free site survey today and find out exactly how much you can save.</p>
+            <div className="flex flex-col sm:flex-row items-center justify-center gap-3 md:gap-4 pt-2 md:pt-6">
               <BookVisitModal>
-                <Button className="h-14 w-full sm:w-auto px-10 rounded-full text-lg font-bold bg-accent hover:bg-accent/90 text-white shadow-xl hover:-translate-y-0.5 transition-transform active:scale-95">
+                <Button className="h-14 w-full sm:w-auto px-10 rounded-full text-lg font-bold bg-accent hover:bg-accent/90 text-white transition-transform active:scale-95">
                   Book Free Site Survey
                 </Button>
               </BookVisitModal>
               <Link href="/quote" className="w-full sm:w-auto">
-                <Button className="h-14 w-full px-10 rounded-full text-lg font-bold bg-white text-primary hover:bg-slate-100 shadow-xl hover:-translate-y-0.5 transition-transform active:scale-95">
+                <Button className="h-14 w-full px-10 rounded-full text-lg font-bold bg-white text-primary hover:bg-slate-100 transition-transform active:scale-95">
                   Calculate Savings
                 </Button>
               </Link>
             </div>
-            <p className="pt-4 text-white/80 font-medium">Or speak with a solar expert immediately at <a href="tel:+918999999654" className="font-bold underline text-white hover:text-white/80 transition-colors">8-999-999-654</a></p>
+            <p className="pt-4 text-white/80 font-medium">Or speak with a solar expert immediately at <a href="tel:+918999999654" className="font-bold underline text-white hover:text-white/80 transition-colors whitespace-nowrap">8-999-999-654</a></p>
           </div>
         </div>
       </section>

@@ -25,7 +25,7 @@ const AboutSection = () => {
                 Based in Meerut, Kailash Solar is a leading EPC company serving both <strong className="text-foreground font-bold">residential households</strong> under PM Surya Ghar and <strong className="text-foreground font-bold">commercial & industrial</strong> clients across North India.
               </p>
               <p className="break-inside-avoid">
-                Empanelled with <strong className="text-foreground font-bold">PMSGY</strong> and <strong className="text-foreground font-bold">UPNEDA</strong>. With 15+ years of combined experience and 500+ executed projects, we design high-performance plants using Tier-1 manufacturers like Adani & Waaree.
+                Empanelled with <strong className="text-foreground font-bold">PMSGY</strong> and <strong className="text-foreground font-bold">UPNEDA</strong>. With 15+ years of combined experience and 200+ executed projects, we design high-performance plants using Tier-1 manufacturers like Adani & Waaree.
               </p>
             </div>
           </div>

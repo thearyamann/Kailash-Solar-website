@@ -58,30 +58,34 @@ const StickyCTA = () => {
 
       {/* Premium App-style Floating Bottom Bar (Mobile Only) */}
       <div
-        className={`fixed left-4 right-4 z-50 md:hidden transition-all duration-500 ease-out ${
+        className={`ks-sticky fixed left-4 right-4 z-50 md:hidden transition-all duration-500 ease-out ${
           isVisible ? "translate-y-0 opacity-100" : "translate-y-[150%] opacity-0"
         }`}
         style={{ bottom: "max(16px, env(safe-area-inset-bottom))" }}
       >
-        <div className="bg-white border border-slate-200/60 shadow-[0_20px_40px_-15px_rgba(0,0,0,0.1)] rounded-[2rem] p-1.5 flex items-center justify-between">
-          
-          <div className="flex items-center gap-4 sm:gap-5 px-2">
-            <button onClick={scrollToTop} className="flex items-center justify-center w-11 h-11 rounded-full bg-slate-100/80 text-slate-500 hover:text-slate-900 hover:bg-slate-200 transition-all active:scale-90 ">
-              <Home className="w-[20px] h-[20px]" strokeWidth={2.5} />
-            </button>
-
-            <Link href="/quote" className="flex items-center justify-center w-11 h-11 rounded-full bg-slate-100/80 text-slate-500 hover:text-slate-900 hover:bg-slate-200 transition-all active:scale-90 ">
-              <Calculator className="w-[20px] h-[20px]" strokeWidth={2.5} />
-            </Link>
-
-            <button onClick={openWhatsApp} className="flex items-center justify-center w-11 h-11 rounded-full bg-[#25D366]/15 text-[#25D366] hover:bg-[#25D366]/25 transition-all active:scale-90  relative">
-              <MessageCircle className="w-[20px] h-[20px]" strokeWidth={2.5} />
-            </button>
-          </div>
+        <div className="bg-white border border-slate-200 rounded-[26px] p-1.5 pl-2 flex items-center gap-1">
+          {[
+            { label: "Home", icon: <Home className="w-[21px] h-[21px]" strokeWidth={2} />, onClick: scrollToTop, cls: "text-slate-600" },
+            { label: "Savings", icon: <Calculator className="w-[21px] h-[21px]" strokeWidth={2} />, href: "/quote", cls: "text-slate-600" },
+            { label: "WhatsApp", icon: <MessageCircle className="w-[21px] h-[21px]" strokeWidth={2} />, onClick: openWhatsApp, cls: "text-[#1FAF55]" },
+          ].map((t) => {
+            const inner = (
+              <>
+                {t.icon}
+                <span className="text-[10.5px] font-semibold leading-none mt-1 text-slate-600">{t.label}</span>
+              </>
+            );
+            const cls = `flex-1 min-w-0 h-[52px] rounded-[18px] flex flex-col items-center justify-center active:bg-slate-100 transition-colors ${t.cls}`;
+            return t.href ? (
+              <Link key={t.label} href={t.href} className={cls} aria-label={t.label}>{inner}</Link>
+            ) : (
+              <button key={t.label} onClick={t.onClick} className={cls} aria-label={t.label}>{inner}</button>
+            );
+          })}
 
           <a 
             href="tel:+918999999654"
-            className="h-[52px] bg-blue-600 hover:bg-blue-700 text-white rounded-[1.8rem] px-6 sm:px-8 flex items-center whitespace-nowrap flex-shrink-0 justify-center gap-2 font-bold text-[15px] transition-transform active:scale-95"
+            className="h-[52px] bg-[#133B76] text-white rounded-[20px] px-5 sm:px-7 flex items-center whitespace-nowrap flex-shrink-0 justify-center gap-2 font-bold text-[15px] transition-transform active:scale-95"
             aria-label="Call Us Now"
             onClick={() => {
               if (typeof window !== 'undefined') {
@@ -96,7 +100,7 @@ const StickyCTA = () => {
               }
             }}
           >
-            <Phone className="w-[18px] h-[18px] fill-white" />
+            <Phone className="w-[18px] h-[18px]" strokeWidth={2.2} />
             Call Now
           </a>
           

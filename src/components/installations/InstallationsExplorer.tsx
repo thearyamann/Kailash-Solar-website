@@ -7,6 +7,7 @@ import logo from "@/assets/kailash-logo.png";
 import type { Map as LMap, LayerGroup, Circle } from "leaflet";
 import "leaflet/dist/leaflet.css";
 import posthog from "posthog-js";
+import { MARK, NAVY, YELLOW, pos } from "./shared";
 import { MAP_TEXT, detectMapLang, type MapLang, type MapText } from "./map-text";
 
 // Begin downloading the map library immediately on the client, not after the first render.
@@ -21,15 +22,12 @@ import {
   panelsFor,
 } from "@/data/installations";
 
-const NAVY = "#133B76";
-const YELLOW = "#FFC20E";
 const ZONES: { region: Region; lat: number; lng: number; r: number; label: [number, number] }[] = [
   { region: "Meerut", lat: 28.985, lng: 77.705, r: 8200, label: [28.985, 77.789] },
   { region: "Modipuram", lat: 29.064, lng: 77.712, r: 4300, label: [29.064, 77.756] },
   { region: "Modinagar", lat: 28.834, lng: 77.578, r: 4600, label: [28.834, 77.626] },
 ];
 
-const MARK = `<svg viewBox="0 0 60 56" xmlns="http://www.w3.org/2000/svg" aria-hidden="true"><g stroke="#F7931E" stroke-width="3.6" stroke-linecap="round"><path d="M30 6.5v6"/><path d="M16.8 10.5l3.4 5"/><path d="M43.2 10.5l-3.4 5"/><path d="M7.5 21l6 3"/><path d="M52.5 21l-6 3"/><path d="M6 35.5l7-1.2"/></g><path d="M17.5 34.5a12.5 12.5 0 1 1 25 0z" fill="#F7931E"/><g fill="#1158B7"><path d="M22 36h15l-6.2 8H15.4z"/><path d="M39.5 36h16.5l-7.4 8H33.4z"/><path d="M12.6 47h15.6l-7.6 8.5H4.8z"/><path d="M31.6 47h16l-7.4 8.5H24z"/></g></svg>`;
 
 // Demand tracking (PostHog). Only colony names / counts — never GPS or personal data.
 function track(event: string, props: Record<string, unknown> = {}) {
@@ -40,14 +38,6 @@ function track(event: string, props: Record<string, unknown> = {}) {
   }
 }
 
-// Privacy: markers are drawn ~80–120 m away from the real roof, deterministically per home.
-function pos(i: Installation): [number, number] {
-  let h = 0;
-  for (const c of i.id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const a = ((h % 360) * Math.PI) / 180;
-  const r = 0.00075 + ((h >> 9) % 40) * 0.00001;
-  return [i.lat + r * Math.sin(a), i.lng + r * Math.cos(a) * 1.14];
-}
 
 // Extra service coverage along NH334 between Meerut and Modinagar (Partapur side) — drawn, not labelled.
 const CORRIDOR: { lat: number; lng: number; r: number }[] = [

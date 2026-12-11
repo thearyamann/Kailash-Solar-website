@@ -2,8 +2,8 @@ import { ArrowRight, Clock, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import pmSuryaGharHero from '@/assets/pm-surya-ghar-meerut-hero.webp';
 
-const BlogSection = () => {
-  const posts = [
+const BlogSection = ({ limit }: { limit?: number } = {}) => {
+  const allPosts = [
     {
       title: 'Solar Panel Loan in Meerut: EMI, SBI & PNB Loan Options',
       excerpt:
@@ -69,41 +69,43 @@ const BlogSection = () => {
     }
   ];
 
+  const posts = limit ? allPosts.slice(0, limit) : allPosts;
+
   return (
-    <section className="py-24 bg-background border-t border-border/50 relative overflow-hidden">
+    <section className="py-12 lg:py-20 bg-background relative overflow-hidden">
       <div className="container-custom relative z-10">
         
         {/* Header */}
-        <div className="flex flex-col md:flex-row md:items-end md:justify-between mb-16 gap-8">
+        <div className="flex items-end justify-between mb-6 md:mb-12 gap-4">
           <div>
-            <div className="inline-flex items-center gap-2 bg-primary/10 text-primary rounded-full px-5 py-2 mb-6 border border-primary/20">
+            <div className="hidden md:inline-flex items-center gap-2 bg-primary/10 text-primary rounded-full px-5 py-2 mb-6">
               <BookOpen className="w-4 h-4" />
               <span className="font-bold uppercase tracking-widest text-[11px]">Solar Insights</span>
             </div>
-            <h2 className="text-3xl md:text-4xl lg:text-5xl font-bold text-foreground mb-4 font-montserrat tracking-tight leading-tight">
+            <h2 className="text-[28px] md:text-4xl lg:text-5xl font-bold text-foreground md:mb-4 font-montserrat tracking-tight leading-[1.15]">
               Learn About <br className="hidden md:block" />
               <span className="text-accent">Solar Energy</span>
             </h2>
-            <p className="text-muted-foreground max-w-xl text-lg leading-relaxed">
+            <p className="hidden md:block text-muted-foreground max-w-xl text-lg leading-relaxed">
               Expert guides, industry insights, and practical tips to help you make highly informed decisions about your solar investment.
             </p>
           </div>
-          <Button asChild className="h-14 px-8 rounded-xl font-bold bg-foreground hover:bg-primary text-background transition-all duration-300">
+          <Button asChild className="shrink-0 h-10 md:h-14 px-4 md:px-8 rounded-full font-bold bg-primary/10 md:bg-foreground hover:bg-primary text-primary md:text-background hover:text-white transition-all duration-300">
             <a href="/blog/pm-surya-ghar-subsidy-meerut" target="_blank" rel="noopener noreferrer">
-              View All Guides
-              <ArrowRight className="ml-2 w-5 h-5" />
+              <span className="md:hidden">All</span><span className="hidden md:inline">View All Guides</span>
+              <ArrowRight className="ml-1.5 md:ml-2 w-4 h-4 md:w-5 md:h-5" />
             </a>
           </Button>
         </div>
 
         {/* Scalable Grid Layout */}
-        <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 md:gap-8">
+        <div className="-mx-4 px-4 flex gap-3 overflow-x-auto snap-x snap-mandatory scroll-px-4 ks-noscroll md:mx-0 md:px-0 md:grid md:grid-cols-3 md:gap-8 md:overflow-visible">
           {posts.map((post, index) => (
-            <a key={index} href={post.href} target="_blank" rel="noopener noreferrer" className="block focus:outline-none group h-full">
-              <div className="h-full flex flex-col bg-card border border-border rounded-2xl md:rounded-3xl overflow-hidden hover:border-primary/50 transition-all duration-500 hover:shadow-2xl hover:shadow-primary/5">
+            <a key={index} href={post.href} target="_blank" rel="noopener noreferrer" className="flex focus:outline-none group shrink-0 w-[72%] sm:w-[45%] md:w-auto snap-start">
+              <div className="w-full flex flex-col bg-card border border-border rounded-2xl md:rounded-3xl overflow-hidden hover:border-primary/50 transition-all duration-500">
                 
                 {/* Image Area with Floating Badges */}
-                <div className="relative h-32 md:h-60 overflow-hidden bg-muted flex-shrink-0">
+                <div className="relative h-40 md:h-60 overflow-hidden bg-muted flex-shrink-0">
                   {(post as any).isVideo ? (
                     <video
                       src={post.image.src}
@@ -123,7 +125,7 @@ const BlogSection = () => {
                     />
                   )}
                   <div className="absolute top-3 left-3 md:top-5 md:left-5 flex gap-2 z-10">
-                    <span className="bg-background/90 backdrop-blur-sm text-foreground font-bold text-[8px] md:text-[10px] uppercase tracking-widest px-2 py-1 md:px-3 md:py-1.5 rounded-md md:rounded-lg border border-border shadow-sm">
+                    <span className="bg-background/90 backdrop-blur-sm text-foreground font-bold text-[8px] md:text-[10px] uppercase tracking-widest px-2 py-1 md:px-3 md:py-1.5 rounded-md md:rounded-lg border border-border">
                       {post.category}
                     </span>
                   </div>
@@ -139,7 +141,7 @@ const BlogSection = () => {
                     </span>
                   </div>
                   
-                  <h3 className="text-[13px] leading-snug md:text-xl font-bold text-foreground mb-2 md:mb-4 font-montserrat md:leading-tight group-hover:text-primary transition-colors duration-300 line-clamp-3 md:line-clamp-none">
+                  <h3 className="text-[15px] leading-snug md:text-xl font-bold text-foreground mb-3 md:mb-4 font-montserrat md:leading-tight group-hover:text-primary transition-colors duration-300 line-clamp-2 min-h-[2.75em] md:line-clamp-none md:min-h-0">
                     {post.title}
                   </h3>
                   

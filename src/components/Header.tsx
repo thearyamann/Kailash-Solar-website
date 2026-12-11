@@ -42,30 +42,30 @@ const Countdown = () => {
   return (
     <>
       {/* Desktop View: Separated Digits with Elegant Labels */}
-      <div className="hidden md:flex items-center ml-2 bg-black/20 px-2 py-[2px] rounded-sm border border-white/10 shadow-inner">
+      <div className="hidden md:flex items-center ml-2 bg-black/20 px-2 py-[2px] rounded-sm border border-white/10">
         <div className="flex flex-col items-center mx-[3px]">
-          <span className="text-accent font-black tracking-widest font-mono text-sm leading-none drop-shadow-sm">{formatNum(timeLeft.days)}</span>
+          <span className="text-accent font-black tracking-widest font-mono text-sm leading-none">{formatNum(timeLeft.days)}</span>
           <span className="text-[6px] tracking-widest uppercase text-white/90 -mt-[1px] font-bold">Days</span>
         </div>
         <span className="text-white/40 text-xs font-light mx-0.5 animate-pulse">:</span>
         <div className="flex flex-col items-center mx-[3px]">
-          <span className="text-accent font-black tracking-widest font-mono text-sm leading-none drop-shadow-sm">{formatNum(timeLeft.hours)}</span>
+          <span className="text-accent font-black tracking-widest font-mono text-sm leading-none">{formatNum(timeLeft.hours)}</span>
           <span className="text-[6px] tracking-widest uppercase text-white/90 -mt-[1px] font-bold">Hrs</span>
         </div>
         <span className="text-white/40 text-xs font-light mx-0.5 animate-pulse">:</span>
         <div className="flex flex-col items-center mx-[3px]">
-          <span className="text-accent font-black tracking-widest font-mono text-sm leading-none drop-shadow-sm">{formatNum(timeLeft.mins)}</span>
+          <span className="text-accent font-black tracking-widest font-mono text-sm leading-none">{formatNum(timeLeft.mins)}</span>
           <span className="text-[6px] tracking-widest uppercase text-white/90 -mt-[1px] font-bold">Min</span>
         </div>
         <span className="text-white/40 text-xs font-light mx-0.5 animate-pulse">:</span>
         <div className="flex flex-col items-center mx-[3px]">
-          <span className="text-accent font-black tracking-widest font-mono text-sm leading-none drop-shadow-sm">{formatNum(timeLeft.secs)}</span>
+          <span className="text-accent font-black tracking-widest font-mono text-sm leading-none">{formatNum(timeLeft.secs)}</span>
           <span className="text-[6px] tracking-widest uppercase text-white/90 -mt-[1px] font-bold">Sec</span>
         </div>
       </div>
 
       {/* Mobile View: Sleek Inline Pill */}
-      <div className="md:hidden flex items-center ml-2 text-[10px] shrink-0 bg-black/20 px-2 py-[2px] rounded-full border border-white/10 shadow-inner">
+      <div className="md:hidden flex items-center ml-2 text-[10px] shrink-0 bg-black/20 px-2 py-[2px] rounded-full border border-white/10">
         <span className="text-white flex items-center gap-[3px]">
           <span className="text-accent font-black tracking-widest font-mono text-[11px]">{formatNum(timeLeft.days)}</span><span className="text-white/70 text-[7px] font-bold uppercase mr-1">D</span>
           <span className="text-white/40 animate-pulse pb-0.5">:</span>
@@ -125,7 +125,7 @@ const Header = () => {
         <div className="container-custom flex flex-col md:flex-row justify-between items-center gap-2 md:gap-0 text-sm">
           <div className="hidden md:flex items-center gap-6">
             <a href="tel:+918999999654" className="flex items-center">
-              <span className="flex items-center gap-1.5 bg-accent text-accent-foreground font-bold px-2 py-0.5 rounded-sm tracking-wider shadow-sm">
+              <span className="flex items-center gap-1.5 bg-accent text-accent-foreground font-bold px-2 py-0.5 rounded-sm tracking-wider">
                 <Phone size={14} strokeWidth={3} />
                 8-999-999-654
               </span>
@@ -142,7 +142,7 @@ const Header = () => {
           <div className="flex items-center justify-center w-full md:w-auto text-xs py-1 md:py-0 relative min-h-[28px]">
             {/* Desktop Static Badge */}
             <div className="hidden md:flex items-center">
-              <span className="bg-accent text-accent-foreground font-bold px-2 py-0.5 rounded-sm uppercase tracking-wider text-[10px] mr-2 shadow-sm">
+              <span className="bg-accent text-accent-foreground font-bold px-2 py-0.5 rounded-sm uppercase tracking-wider text-[10px] mr-2">
                 Alert
               </span>
               <span className="font-medium text-primary-foreground">
@@ -156,7 +156,7 @@ const Header = () => {
               <div className="flex items-center w-max animate-marquee">
                 {/* Copy 1 */}
                 <div className="flex items-center whitespace-nowrap px-4">
-                  <span className="bg-accent text-accent-foreground font-bold px-2 py-0.5 rounded-sm uppercase tracking-wider text-[10px] mr-2 shadow-sm">
+                  <span className="bg-accent text-accent-foreground font-bold px-2 py-0.5 rounded-sm uppercase tracking-wider text-[10px] mr-2">
                     Alert
                   </span>
                   <span className="font-medium text-primary-foreground">
@@ -166,7 +166,7 @@ const Header = () => {
                 </div>
                 {/* Copy 2 */}
                 <div className="flex items-center whitespace-nowrap px-4">
-                  <span className="bg-accent text-accent-foreground font-bold px-2 py-0.5 rounded-sm uppercase tracking-wider text-[10px] mr-2 shadow-sm">
+                  <span className="bg-accent text-accent-foreground font-bold px-2 py-0.5 rounded-sm uppercase tracking-wider text-[10px] mr-2">
                     Alert
                   </span>
                   <span className="font-medium text-primary-foreground">
@@ -182,7 +182,7 @@ const Header = () => {
 
       {/* Main Header */}
       <header
-        className={`sticky top-0 z-50 transition-all duration-300 bg-card ${isScrolled ? "border-b border-border shadow-sm" : ""}`}
+        className={`sticky top-0 z-50 transition-all duration-300 bg-card ${isScrolled ? "border-b border-border" : ""}`}
       >
         <div className="container-custom">
           <nav className={`flex items-center justify-between transition-all duration-500 ease-out ${isScrolled ? "h-14 md:h-16 lg:h-16" : "h-16 md:h-20"}`}>

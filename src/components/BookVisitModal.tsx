@@ -296,12 +296,12 @@ export function BookVisitModal({ children, autoOpenDelay }: { children?: React.R
         </DialogTrigger>
       )}
       <DialogContent 
-        className="p-0 border-none bg-transparent shadow-none max-w-md w-[95vw] sm:w-full rounded-xl overflow-hidden focus:outline-none focus-visible:outline-none"
+        className="p-0 border-none bg-transparent shadow-none max-w-[400px] w-[90vw] sm:w-full rounded-[24px] overflow-hidden focus:outline-none focus-visible:outline-none"
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        <div className="w-full bg-card rounded-xl overflow-hidden relative flex flex-col max-h-[90vh] overflow-y-auto hide-scrollbar focus:outline-none">
+        <div className="w-full bg-card rounded-[24px] overflow-hidden relative flex flex-col max-h-[88vh] overflow-y-auto hide-scrollbar focus:outline-none">
           {/* Top Image Banner */}
-          <div className="relative h-[140px] sm:h-[160px] w-full bg-slate-200 shrink-0">
+          <div className="relative h-[104px] sm:h-[128px] w-full bg-slate-200 shrink-0">
             <Image
               src="/Happyfamily.png"
               alt="Happy family with solar"
@@ -311,7 +311,7 @@ export function BookVisitModal({ children, autoOpenDelay }: { children?: React.R
             />
           </div>
 
-          <div className="p-4 sm:p-6 flex-grow flex flex-col bg-card">
+          <div className="px-4 pt-4 pb-4 sm:p-5 flex-grow flex flex-col bg-card">
             {isSuccess ? (
               <div className="flex flex-col items-center justify-center text-center py-12 animate-in fade-in zoom-in duration-500 min-h-[350px]">
                 <div className="w-20 h-20 bg-green-50 rounded-full flex items-center justify-center mb-5 relative">
@@ -335,11 +335,17 @@ export function BookVisitModal({ children, autoOpenDelay }: { children?: React.R
             ) : (
               <>
                 {/* Typography Section */}
-                <div className="mb-6">
-                  <h2 className="text-[22px] sm:text-[24px] leading-[1.25] font-bold font-montserrat text-slate-900 mb-4">
-                    Get Solar Panels at <span className="text-accent">Zero Down Payment</span>
+                <div className="mb-4">
+                  <h2 className="text-[20px] sm:text-[22px] leading-[1.2] tracking-[-0.01em] font-bold font-montserrat text-slate-900 mb-2">
+                    Get Solar Panels at{" "}
+                    <span className="text-accent whitespace-nowrap">
+                      {"₹0"}
+                      {/* Same terms star as the booking page: raised, never moves other text. */}
+                      <span aria-hidden="true" className="relative -top-[0.75em] ml-[1px] text-[0.45em] leading-none font-bold">*</span>
+                      {" Down Payment"}
+                    </span>
                   </h2>
-                  <p className="text-[13px] sm:text-[14px] font-bold text-foreground leading-normal">
+                  <p className="text-[12.5px] sm:text-[13.5px] font-bold text-foreground leading-normal">
                     Book a free site visit and claim your <span className="text-accent">₹1,08,000 subsidy before it ends!</span>
                   </p>
                 </div>

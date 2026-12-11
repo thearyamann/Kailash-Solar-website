@@ -8,15 +8,15 @@ const Footer = () => {
   return (
     <footer className="bg-primary text-primary-foreground">
       {/* Main Footer */}
-      <div className="container-custom py-16">
-        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-12">
+      <div className="container-custom py-10 md:py-16">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-x-6 gap-y-8 md:gap-12">
           {/* Company Info */}
-          <div className="lg:col-span-1">
-            <Image src={logo} alt="Kailash Solar - Top Solar Panel Installers in Meerut UP" sizes="240px" className="h-16 w-auto mb-6 bg-primary-foreground rounded-lg p-2" />
-            <p className="text-primary-foreground/90 mb-4 leading-relaxed">
+          <div className="col-span-2 lg:col-span-1">
+            <Image src={logo} alt="Kailash Solar - Top Solar Panel Installers in Meerut UP" sizes="240px" className="h-12 md:h-16 w-auto mb-4 md:mb-6 bg-primary-foreground rounded-lg p-2" />
+            <p className="text-primary-foreground/90 mb-3 md:mb-4 leading-relaxed text-[14px] md:text-base">
               Solar EPC for homes, businesses, and industries. Serving Meerut and Western UP — PM Surya Ghar & UPNEDA empanelled vendor.
             </p>
-            <p className="text-xs text-accent font-semibold mb-6 uppercase tracking-wide">
+            <p className="text-xs text-accent font-semibold mb-4 md:mb-6 uppercase tracking-wide">
               PMSGY Approved · UPNEDA Empanelled · MNRE Compliant
             </p>
             <div className="flex gap-4">
@@ -52,8 +52,8 @@ const Footer = () => {
 
           {/* Services */}
           <div>
-            <h4 className="text-lg font-bold mb-6">Our Services</h4>
-            <ul className="space-y-3">
+            <h4 className="text-[15px] md:text-lg font-bold mb-3 md:mb-6">Our Services</h4>
+            <ul className="space-y-2 md:space-y-3 text-[14px] md:text-base">
               {[
                 { label: "Residential Solar", href: "/solar-company-meerut" },
                 { label: "Commercial & Industrial EPC", href: "/solar-company-meerut" },
@@ -73,8 +73,8 @@ const Footer = () => {
 
           {/* Quick Links */}
           <div>
-            <h4 className="text-lg font-bold mb-6">Quick Links</h4>
-            <ul className="space-y-3">
+            <h4 className="text-[15px] md:text-lg font-bold mb-3 md:mb-6">Quick Links</h4>
+            <ul className="space-y-2 md:space-y-3 text-[14px] md:text-base">
               {[
                 { label: "Solar Calculator", href: "/quote" },
                 { label: "Solar Guides", href: "/blog/pm-surya-ghar-subsidy-meerut" },
@@ -91,15 +91,13 @@ const Footer = () => {
           </div>
 
           {/* Contact Info */}
-          <div>
-            <h4 className="text-lg font-bold mb-6">Contact Us</h4>
-            <ul className="space-y-4">
+          <div className="col-span-2 lg:col-span-1">
+            <h4 className="text-[15px] md:text-lg font-bold mb-3 md:mb-6">Contact Us</h4>
+            <ul className="space-y-3 md:space-y-4 text-[14px] md:text-base">
               <li className="flex items-start gap-3">
                 <MapPin className="w-5 h-5 text-accent flex-shrink-0 mt-1" />
                 <span className="text-primary-foreground/90">
-                  62, Sec 3, Industrial Area, Shatabdi Nagar Meerut, Uttar Pradesh - 250103
-                  <br />
-                  Meerut, Uttar Pradesh - 250001
+                  62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh - 250103
                 </span>
               </li>
               <li className="flex items-center gap-3">
@@ -124,7 +122,7 @@ const Footer = () => {
 
       {/* Bottom Bar */}
       <div className="border-t border-primary-foreground/10">
-        <div className="container-custom pt-6 pb-24 md:py-6 flex flex-col md:flex-row justify-between items-center gap-4">
+        <div className="container-custom pt-5 pb-28 md:py-6 flex flex-col md:flex-row justify-between items-center gap-3 md:gap-4">
           <p className="text-primary-foreground/90 text-sm text-center md:text-left">© {currentYear} Kailash Solar. All rights reserved.</p>
           <div className="flex gap-6 text-sm justify-center">
             <Link href="/privacy" className="text-primary-foreground/90 hover:text-accent transition-colors">

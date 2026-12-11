@@ -146,6 +146,12 @@
     @apply py-16 md:py-24 lg:py-32;
   }
 
+  /* Hide the phone bottom bar while a pop-up (Radix dialog) is open. */
+  body[data-scroll-locked] .ks-sticky { display: none; }
+
+  .ks-noscroll { scrollbar-width: none; -ms-overflow-style: none; }
+  .ks-noscroll::-webkit-scrollbar { display: none; }
+
   .container-custom {
     @apply max-w-7xl mx-auto px-4 sm:px-6 lg:px-8;
   }

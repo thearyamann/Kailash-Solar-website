@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 };
 
 // Private preview key: the map opens only with ?preview=<key> until real installs replace the sample data.
-const PREVIEW_KEY = "ks-map-8d2f";
+import { MAP_PREVIEW_KEY as PREVIEW_KEY } from "@/components/installations/shared";
 
 export default function Page({ searchParams }: { searchParams: { preview?: string } }) {
   if (searchParams?.preview !== PREVIEW_KEY) {
