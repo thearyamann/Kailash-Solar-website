@@ -374,7 +374,7 @@ export function HomesMapPill({ className = "" }: { className?: string }) {
           <span className="block text-[13.5px] font-bold font-montserrat text-slate-900">{HOMES_SHOWN}+ homes</span>
           <span className="block text-[11px] font-medium text-slate-500">powered by Kailash Solar</span>
         </span>
-        <span className="ksp-btn self-center inline-flex items-center h-9 px-4 rounded-full bg-[#133B76] text-white text-[13px] font-bold">Near you</span>
+        <span className="ksp-btn self-center inline-flex items-center h-9 px-4 rounded-full bg-[#133B76] text-white text-[13px] font-bold">Open map</span>
       </button>
       <style>{`
         @keyframes kspPop { 0% { opacity: 0; transform: scale(.7); } 70% { opacity: 1; transform: scale(1.06); } 100% { opacity: 1; transform: scale(1); } }
