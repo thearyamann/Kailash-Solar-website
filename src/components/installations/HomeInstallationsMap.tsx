@@ -26,6 +26,9 @@ const REAL_HOMES: Installation[] = [
 ];
 const WITH_DEMO: Installation[] = [...REAL_HOMES, ...DEMO_HOMES.map((u) => ({ ...u, installed: "", photo: "", type: "On-grid" as const }))];
 
+// "Areas we serve": 50 light rings in colonies without a real home yet. Not homes, never counted.
+const SERVE_SPOTS = DEMO_HOMES.filter((_, i) => i % 2 === 0).slice(0, 50);
+
 // Demo homes only on localhost or with the preview key, never for normal visitors.
 function demoOn() {
   if (typeof window === "undefined") return false;
@@ -46,7 +49,9 @@ export default function HomeInstallationsMap() {
 
 function Section() {
   const [HOMES, setHomes] = useState<Installation[]>(REAL_HOMES);
-  useEffect(() => { if (demoOn()) setHomes(WITH_DEMO); }, []);
+  const [demo, setDemo] = useState(false);
+  useEffect(() => { if (demoOn()) { setHomes(WITH_DEMO); setDemo(true); } }, []);
+  const [serveSpot, setServeSpot] = useState<string | null>(null);
   const CITY_HOMES = useMemo(() => HOMES.filter(nearCity), [HOMES]);
   const sectionRef = useRef<HTMLElement>(null);
   const mapEl = useRef<HTMLDivElement>(null);
@@ -122,7 +127,7 @@ function Section() {
       };
       fitAll();
       map.on("zoomend", () => setZoom(map.getZoom()));
-      map.on("click", () => setSelected(null));
+      map.on("click", () => { setSelected(null); setServeSpot(null); });
       let touched = false;
       map.on("dragstart zoomstart", () => { if (!fitting) touched = true; });
       // Keep all homes in view while the layout settles (until the visitor moves the map).
@@ -149,17 +154,29 @@ function Section() {
     layer.clearLayers();
     const r = zoom < 11.5 ? 3.5 : zoom < 13 ? 4 : 5;
     const renderer = (rendererRef.current ??= L.canvas({ padding: 0.5, tolerance: 8 }));
+    if (!demo) {
+      SERVE_SPOTS.forEach((sp) => {
+        const ring = L.circleMarker([sp.lat, sp.lng], { renderer, radius: r, color: "#133B76", weight: 1.5, opacity: 0.55, fillColor: "#FFFFFF", fillOpacity: 1 });
+        ring.on("click", (e) => {
+          L.DomEvent.stopPropagation(e);
+          setSelected(null);
+          setServeSpot(sp.area);
+        });
+        ring.addTo(layer);
+      });
+    }
     HOMES.forEach((i) => {
       const on = selected?.id === i.id;
       const dot = L.circleMarker(pos(i), { renderer, radius: on ? r + 2.5 : r, color: "#FFFFFF", weight: on ? 2 : 1.5, opacity: 1, fillColor: "#133B76", fillOpacity: 1 });
       dot.on("click", (e) => {
         L.DomEvent.stopPropagation(e);
+        setServeSpot(null);
         setSelected(i);
         setColony(i.area);
       });
       dot.addTo(layer);
     });
-  }, [ready, zoom, selected, HOMES]);
+  }, [ready, zoom, selected, HOMES, demo]);
 
   const pickColony = (c: Colony | null) => {
     setSelected(null);
@@ -226,6 +243,29 @@ function Section() {
                 <Minus className="w-4 h-4" />
               </button>
             </div>
+
+            {!demo && !selected && !serveSpot && (
+              <div className="absolute left-3 bottom-3 z-[500] rounded-full bg-white/95 px-3 py-1.5 flex items-center gap-3 text-[11.5px] font-semibold text-slate-700">
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#133B76] ring-[1.5px] ring-white" /> Kailash homes</span>
+                <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-white border-[1.5px] border-[#133B76]/60" /> Areas we serve</span>
+              </div>
+            )}
+
+            {serveSpot && !selected && (
+              <div className="absolute left-3 right-3 bottom-3 md:left-auto md:w-[340px] z-[500] rounded-3xl bg-white p-4">
+                <button aria-label="Close" onClick={() => setServeSpot(null)} className="absolute top-3 right-3 w-8 h-8 grid place-items-center rounded-full bg-[#F4F6F9] text-slate-600">
+                  <X className="w-4 h-4" />
+                </button>
+                <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Area we serve</p>
+                <p className="font-bold text-slate-900 leading-snug pr-10">We install rooftop solar in {serveSpot}</p>
+                <p className="text-sm text-slate-600">Be the first Kailash home here.</p>
+                <BookVisitModal>
+                  <button className="mt-3 w-full h-11 rounded-2xl bg-[#133B76] text-white font-semibold text-[15px] flex items-center justify-center gap-1.5">
+                    Book free visit now <ArrowUpRight className="w-4 h-4" />
+                  </button>
+                </BookVisitModal>
+              </div>
+            )}
 
             {selected && (
               <div className="absolute left-3 right-3 bottom-3 md:left-auto md:w-[340px] z-[500] rounded-3xl bg-white p-4">
