@@ -17,3 +17,39 @@ export function pos(i: Installation): [number, number] {
 
 // The map stays behind this key until the real install list replaces the sample data.
 export const MAP_PREVIEW_KEY = "ks-map-8d2f";
+
+// Areas the owner does not serve (same circles as the Meta ad exclusions). km radius.
+export const BLOCKED_AREAS: { lat: number; lng: number; km: number }[] = [
+  { lat: 28.93795, lng: 77.69943, km: 1 }, // Lisari village
+  { lat: 28.97081, lng: 77.70654, km: 1 }, // Lisari Gate
+  { lat: 28.97467, lng: 77.69635, km: 1 }, // Kabari Bazaar
+  { lat: 28.9849, lng: 77.6972, km: 1.5 }, // Jali Kothi / Kesarganj / Nadir Ali
+  { lat: 28.97603, lng: 77.66865, km: 1 }, // Kishanpura
+  { lat: 28.92675, lng: 77.72446, km: 1 }, // Jahidpur
+  { lat: 28.92898, lng: 77.74092, km: 1 }, // Ghosipur
+  { lat: 28.9712, lng: 77.6659, km: 1 }, // Baghpat Road strip
+  { lat: 28.968, lng: 77.637, km: 1.5 },
+];
+
+export const kmBetween = (aLat: number, aLng: number, bLat: number, bLng: number) =>
+  Math.hypot((aLat - bLat) * 111, (aLng - bLng) * 111 * Math.cos((aLat * Math.PI) / 180));
+
+// Even grid of spots over Meerut city (7.5 km) and Modipuram (3 km), ~0.9 km apart.
+export function serviceGrid(): { lat: number; lng: number }[] {
+  const out: { lat: number; lng: number }[] = [];
+  const dLat = 0.0082, dLng = 0.0094;
+  let row = 0;
+  for (let lat = 28.915; lat <= 29.085; lat += dLat, row++) {
+    for (let lng = 77.62 + (row % 2 ? dLng / 2 : 0); lng <= 77.79; lng += dLng) {
+      const inCity = kmBetween(lat, lng, 28.985, 77.705) <= 7.5;
+      const inModi = kmBetween(lat, lng, 29.06, 77.712) <= 3;
+      if (!inCity && !inModi) continue;
+      if (BLOCKED_AREAS.some((b) => kmBetween(lat, lng, b.lat, b.lng) < b.km + 0.2)) continue;
+      // small fixed jitter so the grid looks natural, not mechanical
+      const h = Math.sin(lat * 12.9898 + lng * 78.233) * 43758.5453;
+      const j = h - Math.floor(h);
+      out.push({ lat: +(lat + (j - 0.5) * dLat * 0.45).toFixed(5), lng: +(lng + ((j * 7) % 1 - 0.5) * dLng * 0.45).toFixed(5) });
+    }
+  }
+  return out;
+}

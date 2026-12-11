@@ -6,6 +6,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { goToBookingSuccess } from "@/lib/go-to-success";
 import { ArrowLeft, Phone, CheckCircle2, MessageCircle, Loader2, AlertCircle } from "lucide-react";
+import { HomesMapPill } from "@/components/installations/HomeInstallationsMap";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { sendInquiryEmail } from "@/lib/inquiry-email";
@@ -496,6 +497,8 @@ export default function BookVisitPage() {
           />
           {/* Subtle gradient overlay for header readability */}
           <div className="absolute inset-0 bg-gradient-to-b from-black/40 via-transparent to-transparent pointer-events-none" />
+          {/* Kailash homes map: opens full screen, never moves the form */}
+          <HomesMapPill className="absolute left-4 top-[184px] sm:top-[124px]" />
         </div>
 
         {/* Form Container (Bottom Sheet Effect) */}
@@ -503,7 +506,7 @@ export default function BookVisitPage() {
           id="booking-sheet"
           lang={lang}
           className={`px-5 pt-8 mt-[250px] rounded-t-[28px] sm:pb-8 sm:-mt-8 sm:min-h-0 flex-grow flex flex-col bg-white relative z-10 ${
-            bottomRoom > 0 ? "min-h-0" : "pb-[calc(7rem+env(safe-area-inset-bottom))] min-h-[calc(100dvh-110px)]"
+            bottomRoom > 0 ? "min-h-0" : "pb-[calc(6.25rem+env(safe-area-inset-bottom))] min-h-[calc(100dvh-200px)]"
           }`}
           style={bottomRoom > 0 ? { paddingBottom: bottomRoom } : undefined}
         >
@@ -715,7 +718,7 @@ export default function BookVisitPage() {
         </div>
 
           {/* App Bottom Action Bar: outside the sliding sheet so it stays pinned to the bottom of the screen */}
-          <div className={`fixed sm:relative bottom-0 left-0 w-full p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5 sm:pt-0 sm:pb-6 bg-white/95 backdrop-blur-md sm:bg-white border-t border-slate-200 sm:border-0 z-[100] flex gap-3 transition-opacity duration-150 ${
+          <div className={`ks-sticky fixed sm:relative bottom-0 left-0 w-full p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5 sm:pt-0 sm:pb-6 bg-white/95 backdrop-blur-md sm:bg-white border-t border-slate-200 sm:border-0 z-[100] flex gap-3 transition-opacity duration-150 ${
             keyboardShown ? "opacity-0 pointer-events-none sm:opacity-100 sm:pointer-events-auto" : "opacity-100"
           }`}>
             <Button 
