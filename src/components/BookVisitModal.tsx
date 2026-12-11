@@ -40,6 +40,40 @@ export function BookVisitModal({ children, autoOpenDelay }: { children?: React.R
   const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const autoOpenedRef = useRef(false);
+  // Phone keyboard: when it is open, pin the pop-up to the top of the visible area and
+  // fit it above the keyboard, then (once the keyboard settles) bring the typed field into view.
+  const [kb, setKb] = useState<{ top: number; height: number } | null>(null);
+  const scrollBoxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isOpen || typeof window === "undefined" || !window.visualViewport) return;
+    const vv = window.visualViewport;
+    let t: ReturnType<typeof setTimeout> | undefined;
+    const update = () => {
+      const open = vv.height < window.innerHeight - 120;
+      setKb(open ? { top: vv.offsetTop, height: vv.height } : null);
+      clearTimeout(t);
+      t = setTimeout(() => {
+        const el = document.activeElement as HTMLElement | null;
+        const box = scrollBoxRef.current;
+        if (open && el && box && box.contains(el)) {
+          const er = el.getBoundingClientRect();
+          const br = box.getBoundingClientRect();
+          if (er.top < br.top + 8 || er.bottom > br.bottom - 8) {
+            box.scrollTo({ top: box.scrollTop + (er.top - br.top) - 72, behavior: "auto" });
+          }
+        }
+      }, 180);
+    };
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    update();
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+      clearTimeout(t);
+      setKb(null);
+    };
+  }, [isOpen]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isSuccess, setIsSuccess] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -297,11 +331,16 @@ export function BookVisitModal({ children, autoOpenDelay }: { children?: React.R
       )}
       <DialogContent 
         className="p-0 border-none bg-transparent shadow-none max-w-[400px] w-[90vw] sm:w-full rounded-[24px] overflow-hidden focus:outline-none focus-visible:outline-none"
+        style={kb ? { top: kb.top + 8, transform: "translateX(-50%)", animation: "none" } : undefined}
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
-        <div className="w-full bg-card rounded-[24px] overflow-hidden relative flex flex-col max-h-[88vh] overflow-y-auto hide-scrollbar focus:outline-none">
-          {/* Top Image Banner */}
-          <div className="relative h-[104px] sm:h-[128px] w-full bg-slate-200 shrink-0">
+        <div
+          ref={scrollBoxRef}
+          className="w-full bg-card rounded-[24px] overflow-hidden relative flex flex-col max-h-[88vh] overflow-y-auto hide-scrollbar focus:outline-none"
+          style={kb ? { maxHeight: kb.height - 16 } : undefined}
+        >
+          {/* Top Image Banner (hidden while the phone keyboard is open, to make room) */}
+          <div className={`relative h-[104px] sm:h-[128px] w-full bg-slate-200 shrink-0 ${kb ? "hidden" : ""}`}>
             <Image
               src="/Happyfamily.png"
               alt="Happy family with solar"
