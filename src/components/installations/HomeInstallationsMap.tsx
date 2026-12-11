@@ -55,8 +55,9 @@ function demoOn() {
   return process.env.NODE_ENV === "development" || new URLSearchParams(window.location.search).get("preview") === MAP_PREVIEW_KEY;
 }
 
-// Capacity shown = average size of the real homes × the homes number shown, rounded to 10 kW.
-const KW_SHOWN = Math.round(((REAL_HOMES.reduce((t, h) => t + h.kw, 0) / REAL_HOMES.length) * HOMES_SHOWN) / 10) * 10;
+// Capacity shown = 3.2 kW per home (owner's ratio, 11 Dec) × the homes number shown, rounded to 10 kW.
+const KW_PER_HOME = 3.2;
+const KW_SHOWN = Math.round((KW_PER_HOME * HOMES_SHOWN) / 10) * 10;
 
 // Homes within ~8 km of Meerut city centre frame the default view.
 const nearCity = (i: Installation) => Math.hypot((i.lat - 28.985) * 111, (i.lng - 77.705) * 97) <= 8;
