@@ -28,6 +28,8 @@ const WITH_DEMO: Installation[] = [...REAL_HOMES, ...DEMO_HOMES.map((u) => ({ ..
 
 // Demo homes only on localhost or with the preview key, never for normal visitors.
 function demoOn() {
+  // DEMO BRANCH ONLY (demo-170-homes): always show the demo homes on this preview deployment.
+  return true;
   if (typeof window === "undefined") return false;
   return process.env.NODE_ENV === "development" || new URLSearchParams(window.location.search).get("preview") === MAP_PREVIEW_KEY;
 }
