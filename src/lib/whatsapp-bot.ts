@@ -188,7 +188,7 @@ export const MENU_ROWS: Record<Lang, { id: string; title: string; description: s
   en: [
     { id: "bot_visit", title: "Book free site visit", description: "Our engineer visits your home – free of cost" },
     { id: "bot_refer", title: "🎁 Refer & earn ₹3,000", description: "Refer a friend – get ₹3,000 when they install solar" },
-    { id: "bot_price", title: "Price & subsidy", description: "Total subsidy ₹1,08,000 (3 kW and above)" },
+    { id: "bot_price", title: "Price & subsidy", description: "Total subsidy ₹1,08,000 – only till March 2027" },
     { id: "bot_emi", title: "₹0 down payment / EMI", description: "Easy monthly EMI options" },
     { id: "bot_call", title: "Talk to our team", description: "Get a call back from us" },
     { id: "bot_office", title: "Office address & timing", description: "Shatabdi Nagar, Meerut" },
@@ -197,7 +197,7 @@ export const MENU_ROWS: Record<Lang, { id: string; title: string; description: s
   hi: [
     { id: "bot_visit", title: "फ्री साइट विज़िट", description: "हमारे इंजीनियर आपके घर आएंगे – बिल्कुल फ्री" },
     { id: "bot_refer", title: "🎁 रेफर करें ₹3,000 पाएं", description: "दोस्त solar लगवाए तो आपको ₹3,000 मिलेंगे" },
-    { id: "bot_price", title: "कीमत और सब्सिडी", description: "कुल सब्सिडी ₹1,08,000 (3 kW या ज़्यादा)" },
+    { id: "bot_price", title: "कीमत और सब्सिडी", description: "कुल सब्सिडी ₹1,08,000 – सिर्फ़ मार्च 2027 तक" },
     { id: "bot_emi", title: "₹0 डाउन पेमेंट / EMI", description: "आसान मासिक EMI" },
     { id: "bot_call", title: "टीम से बात करें", description: "हम आपको call करेंगे" },
     { id: "bot_office", title: "ऑफिस का पता और समय", description: "शताब्दी नगर, मेरठ" },
@@ -210,7 +210,7 @@ const T = {
     menuButton: "📋 Open menu",
     menuSection: "How can we help?",
     welcome:
-      "Welcome to *Kailash Solar* – Meerut's No. 1 Solar Company. ☀️\n\n✅ Total government subsidy: *₹1,08,000*\n🎁 Refer a friend and get *₹3,000*\n\nHow can we help you? Tap a button below 👇",
+      "Welcome to *Kailash Solar* – Meerut's No. 1 Solar Company. ☀️\n\n✅ Total government subsidy: *₹1,08,000* (only till *March 2027*)\n🎁 Refer a friend and get *₹3,000*\n\nHow can we help you? Tap a button below 👇",
     menuAgain: "What would you like to know? Tap *📋 Open menu* below 👇",
     unknown: (when: string) =>
       `Thank you for your message! 🙏\nOur team will call you ${when} and answer your question.\n\nMeanwhile, tap a button below 👇`,
@@ -220,7 +220,7 @@ const T = {
     areaSaved: (when: string) =>
       `✅ Thank you! We have noted your area.\nOur team will call you ${when} to fix your *free site visit*.`,
     price:
-      `☀️ *Solar price & subsidy*\n\n✅ Total government subsidy: *₹1,08,000* (3 kW and above, under *PM Surya Ghar*)\n\n` +
+      `☀️ *Solar price & subsidy*\n\n✅ Total government subsidy: *₹1,08,000* (3 kW and above, under *PM Surya Ghar*)\n⏳ The subsidy is available only till *March 2027* – apply soon!\n\n` +
       `The exact price depends on your electricity bill and roof. Our engineer tells you the exact price at a *free site visit*.`,
     emi:
       `💰 *₹0 down payment options*\n\nYou can get solar with *₹0 down payment* through easy bank EMI. ` +
@@ -243,7 +243,7 @@ const T = {
     menuButton: "📋 मेन्यू खोलें",
     menuSection: "हम कैसे मदद करें?",
     welcome:
-      "*कैलाश सोलर* में आपका स्वागत है – मेरठ की नंबर 1 सोलर कंपनी। ☀️\n\n✅ कुल सरकारी सब्सिडी: *₹1,08,000*\n🎁 दोस्त को refer करें और *₹3,000* पाएं\n\nहम आपकी क्या मदद करें? नीचे बटन दबाएं 👇",
+      "*कैलाश सोलर* में आपका स्वागत है – मेरठ की नंबर 1 सोलर कंपनी। ☀️\n\n✅ कुल सरकारी सब्सिडी: *₹1,08,000* (सिर्फ़ *मार्च 2027* तक)\n🎁 दोस्त को refer करें और *₹3,000* पाएं\n\nहम आपकी क्या मदद करें? नीचे बटन दबाएं 👇",
     menuAgain: "आप क्या जानना चाहते हैं? नीचे *📋 मेन्यू खोलें* दबाएं 👇",
     unknown: (when: string) =>
       `आपके मैसेज के लिए धन्यवाद! 🙏\nहमारी टीम आपको ${when} call करके आपके सवाल का जवाब देगी।\n\nतब तक नीचे बटन दबाएं 👇`,
@@ -253,7 +253,7 @@ const T = {
     areaSaved: (when: string) =>
       `✅ धन्यवाद! आपका एरिया नोट कर लिया है।\nहमारी टीम आपको ${when} call करके *फ्री साइट विज़िट* का समय तय करेगी।`,
     price:
-      `☀️ *सोलर की कीमत और सब्सिडी*\n\n✅ कुल सरकारी सब्सिडी: *₹1,08,000* (3 kW या ज़्यादा, *PM सूर्य घर* योजना में)\n\n` +
+      `☀️ *सोलर की कीमत और सब्सिडी*\n\n✅ कुल सरकारी सब्सिडी: *₹1,08,000* (3 kW या ज़्यादा, *PM सूर्य घर* योजना में)\n⏳ यह सब्सिडी सिर्फ़ *मार्च 2027* तक है – जल्दी अप्लाई करें!\n\n` +
       `सही कीमत आपके बिजली के बिल और छत पर निर्भर करती है। हमारे इंजीनियर *फ्री साइट विज़िट* पर सही कीमत बताएंगे।`,
     emi:
       `💰 *₹0 डाउन पेमेंट*\n\nआप *₹0 डाउन पेमेंट* पर आसान बैंक EMI से सोलर लगवा सकते हैं। ` +
