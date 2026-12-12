@@ -13,20 +13,33 @@
 import { addNoteToZohoLead, createZohoLead, fetchLeadNoteTitles, findZohoLeadByPhone, hasZohoCredentials } from "@/lib/zoho";
 import { sendTeamLeadAlert, sendWhatsappText } from "@/lib/whatsapp";
 import { istNowString } from "@/lib/env";
+import { sendLeadEmail } from "@/lib/lead-email";
 
 const PREFIX = "Referral – ";
 const STEP_TTL_HOURS = 48;
 const PHONE_DISPLAY = "8-999-999-654";
 
+// Every message is in English first, then Hindi, so each customer can read the one they know.
 export const REFERRAL_MESSAGES = {
-  askName: "धन्यवाद! 🙏\n\nआप जिसे *refer* करना चाहते हैं, कृपया उनका *नाम* लिखें।",
-  askPhone: (friend: string) => `बढ़िया! 👍\n\nअब *${friend}* जी का *मोबाइल नंबर* लिखें।`,
-  badPhone: "कृपया *10 अंकों* का सही मोबाइल नंबर लिखें। 🙏",
+  askName:
+    "Thank you! 🙏\nPlease type the *name* of the person you want to refer.\n\n" +
+    "धन्यवाद! 🙏\nआप जिसे refer करना चाहते हैं, कृपया उनका *नाम* लिखें।",
+  askPhone: (friend: string) =>
+    `Great! 👍\nNow please type *${friend}*'s *mobile number*.\n\n` +
+    `बढ़िया! 👍\nअब *${friend}* जी का *मोबाइल नंबर* लिखें।`,
+  badPhone:
+    "Please type a correct *10-digit* mobile number. 🙏\n\n" +
+    "कृपया *10 अंकों* का सही मोबाइल नंबर लिखें। 🙏",
   thanks: (friend: string) =>
-    `आपके referral के लिए धन्यवाद! 🙏\n\n` +
-    `हम *${friend}* जी से संपर्क करेंगे और आपको बताएंगे कि वो solar लगवाने के लिए तैयार हैं या नहीं।\n\n` +
+    `Thank you for your referral! 🙏\n` +
+    `We will contact *${friend}* and let you know if they are ready to get solar. ` +
+    `If they get solar installed, you will get a *₹3,000 referral bonus* directly in your account. ` +
+    `Our team will ask you for your account number and other details.\n` +
+    `Any questions? Call us: 📞 ${PHONE_DISPLAY}\n\n` +
+    `आपके referral के लिए धन्यवाद! 🙏\n` +
+    `हम *${friend}* जी से संपर्क करेंगे और आपको बताएंगे कि वो solar लगवाने के लिए तैयार हैं या नहीं। ` +
     `अगर वो solar लगवाते हैं, तो आपको *₹3,000 refer bonus* सीधे आपके account में मिलेगा। ` +
-    `इसके लिए हमारी team आपसे आपका account number और बाकी details ले लेगी।\n\n` +
+    `इसके लिए हमारी team आपसे आपका account number और बाकी details ले लेगी।\n` +
     `कोई भी सवाल हो तो हमें call करें: 📞 ${PHONE_DISPLAY}\n\n` +
     `*Kailash Solar – Meerut's No. 1 Solar Company.*`,
 };
@@ -134,9 +147,11 @@ async function finishReferral(customerLeadIdValue: string, fromPhone: string, pr
   const now = istNowString();
   const referrer = `${profileName || "Customer"} (+${fromPhone})`;
   let friendLeadNote = "";
+  let friendLeadId: string | undefined;
   try {
     const existing = await findZohoLeadByPhone(`91${friendPhone}`);
     if (existing?.id) {
+      friendLeadId = existing.id;
       await addNoteToZohoLead(existing.id, `Referral: referred by ${profileName || "customer"}`, `Referred again via WhatsApp on ${now} by ${referrer}. ₹3,000 bonus to the referrer if installed.`);
       friendLeadNote = "existing lead";
     } else {
@@ -148,6 +163,7 @@ async function finishReferral(customerLeadIdValue: string, fromPhone: string, pr
         Lead_Status: "New",
         Description: `Referred by ${referrer} on ${now} via the ₹3,000 WhatsApp referral offer. Tell them who referred them. If they install, pay the referrer ₹3,000 (take account details on the call).`,
       });
+      friendLeadId = id;
       await addNoteToZohoLead(id, `Referral: referred by ${profileName || "customer"}`, `Referrer: ${referrer}\nReferred on: ${now}`);
       friendLeadNote = "new lead";
     }
@@ -161,6 +177,22 @@ async function finishReferral(customerLeadIdValue: string, fromPhone: string, pr
     `Referred ${friend} (+91${friendPhone}) on ${now}. Friend: ${friendLeadNote}. ₹3,000 bonus if installed.`
   );
   await sendWhatsappText(fromPhone, REFERRAL_MESSAGES.thanks(friend));
+  // Email the referral to the lead inboxes (LEAD_EMAIL_TO: sales@ + team Gmail), same as website bookings.
+  await sendLeadEmail({
+    shortSource: "WhatsApp Referral",
+    sourceLines: [
+      `Referred by: ${profileName || "Customer"} — +${fromPhone}`,
+      `Offer: ₹3,000 referral bonus to the referrer if ${friend} installs solar`,
+      `On the call: tell ${friend} that ${profileName || "the customer"} referred them; take the referrer's account details only after installation`,
+      `Zoho: friend ${friendLeadNote}`,
+    ],
+    form: "WhatsApp referral chat (Refer a Friend button)",
+    name: friend,
+    phone: `91${friendPhone}`,
+    message: `Referrer: ${profileName || "Customer"} (+${fromPhone})`,
+    submittedAt: now,
+    leadId: friendLeadId,
+  });
   await sendTeamLeadAlert({
     name: friend,
     phone: `91${friendPhone}`,
