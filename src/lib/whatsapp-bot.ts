@@ -73,6 +73,19 @@ const RX = {
 
 const hasDevanagari = (t: string) => /[ऀ-ॿ]/.test(t);
 
+const AREA_WORDS =
+  /nagar|colony|sector|\bsec\b|road|puram|vihar|enclave|kunj|gali|mohalla|village|gaon|gav|bagh|ganj|pur\b|abad\b|meerut|modinagar|ghaziabad|hapur|baghpat|muzaffarnagar|मेरठ|नगर|कॉलोनी|कालोनी|सेक्टर|रोड|पुरम|विहार|गांव|गाँव|मोहल्ला|गली|बाग|गंज/i;
+const NOT_AREA = /\?|nahi|nhi|kya|kaise|kyu|kab|samajh|price|help|नहीं|क्या|कैसे|क्यों|कब|समझ/i;
+
+/** After "Book visit" we ask for their area / PIN: is this reply an area (not a new question)? */
+export function looksLikeArea(text: string): boolean {
+  const t = text.trim();
+  if (RX.pin.test(t)) return true;
+  if (NOT_AREA.test(t)) return false;
+  if (AREA_WORDS.test(t)) return true;
+  return t.split(/\s+/).length <= 3 && /[a-zऀ-ॿ]/i.test(t);
+}
+
 /** What the customer wants, from the message type, any tapped button/menu id, and the text. */
 export function detectIntent(msg: any, text: string): Intent {
   const id: string | undefined = msg?.interactive?.button_reply?.id || msg?.interactive?.list_reply?.id;
@@ -154,14 +167,14 @@ type Btn = { id: string; title: string };
 
 const B: Record<Lang, Record<string, Btn>> = {
   en: {
-    menu: { id: "bot_menu", title: "Main menu" },
+    menu: { id: "bot_menu", title: "📋 All options" },
     visit: { id: "bot_visit", title: "Book free visit" },
     price: { id: "bot_price", title: "Price & subsidy" },
     emi: { id: "bot_emi", title: "₹0 down / EMI" },
     call: { id: "bot_call", title: "Talk to our team" },
   },
   hi: {
-    menu: { id: "bot_menu", title: "मुख्य मेन्यू" },
+    menu: { id: "bot_menu", title: "📋 सभी विकल्प" },
     visit: { id: "bot_visit", title: "फ्री विज़िट बुक करें" },
     price: { id: "bot_price", title: "कीमत और सब्सिडी" },
     emi: { id: "bot_emi", title: "₹0 डाउन / EMI" },
@@ -192,12 +205,12 @@ export const MENU_ROWS: Record<Lang, { id: string; title: string; description: s
 
 const T = {
   en: {
-    menuButton: "Options",
+    menuButton: "📋 Open menu",
     menuSection: "How can we help?",
-    welcome: "Welcome to *Kailash Solar* – Meerut's No. 1 Solar Company. ☀️\n\nHow can we help you? Tap *Options* below 👇",
-    menuAgain: "What would you like to know? Tap *Options* below 👇",
+    welcome: "Welcome to *Kailash Solar* – Meerut's No. 1 Solar Company. ☀️\n\nHow can we help you? Tap a button below 👇",
+    menuAgain: "What would you like to know? Tap *📋 Open menu* below 👇",
     unknown: (when: string) =>
-      `Thank you for your message! 🙏\nOur team will call you ${when} and answer your question.\n\nMeanwhile, tap *Options* below 👇`,
+      `Thank you for your message! 🙏\nOur team will call you ${when} and answer your question.\n\nMeanwhile, tap a button below 👇`,
     visit:
       `🏠 *Book your FREE site visit*\n\nOur engineer visits your home, checks your roof and bill, and tells you the exact price – free of cost.\n\n` +
       `👉 Book in 30 seconds: ${SITE}/book-visit\n\nOr simply reply here with your *area / colony or PIN code* and our team will call you to fix a time.`,
@@ -226,12 +239,12 @@ const T = {
     optout: "✅ Done. You will not get offers from us on WhatsApp any more.\nIf you need us later, just send *Hi*.",
   },
   hi: {
-    menuButton: "विकल्प देखें",
+    menuButton: "📋 मेन्यू खोलें",
     menuSection: "हम कैसे मदद करें?",
-    welcome: "*कैलाश सोलर* में आपका स्वागत है – मेरठ की नंबर 1 सोलर कंपनी। ☀️\n\nहम आपकी क्या मदद करें? नीचे *विकल्प देखें* दबाएं 👇",
-    menuAgain: "आप क्या जानना चाहते हैं? नीचे *विकल्प देखें* दबाएं 👇",
+    welcome: "*कैलाश सोलर* में आपका स्वागत है – मेरठ की नंबर 1 सोलर कंपनी। ☀️\n\nहम आपकी क्या मदद करें? नीचे बटन दबाएं 👇",
+    menuAgain: "आप क्या जानना चाहते हैं? नीचे *📋 मेन्यू खोलें* दबाएं 👇",
     unknown: (when: string) =>
-      `आपके मैसेज के लिए धन्यवाद! 🙏\nहमारी टीम आपको ${when} call करके आपके सवाल का जवाब देगी।\n\nतब तक नीचे *विकल्प देखें* दबाएं 👇`,
+      `आपके मैसेज के लिए धन्यवाद! 🙏\nहमारी टीम आपको ${when} call करके आपके सवाल का जवाब देगी।\n\nतब तक नीचे बटन दबाएं 👇`,
     visit:
       `🏠 *फ्री साइट विज़िट बुक करें*\n\nहमारे इंजीनियर आपके घर आकर छत और बिजली का बिल देखेंगे और सही कीमत बताएंगे – बिल्कुल फ्री।\n\n` +
       `👉 30 सेकंड में बुक करें: ${SITE}/book-visit\n\nया यहीं अपना *एरिया / कॉलोनी या पिन कोड* लिख दें, हमारी टीम आपको call करके समय तय करेगी।`,
@@ -375,6 +388,11 @@ export type BotInput = {
   isNewLead: boolean;
 };
 
+/** Welcome: the two most common actions as big buttons, plus "All options" for the full menu. */
+async function sendWelcome(phone: string, lang: Lang) {
+  return sendWhatsappButtons(phone, T[lang].welcome, [B[lang].visit, B[lang].price, B[lang].menu]);
+}
+
 async function sendMenu(phone: string, lang: Lang, body: string) {
   return sendWhatsappList(phone, body, T[lang].menuButton, MENU_ROWS[lang], T[lang].menuSection);
 }
@@ -386,8 +404,10 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
   const base = { intent, lang };
   switch (intent) {
     case "greeting":
+      await sendWelcome(phone, lang);
+      return { ...base, alertTeam: false, summary: "said hi – welcome buttons sent" };
     case "menu":
-      await sendMenu(phone, lang, intent === "greeting" ? t.welcome : t.menuAgain);
+      await sendMenu(phone, lang, t.menuAgain);
       return { ...base, alertTeam: false, summary: "opened the menu" };
     case "visit":
       await sendWhatsappButtons(phone, t.visit, [b.price, b.emi, b.menu]);
@@ -456,7 +476,7 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
         return { ...base, intent: "unknown", alertTeam: true, summary: "sent a message (bot stayed quiet: burst)" };
       }
       lastFallback.set(phone, Date.now());
-      await sendMenu(phone, lang, t.unknown(when));
+      await sendWhatsappButtons(phone, t.unknown(when), [b.call, b.visit, b.menu]);
       return { ...base, intent: "unknown", alertTeam: true, summary: "asked a QUESTION the bot can't answer – please call" };
     }
   }
@@ -481,7 +501,7 @@ export async function runBot(input: BotInput): Promise<BotResult> {
     // Answer what they asked before the language question; otherwise show the menu.
     const next: Intent = pending && pending !== "unknown" && pending !== "change_lang" && pending !== "optout" ? pending : "greeting";
     if (next === "greeting") {
-      await sendMenu(phone, picked, T[picked].welcome);
+      await sendWelcome(phone, picked);
       return { intent: "greeting", lang: picked, alertTeam: false, summary: `chose ${picked === "hi" ? "Hindi" : "English"}` };
     }
     return answer(phone, picked, next, leadId, text, msg);
@@ -492,7 +512,16 @@ export async function runBot(input: BotInput): Promise<BotResult> {
   // 2) Opt-out always works, in any language state.
   if (intent === "optout") return answer(phone, state.lang || (hasDevanagari(text) ? "hi" : "en"), "optout", leadId, text, msg);
 
-  // 3) No language yet: ask first, remember what they wanted.
+  // 3) Language from their writing: Hindi script means they read Hindi, so no question needed. Someone chatting in
+  //    English who starts writing in Hindi is switched to Hindi automatically.
+  if (msg?.type === "text" && hasDevanagari(text) && state.lang !== "hi") {
+    await remember(phone, leadId, "lang", "hi");
+    if (intent === "unknown" && !state.lang && text.trim().split(/\s+/).length <= 3) intent = "greeting";
+    if (state.askArea && (intent === "unknown" || RX.pin.test(text)) && looksLikeArea(text)) return answer(phone, "hi", "area", leadId, text, msg);
+    return answer(phone, "hi", intent, leadId, text, msg);
+  }
+
+  // 4) No language yet: ask first, remember what they wanted.
   if (!state.lang) {
     if (intent === "refer") return { intent, lang: null, alertTeam: false, summary: "tapped Refer", startReferral: true };
     if (msg?.type === "reaction") return { intent: "thanks", lang: null, alertTeam: false, summary: "reacted" };
@@ -512,8 +541,8 @@ export async function runBot(input: BotInput): Promise<BotResult> {
     return answer(phone, guess, intent, leadId, text, msg);
   }
 
-  // 4) We asked for their area / PIN for a site visit and this isn't another request: save it.
-  if (state.askArea && msg?.type === "text" && (intent === "unknown" || RX.pin.test(text))) {
+  // 5) We asked for their area / PIN for a site visit and this isn't another request: save it.
+  if (state.askArea && msg?.type === "text" && (intent === "unknown" || RX.pin.test(text)) && looksLikeArea(text)) {
     return answer(phone, state.lang, "area", leadId, text, msg);
   }
 
