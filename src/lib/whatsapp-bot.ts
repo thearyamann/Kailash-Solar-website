@@ -172,6 +172,7 @@ const B: Record<Lang, Record<string, Btn>> = {
     price: { id: "bot_price", title: "Price & subsidy" },
     emi: { id: "bot_emi", title: "₹0 down / EMI" },
     call: { id: "bot_call", title: "Talk to our team" },
+    refer: { id: "bot_refer", title: "🎁 Refer, get ₹3,000" },
   },
   hi: {
     menu: { id: "bot_menu", title: "📋 सभी विकल्प" },
@@ -179,24 +180,25 @@ const B: Record<Lang, Record<string, Btn>> = {
     price: { id: "bot_price", title: "कीमत और सब्सिडी" },
     emi: { id: "bot_emi", title: "₹0 डाउन / EMI" },
     call: { id: "bot_call", title: "टीम से बात करें" },
+    refer: { id: "bot_refer", title: "🎁 रेफर करें ₹3,000" },
   },
 };
 
 export const MENU_ROWS: Record<Lang, { id: string; title: string; description: string }[]> = {
   en: [
     { id: "bot_visit", title: "Book free site visit", description: "Our engineer visits your home – free of cost" },
+    { id: "bot_refer", title: "🎁 Refer & earn ₹3,000", description: "Refer a friend – get ₹3,000 when they install solar" },
     { id: "bot_price", title: "Price & subsidy", description: "Total subsidy ₹1,08,000 (3 kW and above)" },
     { id: "bot_emi", title: "₹0 down payment / EMI", description: "Easy monthly EMI options" },
-    { id: "bot_refer", title: "Refer & earn ₹3,000", description: "Refer a friend who gets solar" },
     { id: "bot_call", title: "Talk to our team", description: "Get a call back from us" },
     { id: "bot_office", title: "Office address & timing", description: "Shatabdi Nagar, Meerut" },
     { id: "bot_lang", title: "भाषा बदलें / Language", description: "हिंदी में बात करें" },
   ],
   hi: [
     { id: "bot_visit", title: "फ्री साइट विज़िट", description: "हमारे इंजीनियर आपके घर आएंगे – बिल्कुल फ्री" },
+    { id: "bot_refer", title: "🎁 रेफर करें ₹3,000 पाएं", description: "दोस्त solar लगवाए तो आपको ₹3,000 मिलेंगे" },
     { id: "bot_price", title: "कीमत और सब्सिडी", description: "कुल सब्सिडी ₹1,08,000 (3 kW या ज़्यादा)" },
     { id: "bot_emi", title: "₹0 डाउन पेमेंट / EMI", description: "आसान मासिक EMI" },
-    { id: "bot_refer", title: "Refer करें, ₹3,000 पाएं", description: "दोस्त को refer करें" },
     { id: "bot_call", title: "टीम से बात करें", description: "हम आपको call करेंगे" },
     { id: "bot_office", title: "ऑफिस का पता और समय", description: "शताब्दी नगर, मेरठ" },
     { id: "bot_lang", title: "Language / भाषा", description: "Talk in English" },
@@ -207,7 +209,8 @@ const T = {
   en: {
     menuButton: "📋 Open menu",
     menuSection: "How can we help?",
-    welcome: "Welcome to *Kailash Solar* – Meerut's No. 1 Solar Company. ☀️\n\nHow can we help you? Tap a button below 👇",
+    welcome:
+      "Welcome to *Kailash Solar* – Meerut's No. 1 Solar Company. ☀️\n\n✅ Total government subsidy: *₹1,08,000*\n🎁 Refer a friend and get *₹3,000*\n\nHow can we help you? Tap a button below 👇",
     menuAgain: "What would you like to know? Tap *📋 Open menu* below 👇",
     unknown: (when: string) =>
       `Thank you for your message! 🙏\nOur team will call you ${when} and answer your question.\n\nMeanwhile, tap a button below 👇`,
@@ -239,7 +242,8 @@ const T = {
   hi: {
     menuButton: "📋 मेन्यू खोलें",
     menuSection: "हम कैसे मदद करें?",
-    welcome: "*कैलाश सोलर* में आपका स्वागत है – मेरठ की नंबर 1 सोलर कंपनी। ☀️\n\nहम आपकी क्या मदद करें? नीचे बटन दबाएं 👇",
+    welcome:
+      "*कैलाश सोलर* में आपका स्वागत है – मेरठ की नंबर 1 सोलर कंपनी। ☀️\n\n✅ कुल सरकारी सब्सिडी: *₹1,08,000*\n🎁 दोस्त को refer करें और *₹3,000* पाएं\n\nहम आपकी क्या मदद करें? नीचे बटन दबाएं 👇",
     menuAgain: "आप क्या जानना चाहते हैं? नीचे *📋 मेन्यू खोलें* दबाएं 👇",
     unknown: (when: string) =>
       `आपके मैसेज के लिए धन्यवाद! 🙏\nहमारी टीम आपको ${when} call करके आपके सवाल का जवाब देगी।\n\nतब तक नीचे बटन दबाएं 👇`,
@@ -386,7 +390,7 @@ export type BotInput = {
 
 /** Welcome: the two most common actions as big buttons, plus "All options" for the full menu. */
 async function sendWelcome(phone: string, lang: Lang) {
-  return sendWhatsappButtons(phone, T[lang].welcome, [B[lang].visit, B[lang].price, B[lang].menu]);
+  return sendWhatsappButtons(phone, T[lang].welcome, [B[lang].visit, B[lang].refer, B[lang].menu]);
 }
 
 async function sendMenu(phone: string, lang: Lang, body: string) {
@@ -436,7 +440,7 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       return { ...base, alertTeam: true, summary: "tapped INTERESTED" };
     case "thanks":
       if (msg?.type === "reaction") return { ...base, alertTeam: false, summary: "reacted" };
-      await sendWhatsappButtons(phone, t.thanks, [b.visit, b.call, b.menu]);
+      await sendWhatsappButtons(phone, t.thanks, [b.visit, b.refer, b.menu]);
       return { ...base, alertTeam: false, summary: "said thanks / ok" };
     case "voice":
       await sendWhatsappButtons(phone, t.voice, [b.call, b.visit, b.menu]);
