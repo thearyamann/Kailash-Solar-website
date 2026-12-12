@@ -57,7 +57,7 @@ const RX = {
   thanks:
     /^\s*((ok+|okay|okk+|k|thanks?|thank\s*you|thanku|thx|ty|sir|ji|dhanyava?a?d|shukriya|th[ie]+k\s*hai|done|nice|good|great|👍+|🙏+|धन्यवाद|शुक्रिया|ठीक\s*है|ओके|जी)[\s,.!🙏👍]*)+$/i,
   greeting:
-    /^\s*(hi+|hii+|hello+|helo|hlo|hey+|namaste|namaskar|ram\s*ram|radhe\s*radhe|jai\s*shree\s*ram|good\s*(morning|afternoon|evening)|नमस्ते|नमस्कार|हेलो|हाय|राम\s*राम|menu|start|मेन्यू)\b/i,
+    /^\s*(hi+|hii+|hello+|helo|hlo|hey+|namaste|namaskar|ram\s*ram|radhe\s*radhe|jai\s*shree\s*ram|good\s*(morning|afternoon|evening)|नमस्ते|नमस्कार|हेलो|हाय|राम\s*राम|menu|start|मेन्यू)(?=$|[\s,.!?🙏])/i,
   menu: /^\s*(menu|main\s*menu|options?|मेन्यू|मेनू)\s*$/i,
   refer: /refer|रेफर/i,
   emi: /\bemi\b|loan|financ|down\s*-?\s*payment|kist|installment|instalment|किस्त|लोन|ईएमआई|डाउन\s*पेमेंट/i,
@@ -185,7 +185,7 @@ const B: Record<Lang, Record<string, Btn>> = {
 export const MENU_ROWS: Record<Lang, { id: string; title: string; description: string }[]> = {
   en: [
     { id: "bot_visit", title: "Book free site visit", description: "Our engineer visits your home – free of cost" },
-    { id: "bot_price", title: "Price & subsidy", description: "Government subsidy up to ₹1,08,000" },
+    { id: "bot_price", title: "Price & subsidy", description: "Total subsidy ₹1,08,000 (3 kW and above)" },
     { id: "bot_emi", title: "₹0 down payment / EMI", description: "Easy monthly EMI options" },
     { id: "bot_refer", title: "Refer & earn ₹3,000", description: "Refer a friend who gets solar" },
     { id: "bot_call", title: "Talk to our team", description: "Get a call back from us" },
@@ -194,7 +194,7 @@ export const MENU_ROWS: Record<Lang, { id: string; title: string; description: s
   ],
   hi: [
     { id: "bot_visit", title: "फ्री साइट विज़िट", description: "हमारे इंजीनियर आपके घर आएंगे – बिल्कुल फ्री" },
-    { id: "bot_price", title: "कीमत और सब्सिडी", description: "सरकारी सब्सिडी ₹1,08,000 तक" },
+    { id: "bot_price", title: "कीमत और सब्सिडी", description: "कुल सब्सिडी ₹1,08,000 (3 kW या ज़्यादा)" },
     { id: "bot_emi", title: "₹0 डाउन पेमेंट / EMI", description: "आसान मासिक EMI" },
     { id: "bot_refer", title: "Refer करें, ₹3,000 पाएं", description: "दोस्त को refer करें" },
     { id: "bot_call", title: "टीम से बात करें", description: "हम आपको call करेंगे" },
@@ -217,9 +217,7 @@ const T = {
     areaSaved: (when: string) =>
       `✅ Thank you! We have noted your area.\nOur team will call you ${when} to fix your *free site visit*.`,
     price:
-      `☀️ *Solar price & subsidy*\n\nGovernment subsidy under *PM Surya Ghar*:\n` +
-      `• Central subsidy: ₹30,000 (1 kW), ₹60,000 (2 kW), ₹78,000 (3 kW and above)\n` +
-      `• UP state subsidy: up to ₹30,000 more\n\n` +
+      `☀️ *Solar price & subsidy*\n\n✅ Total government subsidy: *₹1,08,000* (3 kW and above, under *PM Surya Ghar*)\n\n` +
       `The exact price depends on your electricity bill and roof. Our engineer tells you the exact price at a *free site visit*.`,
     emi:
       `💰 *₹0 down payment options*\n\nYou can get solar with *₹0 down payment* through easy bank EMI. ` +
@@ -251,9 +249,7 @@ const T = {
     areaSaved: (when: string) =>
       `✅ धन्यवाद! आपका एरिया नोट कर लिया है।\nहमारी टीम आपको ${when} call करके *फ्री साइट विज़िट* का समय तय करेगी।`,
     price:
-      `☀️ *सोलर की कीमत और सब्सिडी*\n\n*PM सूर्य घर* योजना में सरकारी सब्सिडी:\n` +
-      `• केंद्र सरकार: ₹30,000 (1 kW), ₹60,000 (2 kW), ₹78,000 (3 kW या ज़्यादा)\n` +
-      `• UP सरकार: ₹30,000 तक अलग से\n\n` +
+      `☀️ *सोलर की कीमत और सब्सिडी*\n\n✅ कुल सरकारी सब्सिडी: *₹1,08,000* (3 kW या ज़्यादा, *PM सूर्य घर* योजना में)\n\n` +
       `सही कीमत आपके बिजली के बिल और छत पर निर्भर करती है। हमारे इंजीनियर *फ्री साइट विज़िट* पर सही कीमत बताएंगे।`,
     emi:
       `💰 *₹0 डाउन पेमेंट*\n\nआप *₹0 डाउन पेमेंट* पर आसान बैंक EMI से सोलर लगवा सकते हैं। ` +
@@ -512,7 +508,17 @@ export async function runBot(input: BotInput): Promise<BotResult> {
   // 2) Opt-out always works, in any language state.
   if (intent === "optout") return answer(phone, state.lang || (hasDevanagari(text) ? "hi" : "en"), "optout", leadId, text, msg);
 
-  // 3) Language from their writing: Hindi script means they read Hindi, so no question needed. Someone chatting in
+  // 3) Every "Hi" / "Hello" / "Namaste" starts with the language question (owner's rule), then the welcome buttons.
+  if (intent === "greeting" && msg?.type === "text") {
+    await sendWhatsappButtons(phone, LANG_PICKER, [
+      { id: BOT_LANG_IDS.en, title: "English" },
+      { id: BOT_LANG_IDS.hi, title: "हिंदी" },
+    ]);
+    await remember(phone, leadId, "ask lang", "greeting");
+    return { intent, lang: state.lang, alertTeam: input.isNewLead, summary: "said hi – asked language" };
+  }
+
+  // 4) Language from their writing: Hindi script means they read Hindi, so no question needed. Someone chatting in
   //    English who starts writing in Hindi is switched to Hindi automatically.
   if (msg?.type === "text" && hasDevanagari(text) && state.lang !== "hi") {
     await remember(phone, leadId, "lang", "hi");
@@ -521,7 +527,7 @@ export async function runBot(input: BotInput): Promise<BotResult> {
     return answer(phone, "hi", intent, leadId, text, msg);
   }
 
-  // 4) No language yet: ask first, remember what they wanted.
+  // 5) No language yet: ask first, remember what they wanted.
   if (!state.lang) {
     if (intent === "refer") return { intent, lang: null, alertTeam: false, summary: "tapped Refer", startReferral: true };
     if (msg?.type === "reaction") return { intent: "thanks", lang: null, alertTeam: false, summary: "reacted" };
@@ -541,7 +547,7 @@ export async function runBot(input: BotInput): Promise<BotResult> {
     return answer(phone, guess, intent, leadId, text, msg);
   }
 
-  // 5) We asked for their area / PIN for a site visit and this isn't another request: save it.
+  // 6) We asked for their area / PIN for a site visit and this isn't another request: save it.
   if (state.askArea && msg?.type === "text" && (intent === "unknown" || RX.pin.test(text)) && looksLikeArea(text)) {
     return answer(phone, state.lang, "area", leadId, text, msg);
   }

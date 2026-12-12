@@ -109,7 +109,7 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
 
   // Customer is in the middle of the referral chat (typing the friend's name or number). Only plain text that
   // isn't a clear request ("price?", "menu", "stop" …) is treated as a referral answer.
-  if (msg.type === "text" && (intent === "unknown" || intent === "greeting") && !OPT_OUT_PATTERN.test(text)) {
+  if (msg.type === "text" && intent === "unknown" && !OPT_OUT_PATTERN.test(text)) {
     try {
       if (await continueReferral(fromPhone, text, profileName)) return;
     } catch (err) {
