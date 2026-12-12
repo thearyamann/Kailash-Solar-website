@@ -4,7 +4,7 @@ import { addNoteToZohoLead, addTagsToZohoLead, createZohoLead, effectiveTagNames
 import { sendCustomerAcknowledgement, sendTeamLeadAlert, sendWhatsappText, teamWhatsappNumber } from "@/lib/whatsapp";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendTeamReminderList } from "@/lib/team-reminders";
-import { continueReferral, startReferral } from "@/lib/referral-flow";
+import { chooseReferralLanguage, continueReferral, LANG_BUTTON_IDS, startReferral } from "@/lib/referral-flow";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -98,6 +98,13 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
 
   // Installed customer tapped "Refer a Friend" (kailash_referral_3000): ask for the friend's details with a free
   // in-window reply, alert the team, and don't treat the customer as a new sales lead.
+  // English / हिंदी button from the referral chat.
+  const buttonId = msg.interactive?.button_reply?.id;
+  if (msg.type === "interactive" && (buttonId === LANG_BUTTON_IDS.en || buttonId === LANG_BUTTON_IDS.hi)) {
+    await chooseReferralLanguage(fromPhone, buttonId === LANG_BUTTON_IDS.hi ? "hi" : "en", profileName);
+    return;
+  }
+
   // Button tap, or the customer typing "Refer a Friend" themselves (also handy for testing).
   const isReferralTap =
     ((msg.type === "button" || msg.type === "interactive") && /refer/i.test(text)) ||
