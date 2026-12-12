@@ -4,15 +4,12 @@ import { addNoteToZohoLead, addTagsToZohoLead, createZohoLead, effectiveTagNames
 import { sendCustomerAcknowledgement, sendTeamLeadAlert, sendWhatsappText, teamWhatsappNumber } from "@/lib/whatsapp";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendTeamReminderList } from "@/lib/team-reminders";
+import { continueReferral, startReferral } from "@/lib/referral-flow";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 let teamListRunning = false;
-
-const REFERRAL_REPLY =
-  "Dhanyavaad! 🙏 Apne dost, rishtedaar ya padosi ka *naam, mobile number aur area* yahan reply karein. " +
-  "Humari team unse baat karegi, aur unka solar install hote hi aapko *₹3,000* milenge. 😊";
 
 const OPT_OUT_PATTERN = /^\s*(stop|unsubscribe|band karo|mat bhejo|no more messages)\s*[.!]*\s*$/i;
 
@@ -101,16 +98,29 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
 
   // Installed customer tapped "Refer a Friend" (kailash_referral_3000): ask for the friend's details with a free
   // in-window reply, alert the team, and don't treat the customer as a new sales lead.
-  const isReferralTap = (msg.type === "button" || msg.type === "interactive") && /refer/i.test(text);
+  // Button tap, or the customer typing "Refer a Friend" themselves (also handy for testing).
+  const isReferralTap =
+    ((msg.type === "button" || msg.type === "interactive") && /refer/i.test(text)) ||
+    (msg.type === "text" && /^\s*refer\s*(a\s*)?friend\s*[.!]*\s*$/i.test(text));
   if (isReferralTap) {
-    await sendWhatsappText(fromPhone, REFERRAL_REPLY);
+    // Step-by-step chat: friend's name → friend's phone → thank-you (see src/lib/referral-flow.ts).
+    await startReferral(fromPhone, profileName);
     await sendTeamLeadAlert({
       name: profileName,
       phone: fromPhone,
       message: text,
-      source: `Referral – installed customer tapped "${text}" (₹3,000 referral offer)`,
+      source: `Referral – customer tapped "${text}" (₹3,000 offer). Bot is asking for the friend's name and number.`,
     });
     return;
+  }
+
+  // Customer is in the middle of the referral chat (sending the friend's name or number).
+  if (msg.type === "text" && !OPT_OUT_PATTERN.test(text)) {
+    try {
+      if (await continueReferral(fromPhone, text, profileName)) return;
+    } catch (err) {
+      console.error("[Referral] flow error, falling back to normal handling:", err);
+    }
   }
 
   const isOptOut = OPT_OUT_PATTERN.test(text);

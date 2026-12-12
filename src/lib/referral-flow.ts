@@ -1,0 +1,165 @@
+/**
+ * ₹3,000 referral chat on WhatsApp (owner's flow, 12 Dec 2026):
+ *   customer taps "Refer a Friend" → we ask the friend's NAME → then the friend's PHONE →
+ *   we thank them in Hindi, create the friend as a Zoho lead ("Referral – WhatsApp") and alert the team.
+ *
+ * The step is remembered as a note title on the referring customer's Zoho lead (no database on this site):
+ *   "Referral – ask name @<ISO time>"           waiting for the friend's name
+ *   "Referral – ask phone @<ISO time> | <name>" waiting for the friend's phone
+ *   "Referral – done @<ISO time> | …"           finished
+ * A step older than STEP_TTL_HOURS is ignored, so a half-finished chat never hijacks later messages.
+ * Bank/account details are NOT collected on WhatsApp; the team asks for them on the call.
+ */
+import { addNoteToZohoLead, createZohoLead, fetchLeadNoteTitles, findZohoLeadByPhone, hasZohoCredentials } from "@/lib/zoho";
+import { sendTeamLeadAlert, sendWhatsappText } from "@/lib/whatsapp";
+import { istNowString } from "@/lib/env";
+
+const PREFIX = "Referral – ";
+const STEP_TTL_HOURS = 48;
+const PHONE_DISPLAY = "8-999-999-654";
+
+export const REFERRAL_MESSAGES = {
+  askName: "धन्यवाद! 🙏\n\nआप जिसे *refer* करना चाहते हैं, कृपया उनका *नाम* लिखें।",
+  askPhone: (friend: string) => `बढ़िया! 👍\n\nअब *${friend}* जी का *मोबाइल नंबर* लिखें।`,
+  badPhone: "कृपया *10 अंकों* का सही मोबाइल नंबर लिखें। 🙏",
+  thanks: (friend: string) =>
+    `आपके referral के लिए बहुत-बहुत धन्यवाद! 🙏\n\n` +
+    `हम *${friend}* जी को call करेंगे और उन्हें बताएंगे कि आपने उन्हें Kailash Solar के लिए refer किया है।\n\n` +
+    `अगर वो solar लगवाते हैं, तो हम आपको *₹3,000 referral bonus* आपके account में दे देंगे। ` +
+    `आपके account की details हम call पर ले लेंगे।\n\n` +
+    `कोई भी सवाल हो तो हमें call करें: 📞 ${PHONE_DISPLAY}\n\n` +
+    `*Kailash Solar – Meerut's No. 1 Solar Company.*`,
+};
+
+type Step = { kind: "ask name" | "ask phone" | "done"; at: number; friend?: string };
+
+function stepTitle(kind: Step["kind"], friend = "", extra = ""): string {
+  const tail = [friend, extra].filter(Boolean).join(" | ");
+  return `${PREFIX}${kind} @${new Date().toISOString()}${tail ? ` | ${tail}` : ""}`.slice(0, 120);
+}
+
+export function parseStep(title: string): Step | null {
+  if (!title.startsWith(PREFIX)) return null;
+  const m = title.slice(PREFIX.length).match(/^(ask name|ask phone|done) @(\S+)(?: \| (.*))?$/);
+  if (!m) return null;
+  const at = Date.parse(m[2]);
+  if (!Number.isFinite(at)) return null;
+  const friend = m[1] === "ask phone" ? (m[3] || "").split(" | ")[0] : undefined;
+  return { kind: m[1] as Step["kind"], at, friend };
+}
+
+/** Indian mobile number from free text (accepts +91 / 0 prefixes, spaces, dashes). */
+export function extractIndianMobile(text: string): string | null {
+  const digits = text.replace(/\D/g, "");
+  const m = digits.match(/(?:91|0)?([6-9]\d{9})$/) || digits.match(/([6-9]\d{9})/);
+  return m ? m[1] : null;
+}
+
+/** A friend's name: letters only (Hindi or English), trimmed, max 40 chars. */
+export function cleanFriendName(text: string): string {
+  // Keep Hindi (Devanagari) and English letters, spaces and dots.
+  return text.replace(/[^A-Za-z\u0900-\u097F\s.]/g, " ").replace(/\s+/g, " ").trim().slice(0, 40);
+}
+
+async function customerLeadId(fromPhone: string, profileName: string): Promise<string | null> {
+  const lead = await findZohoLeadByPhone(fromPhone);
+  if (lead?.id) return lead.id;
+  try {
+    return await createZohoLead({
+      Last_Name: profileName || "WhatsApp customer",
+      Full_Name: profileName || "WhatsApp customer",
+      Phone: `+${fromPhone}`,
+      Lead_Source: "Referral program – existing customer",
+      Description: `Created by the ₹3,000 referral chat on ${istNowString()} (customer tapped "Refer a Friend").`,
+    });
+  } catch (err) {
+    console.error("[Referral] could not create customer lead:", err);
+    return null;
+  }
+}
+
+/** Customer tapped "Refer a Friend": ask for the friend's name. */
+export async function startReferral(fromPhone: string, profileName: string): Promise<void> {
+  await sendWhatsappText(fromPhone, REFERRAL_MESSAGES.askName);
+  if (!hasZohoCredentials()) return;
+  const leadId = await customerLeadId(fromPhone, profileName);
+  if (leadId) await addNoteToZohoLead(leadId, stepTitle("ask name"), `Asked for the friend's name on ${istNowString()}.`);
+}
+
+/**
+ * Handles a normal text message if this customer is in the middle of the referral chat.
+ * Returns true when the message was part of the referral chat (caller should stop there).
+ */
+export async function continueReferral(fromPhone: string, text: string, profileName: string): Promise<boolean> {
+  if (!hasZohoCredentials()) return false;
+  const lead = await findZohoLeadByPhone(fromPhone);
+  if (!lead?.id) return false;
+  const titles = await fetchLeadNoteTitles(lead.id); // newest first
+  const step = titles.map(parseStep).find(Boolean) || null;
+  if (!step || step.kind === "done" || Date.now() - step.at > STEP_TTL_HOURS * 3600_000) return false;
+
+  if (step.kind === "ask name") {
+    const phoneInText = extractIndianMobile(text);
+    const name = cleanFriendName(text);
+    if (!name) {
+      await sendWhatsappText(fromPhone, REFERRAL_MESSAGES.askName);
+      return true;
+    }
+    if (phoneInText) {
+      // Sent name and number together: finish straight away.
+      await finishReferral(lead.id, fromPhone, profileName, name, phoneInText);
+      return true;
+    }
+    await addNoteToZohoLead(lead.id, stepTitle("ask phone", name), `Friend's name: ${name} (${istNowString()}).`);
+    await sendWhatsappText(fromPhone, REFERRAL_MESSAGES.askPhone(name));
+    return true;
+  }
+
+  // step.kind === "ask phone"
+  const phone = extractIndianMobile(text);
+  if (!phone) {
+    await sendWhatsappText(fromPhone, REFERRAL_MESSAGES.badPhone);
+    return true;
+  }
+  await finishReferral(lead.id, fromPhone, profileName, step.friend || "Friend", phone);
+  return true;
+}
+
+async function finishReferral(customerLeadIdValue: string, fromPhone: string, profileName: string, friend: string, friendPhone: string) {
+  const now = istNowString();
+  const referrer = `${profileName || "Customer"} (+${fromPhone})`;
+  let friendLeadNote = "";
+  try {
+    const existing = await findZohoLeadByPhone(`91${friendPhone}`);
+    if (existing?.id) {
+      await addNoteToZohoLead(existing.id, `Referral: referred by ${profileName || "customer"}`, `Referred again via WhatsApp on ${now} by ${referrer}. ₹3,000 bonus to the referrer if installed.`);
+      friendLeadNote = "existing lead";
+    } else {
+      const id = await createZohoLead({
+        Last_Name: friend,
+        Full_Name: friend,
+        Phone: `+91${friendPhone}`,
+        Lead_Source: "Referral – WhatsApp",
+        Lead_Status: "New",
+        Description: `Referred by ${referrer} on ${now} via the ₹3,000 WhatsApp referral offer. Tell them who referred them. If they install, pay the referrer ₹3,000 (take account details on the call).`,
+      });
+      await addNoteToZohoLead(id, `Referral: referred by ${profileName || "customer"}`, `Referrer: ${referrer}\nReferred on: ${now}`);
+      friendLeadNote = "new lead";
+    }
+  } catch (err) {
+    console.error("[Referral] could not save the friend in Zoho:", err);
+    friendLeadNote = "NOT saved in Zoho";
+  }
+  await addNoteToZohoLead(
+    customerLeadIdValue,
+    stepTitle("done", friend, `+91${friendPhone}`),
+    `Referred ${friend} (+91${friendPhone}) on ${now}. Friend: ${friendLeadNote}. ₹3,000 bonus if installed.`
+  );
+  await sendWhatsappText(fromPhone, REFERRAL_MESSAGES.thanks(friend));
+  await sendTeamLeadAlert({
+    name: friend,
+    phone: `91${friendPhone}`,
+    message: `Referred by ${referrer}`,
+    source: `Referral – ₹3,000 offer (call ${friend} and say ${profileName || "the customer"} referred them; ask referrer's account on call)`,
+  });
+}
