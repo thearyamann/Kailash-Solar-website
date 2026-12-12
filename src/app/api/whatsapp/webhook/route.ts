@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { addNoteToZohoLead, addTagsToZohoLead, createZohoLead, effectiveTagNames, fetchLeadNoteTitles, findZohoLeadByPhone, hasZohoCredentials } from "@/lib/zoho";
-import { sendCustomerAcknowledgement, sendTeamLeadAlert, sendWhatsappText, teamWhatsappNumber } from "@/lib/whatsapp";
+import { addNoteToZohoLead, addTagsToZohoLead, createZohoLead, fetchLeadNoteTitles, findZohoLeadByPhone, hasZohoCredentials } from "@/lib/zoho";
+import { sendTeamLeadAlert, teamWhatsappNumber } from "@/lib/whatsapp";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendTeamReminderList } from "@/lib/team-reminders";
 import { chooseReferralLanguage, continueReferral, LANG_BUTTON_IDS, startReferral } from "@/lib/referral-flow";
+import { detectIntent, runBot, type BotResult } from "@/lib/whatsapp-bot";
+import { sendLeadEmail } from "@/lib/lead-email";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -96,8 +98,6 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
 
   const profileName = contacts.find((c) => c.wa_id === msg.from)?.profile?.name || contacts[0]?.profile?.name || "Customer";
 
-  // Installed customer tapped "Refer a Friend" (kailash_referral_3000): ask for the friend's details with a free
-  // in-window reply, alert the team, and don't treat the customer as a new sales lead.
   // English / हिंदी button from the referral chat.
   const buttonId = msg.interactive?.button_reply?.id;
   if (msg.type === "interactive" && (buttonId === LANG_BUTTON_IDS.en || buttonId === LANG_BUTTON_IDS.hi)) {
@@ -105,24 +105,11 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
     return;
   }
 
-  // Button tap, or the customer typing "Refer a Friend" themselves (also handy for testing).
-  const isReferralTap =
-    ((msg.type === "button" || msg.type === "interactive") && /refer/i.test(text)) ||
-    (msg.type === "text" && /^\s*refer\s*(a\s*)?friend\s*[.!]*\s*$/i.test(text));
-  if (isReferralTap) {
-    // Step-by-step chat: friend's name → friend's phone → thank-you (see src/lib/referral-flow.ts).
-    await startReferral(fromPhone, profileName);
-    await sendTeamLeadAlert({
-      name: profileName,
-      phone: fromPhone,
-      message: text,
-      source: `Referral – customer tapped "${text}" (₹3,000 offer). Bot is asking for the friend's name and number.`,
-    });
-    return;
-  }
+  const intent = detectIntent(msg, text);
 
-  // Customer is in the middle of the referral chat (sending the friend's name or number).
-  if (msg.type === "text" && !OPT_OUT_PATTERN.test(text)) {
+  // Customer is in the middle of the referral chat (typing the friend's name or number). Only plain text that
+  // isn't a clear request ("price?", "menu", "stop" …) is treated as a referral answer.
+  if (msg.type === "text" && (intent === "unknown" || intent === "greeting") && !OPT_OUT_PATTERN.test(text)) {
     try {
       if (await continueReferral(fromPhone, text, profileName)) return;
     } catch (err) {
@@ -130,40 +117,32 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
     }
   }
 
-  const isOptOut = OPT_OUT_PATTERN.test(text);
-  const isInterestedClick = (msg.type === "button" || msg.type === "interactive") && /interest|book/i.test(text);
+  const isOptOut = intent === "optout" || OPT_OUT_PATTERN.test(text);
   const nowStr = istNowString();
 
   let lead: any = null;
   let leadId: string | null = null;
   let isNewLead = false;
-  let wasAlreadyHot = false;
+  let noteTitles: string[] | null = null;
 
   if (hasZohoCredentials()) {
     try {
       lead = await findZohoLeadByPhone(fromPhone);
       leadId = lead?.id || null;
 
-      if (isOptOut) {
-        if (leadId) {
+      if (leadId) {
+        noteTitles = await fetchLeadNoteTitles(leadId);
+        if (isOptOut) {
           await addTagsToZohoLead(leadId, ["Opted Out"]);
           await addNoteToZohoLead(leadId, "WhatsApp: Opted out", `Customer sent "${text}" on ${nowStr}. No more automated messages.`);
+        } else {
+          await addNoteToZohoLead(
+            leadId,
+            `WhatsApp: "${text.slice(0, 40)}"`,
+            `Customer replied/sent on WhatsApp on ${nowStr}.\nMessage: ${text}\nSender: +${fromPhone}`
+          );
+          await addTagsToZohoLead(leadId, ["Hot Lead - Interested"]);
         }
-        console.log(`✓ +${fromPhone} opted out of WhatsApp follow-ups`);
-        return;
-      }
-
-      if (leadId) {
-        // Tags can't be saved on our Zoho plan, so "already hot" is also read from the lead's notes.
-        wasAlreadyHot = effectiveTagNames(lead, await fetchLeadNoteTitles(leadId)).some(
-          (t) => t.toLowerCase() === "hot lead - interested"
-        );
-        await addNoteToZohoLead(
-          leadId,
-          `WhatsApp: "${text.slice(0, 40)}"`,
-          `Customer replied/sent on WhatsApp on ${nowStr}.\nMessage: ${text}\nSender: +${fromPhone}`
-        );
-        await addTagsToZohoLead(leadId, ["Hot Lead - Interested"]);
       } else {
         // Unknown number: automatically create a new Lead in Zoho CRM
         leadId = await createZohoLead({
@@ -175,6 +154,7 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
           Description: `New inbound WhatsApp message received on ${nowStr}: "${text}".`,
         });
         isNewLead = true;
+        noteTitles = [];
         await addTagsToZohoLead(leadId, ["Active Lead", "Hot Lead - Interested", "Inbound WhatsApp"]);
         // The note is what marks this lead as "hot" (tags don't save on our Zoho plan).
         await addNoteToZohoLead(
@@ -185,30 +165,71 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
         console.log(`✓ Created new Zoho Lead for inbound WhatsApp from ${profileName} (ID: ${leadId})`);
       }
     } catch (crmErr) {
-      // Never lose the lead: the team alert below still goes out even if Zoho is down.
+      // Never lose the lead: the bot reply and team alert below still go out even if Zoho is down.
       console.error("Failed to sync WhatsApp message to Zoho CRM:", crmErr);
     }
-  } else if (isOptOut) {
+  }
+
+  // Nobody operates this WhatsApp: the bot answers every message (see src/lib/whatsapp-bot.ts).
+  let bot: BotResult;
+  try {
+    bot = await runBot({ phone: fromPhone, leadId, msg, text, noteTitles, isNewLead });
+  } catch (err) {
+    console.error("[Bot] reply failed:", err);
+    bot = { intent, lang: null, alertTeam: true, summary: "sent a message (auto-reply FAILED – please reply)" };
+  }
+  console.log(`[Bot] +${fromPhone} intent=${bot.intent} lang=${bot.lang || "-"} alert=${bot.alertTeam} | ${bot.summary}`);
+
+  if (bot.startReferral) {
+    // Step-by-step chat: friend's name → friend's phone → thank-you (see src/lib/referral-flow.ts).
+    if (bot.lang) await chooseReferralLanguage(fromPhone, bot.lang, profileName);
+    else await startReferral(fromPhone, profileName);
+    await sendTeamLeadAlert({
+      name: profileName,
+      phone: fromPhone,
+      message: text,
+      source: `Referral – customer tapped "${text}" (₹3,000 offer). Bot is asking for the friend's name and number.`,
+    });
     return;
   }
 
-  await sendTeamLeadAlert({
-    name: lead?.Full_Name || profileName,
-    phone: fromPhone,
-    city: lead?.City,
-    pincode: lead?.Zip_Code,
-    address: lead?.Street,
-    message: text,
-    source: isInterestedClick ? `WhatsApp – tapped "${text}"` : "WhatsApp message",
-    leadId,
-    isNewLead,
-  });
+  if (isOptOut) {
+    console.log(`✓ +${fromPhone} opted out of WhatsApp follow-ups`);
+    return;
+  }
 
-  // Acknowledge the customer once (first contact / first time they show interest), not on every message.
-  if (!wasAlreadyHot) {
-    const ack = await sendCustomerAcknowledgement(fromPhone);
-    if (ack.ok) console.log(`✓ Sent acknowledgement to +${fromPhone}`);
-    else console.error(`✗ Acknowledgement to +${fromPhone} failed: ${ack.error}`);
+  // Tell the team about real requests (and every new lead); plain menu browsing doesn't ping them.
+  if (bot.alertTeam || isNewLead) {
+    await sendTeamLeadAlert({
+      name: lead?.Full_Name || profileName,
+      phone: fromPhone,
+      city: lead?.City,
+      pincode: lead?.Zip_Code,
+      address: lead?.Street,
+      message: text,
+      source: `WhatsApp – ${bot.summary}`,
+      leadId,
+      isNewLead,
+    });
+    // Same request by email to the lead inboxes (LEAD_EMAIL_TO: sales@ + team Gmail), like website bookings.
+    await sendLeadEmail({
+      shortSource: `WhatsApp: ${bot.summary}`.slice(0, 90),
+      sourceLines: [
+        `Request: ${bot.summary}`,
+        `Customer wrote / tapped: "${text.slice(0, 300)}"`,
+        `Chat language: ${bot.lang === "hi" ? "Hindi" : bot.lang === "en" ? "English" : "not chosen yet"}`,
+        isNewLead ? "New contact (first WhatsApp message) – saved in Zoho" : "Existing lead in Zoho",
+        "The WhatsApp bot has already replied to the customer. Please call them.",
+      ],
+      form: "WhatsApp auto-reply bot",
+      name: lead?.Full_Name || profileName,
+      phone: fromPhone,
+      pincode: lead?.Zip_Code || text.match(/\b2\d{5}\b/)?.[0],
+      address: lead?.Street || undefined,
+      message: text,
+      submittedAt: nowStr,
+      leadId: leadId || undefined,
+    });
   }
 }
 

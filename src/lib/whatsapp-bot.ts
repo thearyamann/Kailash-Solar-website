@@ -1,0 +1,521 @@
+/**
+ * WhatsApp auto-reply bot (owner's request, 12 Dec 2026): nobody operates the WhatsApp number, so every
+ * customer message gets an instant answer here.
+ *
+ *  - First contact: [English] / [हिंदी] buttons. Whatever the customer asked in that first message is
+ *    answered right after they pick (it is remembered as the "pending" intent).
+ *  - After that: the main menu (a WhatsApp list) and answers in the chosen language only.
+ *  - Every answer ends with tap buttons, so the chat never dead-ends.
+ *
+ * State lives in Zoho note titles on the customer's lead (no database on this site):
+ *   "Bot – lang @<ISO> | hi"                 chosen language
+ *   "Bot – ask lang @<ISO> | <intent>"       language buttons sent; <intent> to answer after the choice
+ *   "Bot – ask area @<ISO> | hi"             we asked for their area / PIN code for a site visit
+ * The referral chat's notes ("Referral – … | hi") also count as a language choice.
+ * Without Zoho, an in-memory map is used (best effort).
+ */
+import { addNoteToZohoLead, updateZohoLead } from "@/lib/zoho";
+import { sendWhatsappButtons, sendWhatsappList, sendWhatsappText } from "@/lib/whatsapp";
+import { istNowString } from "@/lib/env";
+
+export type Lang = "en" | "hi";
+export type Intent =
+  | "greeting"
+  | "menu"
+  | "visit"
+  | "price"
+  | "emi"
+  | "refer"
+  | "call"
+  | "office"
+  | "interested"
+  | "thanks"
+  | "area"
+  | "voice"
+  | "media"
+  | "location"
+  | "optout"
+  | "change_lang"
+  | "unknown";
+
+export const BOT_LANG_IDS = { en: "bot_lang_en", hi: "bot_lang_hi" } as const;
+const PHONE = "8-999-999-654";
+const SITE = "https://www.kailashsolar.com";
+const MAPS = "https://www.google.com/maps/search/?api=1&query=Kailash+Solar+Shatabdi+Nagar+Meerut";
+const PREFIX = "Bot – ";
+const AREA_TTL_HOURS = 24;
+const ASK_LANG_TTL_HOURS = 48;
+
+// ---------------------------------------------------------------------------------------------
+// Words → intent
+// ---------------------------------------------------------------------------------------------
+
+const RX = {
+  optout: /^\s*(stop|unsubscribe|band karo|mat bhejo|no more messages|बंद करो|मत भेजो)\s*[.!]*\s*$/i,
+  langHi: /^\s*(hindi|हिंदी|हिन्दी)\s*[.!]*\s*$/i,
+  langEn: /^\s*(english|eng|अंग्रेज़ी|अंग्रेजी|इंग्लिश)\s*[.!]*\s*$/i,
+  thanks:
+    /^\s*((ok+|okay|okk+|k|thanks?|thank\s*you|thanku|thx|ty|sir|ji|dhanyava?a?d|shukriya|th[ie]+k\s*hai|done|nice|good|great|👍+|🙏+|धन्यवाद|शुक्रिया|ठीक\s*है|ओके|जी)[\s,.!🙏👍]*)+$/i,
+  greeting:
+    /^\s*(hi+|hii+|hello+|helo|hlo|hey+|namaste|namaskar|ram\s*ram|radhe\s*radhe|jai\s*shree\s*ram|good\s*(morning|afternoon|evening)|नमस्ते|नमस्कार|हेलो|हाय|राम\s*राम|menu|start|मेन्यू)\b/i,
+  menu: /^\s*(menu|main\s*menu|options?|मेन्यू|मेनू)\s*$/i,
+  refer: /refer|रेफर/i,
+  emi: /\bemi\b|loan|financ|down\s*-?\s*payment|kist|installment|instalment|किस्त|लोन|ईएमआई|डाउन\s*पेमेंट/i,
+  price:
+    /price|cost|rate|kharch|paisa|paise|rupay|rupee|budget|quotation|quote|subsid|kimat|keemat|daam|kitn[ae]\s*(ka|ki|ke|me|mein|m|lag|pad|aay|aa|rs|rupay|paise|kharch)|कीमत|दाम|खर्च|पैसे|रुपये|सब्सिडी|रेट|कितने\s*(का|में|रुपये|पैसे)|कितना\s*(खर्च|लगेगा|पड़ेगा|आएगा)/i,
+  visit: /visit|survey|site|book|appointment|aa\s*ja|aaiye|ghar\s*aa|inspection|विज़िट|विजिट|सर्वे|बुक/i,
+  office: /address|office|location|where|kaha|kahan|shop|showroom|पता|ऑफिस|कहाँ|कहां|दफ्तर/i,
+  call: /call|phone|number|contact|baat|talk|speak|कॉल|फोन|फ़ोन|नंबर|बात/i,
+  interestedButton: /interest|yes|haan|ha+n|हाँ|हां|book/i,
+  free: /free|muft|मुफ्त|मुफ़्त|फ्री|फ़्री/i,
+  pin: /\b2\d{5}\b/,
+};
+
+const hasDevanagari = (t: string) => /[ऀ-ॿ]/.test(t);
+
+/** What the customer wants, from the message type, any tapped button/menu id, and the text. */
+export function detectIntent(msg: any, text: string): Intent {
+  const id: string | undefined = msg?.interactive?.button_reply?.id || msg?.interactive?.list_reply?.id;
+  if (id?.startsWith("bot_")) {
+    const map: Record<string, Intent> = {
+      bot_menu: "menu",
+      bot_visit: "visit",
+      bot_price: "price",
+      bot_emi: "emi",
+      bot_refer: "refer",
+      bot_call: "call",
+      bot_office: "office",
+      bot_lang: "change_lang",
+    };
+    if (map[id]) return map[id];
+  }
+  const type = msg?.type;
+  if (type === "audio") return "voice";
+  if (type === "location") return "location";
+  if (type === "image" || type === "document" || type === "video") return "media";
+  if (type === "reaction") return "thanks";
+  if (type === "sticker") return "thanks";
+  if (type === "contacts") return "media";
+
+  const t = (text || "").trim();
+  // Campaign template buttons ("Yes, I'm Interested", "Book …").
+  if (type === "button" || type === "interactive") {
+    if (RX.refer.test(t)) return "refer";
+    if (RX.interestedButton.test(t)) return "interested";
+  }
+  if (!t) return "unknown";
+  if (RX.optout.test(t)) return "optout";
+  if (RX.menu.test(t)) return "menu";
+  if (RX.thanks.test(t)) return "thanks";
+  if (RX.refer.test(t)) return "refer";
+  if (RX.emi.test(t)) return "emi";
+  if (RX.price.test(t)) return "price";
+  if (RX.visit.test(t)) return "visit";
+  if (RX.office.test(t)) return "office";
+  if (RX.call.test(t)) return "call";
+  // "Free hai?", "muft bijli" → the subsidy answer ("free site visit" was caught by visit above).
+  if (RX.free.test(t)) return "price";
+  if (RX.greeting.test(t) && t.split(/\s+/).length <= 5) return "greeting";
+  return "unknown";
+}
+
+/** Language words typed instead of tapping the buttons. */
+export function langFromWords(text: string): Lang | null {
+  if (RX.langHi.test(text)) return "hi";
+  if (RX.langEn.test(text)) return "en";
+  return null;
+}
+
+// ---------------------------------------------------------------------------------------------
+// When the team will call (IST business hours: Mon–Sat 9 AM – 6 PM)
+// ---------------------------------------------------------------------------------------------
+
+export function callTime(lang: Lang, now = new Date()): string {
+  const ist = new Date(now.getTime() + 5.5 * 3600_000);
+  const day = ist.getUTCDay(); // 0 = Sunday
+  const hour = ist.getUTCHours();
+  const open = day >= 1 && day <= 6 && hour >= 9 && hour < 18;
+  if (open) return lang === "hi" ? "जल्द ही" : "shortly";
+  const nextIsMonday = day === 0 || (day === 6 && hour >= 18);
+  if (nextIsMonday) return lang === "hi" ? "सोमवार सुबह 9 बजे के बाद" : "on Monday after 9 AM";
+  if (hour < 9) return lang === "hi" ? "आज सुबह 9 बजे के बाद" : "today after 9 AM";
+  return lang === "hi" ? "कल सुबह 9 बजे के बाद" : "tomorrow after 9 AM";
+}
+
+// ---------------------------------------------------------------------------------------------
+// Words the customer sees
+// ---------------------------------------------------------------------------------------------
+
+export const LANG_PICKER =
+  "Namaste! 🙏 Welcome to *Kailash Solar*.\nPlease choose your language 👇\n\n" +
+  "नमस्ते! 🙏 *कैलाश सोलर* में आपका स्वागत है।\nकृपया अपनी भाषा चुनें 👇";
+
+type Btn = { id: string; title: string };
+
+const B: Record<Lang, Record<string, Btn>> = {
+  en: {
+    menu: { id: "bot_menu", title: "Main menu" },
+    visit: { id: "bot_visit", title: "Book free visit" },
+    price: { id: "bot_price", title: "Price & subsidy" },
+    emi: { id: "bot_emi", title: "₹0 down / EMI" },
+    call: { id: "bot_call", title: "Talk to our team" },
+  },
+  hi: {
+    menu: { id: "bot_menu", title: "मुख्य मेन्यू" },
+    visit: { id: "bot_visit", title: "फ्री विज़िट बुक करें" },
+    price: { id: "bot_price", title: "कीमत और सब्सिडी" },
+    emi: { id: "bot_emi", title: "₹0 डाउन / EMI" },
+    call: { id: "bot_call", title: "टीम से बात करें" },
+  },
+};
+
+export const MENU_ROWS: Record<Lang, { id: string; title: string; description: string }[]> = {
+  en: [
+    { id: "bot_visit", title: "Book free site visit", description: "Our engineer visits your home – free of cost" },
+    { id: "bot_price", title: "Price & subsidy", description: "Government subsidy up to ₹1,08,000" },
+    { id: "bot_emi", title: "₹0 down payment / EMI", description: "Easy monthly EMI options" },
+    { id: "bot_refer", title: "Refer & earn ₹3,000", description: "Refer a friend who gets solar" },
+    { id: "bot_call", title: "Talk to our team", description: "Get a call back from us" },
+    { id: "bot_office", title: "Office address & timing", description: "Shatabdi Nagar, Meerut" },
+    { id: "bot_lang", title: "भाषा बदलें / Language", description: "हिंदी में बात करें" },
+  ],
+  hi: [
+    { id: "bot_visit", title: "फ्री साइट विज़िट", description: "हमारे इंजीनियर आपके घर आएंगे – बिल्कुल फ्री" },
+    { id: "bot_price", title: "कीमत और सब्सिडी", description: "सरकारी सब्सिडी ₹1,08,000 तक" },
+    { id: "bot_emi", title: "₹0 डाउन पेमेंट / EMI", description: "आसान मासिक EMI" },
+    { id: "bot_refer", title: "Refer करें, ₹3,000 पाएं", description: "दोस्त को refer करें" },
+    { id: "bot_call", title: "टीम से बात करें", description: "हम आपको call करेंगे" },
+    { id: "bot_office", title: "ऑफिस का पता और समय", description: "शताब्दी नगर, मेरठ" },
+    { id: "bot_lang", title: "Language / भाषा", description: "Talk in English" },
+  ],
+};
+
+const T = {
+  en: {
+    menuButton: "Options",
+    menuSection: "How can we help?",
+    welcome: "Welcome to *Kailash Solar* – Meerut's No. 1 Solar Company. ☀️\n\nHow can we help you? Tap *Options* below 👇",
+    menuAgain: "What would you like to know? Tap *Options* below 👇",
+    unknown: (when: string) =>
+      `Thank you for your message! 🙏\nOur team will call you ${when} and answer your question.\n\nMeanwhile, tap *Options* below 👇`,
+    visit:
+      `🏠 *Book your FREE site visit*\n\nOur engineer visits your home, checks your roof and bill, and tells you the exact price – free of cost.\n\n` +
+      `👉 Book in 30 seconds: ${SITE}/book-visit\n\nOr simply reply here with your *area / colony or PIN code* and our team will call you to fix a time.`,
+    areaSaved: (when: string) =>
+      `✅ Thank you! We have noted your area.\nOur team will call you ${when} to fix your *free site visit*.`,
+    price:
+      `☀️ *Solar price & subsidy*\n\nGovernment subsidy under *PM Surya Ghar*:\n` +
+      `• Central subsidy: ₹30,000 (1 kW), ₹60,000 (2 kW), ₹78,000 (3 kW and above)\n` +
+      `• UP state subsidy: up to ₹30,000 more\n\n` +
+      `The exact price depends on your electricity bill and roof. Our engineer tells you the exact price at a *free site visit*.`,
+    emi:
+      `💰 *₹0 down payment options*\n\nYou can get solar with *₹0 down payment* through easy bank EMI. ` +
+      `In most homes the monthly EMI is less than the current electricity bill.\n\nOur team explains every EMI option at your free site visit.`,
+    call: (when: string) =>
+      `📞 Call us: *${PHONE}*\nTap to call: ${SITE}/call\n🕘 Mon–Sat, 9 AM – 6 PM\n\nWe have also asked our team to call you ${when}.`,
+    office:
+      `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
+      `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, 9 AM – 6 PM (Sunday closed)\n📞 ${PHONE}`,
+    interested: (when: string) =>
+      `Thank you for your interest! 🙏\nOur team will call you ${when}.\n\n👉 Want to book your *FREE site visit* right now? ${SITE}/book-visit`,
+    thanks: "You're welcome! 🙏 Need anything else? Tap below 👇",
+    voice: `🎤 Sorry, we can't listen to voice notes here.\nPlease *type* your question, or call us: 📞 ${PHONE}`,
+    media: (when: string) => `✅ Thank you, we received it.\nOur team will check it and call you ${when}.`,
+    location: (when: string) =>
+      `📍 Thank you for sharing your location!\nOur team will call you ${when} to fix your *free site visit*.`,
+    optout: "✅ Done. You will not get offers from us on WhatsApp any more.\nIf you need us later, just send *Hi*.",
+  },
+  hi: {
+    menuButton: "विकल्प देखें",
+    menuSection: "हम कैसे मदद करें?",
+    welcome: "*कैलाश सोलर* में आपका स्वागत है – मेरठ की नंबर 1 सोलर कंपनी। ☀️\n\nहम आपकी क्या मदद करें? नीचे *विकल्प देखें* दबाएं 👇",
+    menuAgain: "आप क्या जानना चाहते हैं? नीचे *विकल्प देखें* दबाएं 👇",
+    unknown: (when: string) =>
+      `आपके मैसेज के लिए धन्यवाद! 🙏\nहमारी टीम आपको ${when} call करके आपके सवाल का जवाब देगी।\n\nतब तक नीचे *विकल्प देखें* दबाएं 👇`,
+    visit:
+      `🏠 *फ्री साइट विज़िट बुक करें*\n\nहमारे इंजीनियर आपके घर आकर छत और बिजली का बिल देखेंगे और सही कीमत बताएंगे – बिल्कुल फ्री।\n\n` +
+      `👉 30 सेकंड में बुक करें: ${SITE}/book-visit\n\nया यहीं अपना *एरिया / कॉलोनी या पिन कोड* लिख दें, हमारी टीम आपको call करके समय तय करेगी।`,
+    areaSaved: (when: string) =>
+      `✅ धन्यवाद! आपका एरिया नोट कर लिया है।\nहमारी टीम आपको ${when} call करके *फ्री साइट विज़िट* का समय तय करेगी।`,
+    price:
+      `☀️ *सोलर की कीमत और सब्सिडी*\n\n*PM सूर्य घर* योजना में सरकारी सब्सिडी:\n` +
+      `• केंद्र सरकार: ₹30,000 (1 kW), ₹60,000 (2 kW), ₹78,000 (3 kW या ज़्यादा)\n` +
+      `• UP सरकार: ₹30,000 तक अलग से\n\n` +
+      `सही कीमत आपके बिजली के बिल और छत पर निर्भर करती है। हमारे इंजीनियर *फ्री साइट विज़िट* पर सही कीमत बताएंगे।`,
+    emi:
+      `💰 *₹0 डाउन पेमेंट*\n\nआप *₹0 डाउन पेमेंट* पर आसान बैंक EMI से सोलर लगवा सकते हैं। ` +
+      `ज़्यादातर घरों में महीने की EMI अभी के बिजली के बिल से कम होती है।\n\nहमारी टीम फ्री साइट विज़िट पर EMI के सारे विकल्प समझाएगी।`,
+    call: (when: string) =>
+      `📞 हमें call करें: *${PHONE}*\nCall के लिए दबाएं: ${SITE}/call\n🕘 सोमवार–शनिवार, सुबह 9 – शाम 6\n\nहमने अपनी टीम को भी बता दिया है, वो आपको ${when} call करेगी।`,
+    office:
+      `📍 *कैलाश सोलर*\n62, सेक्टर 3, इंडस्ट्रियल एरिया, शताब्दी नगर, मेरठ, उत्तर प्रदेश – 250103\n` +
+      `🗺️ नक्शा: ${MAPS}\n🕘 सोमवार–शनिवार, सुबह 9 – शाम 6 (रविवार बंद)\n📞 ${PHONE}`,
+    interested: (when: string) =>
+      `आपकी रुचि के लिए धन्यवाद! 🙏\nहमारी टीम आपको ${when} call करेगी।\n\n👉 अभी *फ्री साइट विज़िट* बुक करना चाहते हैं? ${SITE}/book-visit`,
+    thanks: "आपका स्वागत है! 🙏 और कुछ जानना है? नीचे दबाएं 👇",
+    voice: `🎤 माफ़ कीजिए, हम यहाँ वॉइस मैसेज नहीं सुन सकते।\nकृपया अपना सवाल *लिखकर* भेजें, या हमें call करें: 📞 ${PHONE}`,
+    media: (when: string) => `✅ धन्यवाद, हमें मिल गया है।\nहमारी टीम इसे देखकर आपको ${when} call करेगी।`,
+    location: (when: string) =>
+      `📍 लोकेशन भेजने के लिए धन्यवाद!\nहमारी टीम आपको ${when} call करके *फ्री साइट विज़िट* का समय तय करेगी।`,
+    optout: "✅ ठीक है। अब आपको WhatsApp पर हमारे ऑफ़र नहीं भेजे जाएंगे।\nबाद में ज़रूरत हो तो बस *Hi* भेज दें।",
+  },
+};
+
+// ---------------------------------------------------------------------------------------------
+// State (Zoho notes, with an in-memory fallback)
+// ---------------------------------------------------------------------------------------------
+
+export type BotState = {
+  lang: Lang | null;
+  askLang: { at: number; pending: Intent } | null;
+  askArea: { at: number } | null;
+};
+
+const memory = new Map<string, { lang?: Lang; askLang?: { at: number; pending: Intent }; askArea?: { at: number } }>();
+
+/** Reads language and open questions from the lead's note titles (newest wins). */
+export function stateFromNotes(titles: string[], now = Date.now()): BotState {
+  type Ev = { kind: string; at: number; tail: string[]; i: number };
+  const evs: Ev[] = [];
+  for (const title of titles) {
+    const bot = title.match(/^Bot – (lang|ask lang|ask area) @(\S+)(?: \| (.*))?$/);
+    if (bot) {
+      const at = Date.parse(bot[2]);
+      if (Number.isFinite(at)) evs.push({ kind: bot[1], at, tail: (bot[3] || "").split(" | "), i: evs.length });
+      continue;
+    }
+    // The referral chat's language choice counts too (its "ask lang" step has no real choice yet).
+    const ref = title.match(/^Referral – (ask name|ask phone|done) @(\S+) \| (en|hi)\b/);
+    if (ref) {
+      const at = Date.parse(ref[2]);
+      if (Number.isFinite(at)) evs.push({ kind: "lang", at, tail: [ref[3]], i: evs.length });
+    }
+  }
+  // Newest first; notes saved in the same millisecond keep Zoho's order (oldest-first list → later wins).
+  evs.sort((a, b) => b.at - a.at || b.i - a.i);
+  const langEv = evs.find((e) => e.kind === "lang");
+  const lang: Lang | null = langEv ? (langEv.tail[0] === "hi" ? "hi" : "en") : null;
+  const latest = evs[0];
+  const askLang =
+    latest && latest.kind === "ask lang" && now - latest.at < ASK_LANG_TTL_HOURS * 3600_000
+      ? { at: latest.at, pending: (latest.tail[0] as Intent) || "greeting" }
+      : null;
+  const areaEv = evs.find((e) => e.kind === "ask area");
+  // Open only while it is the newest step (a later language/area note closes it).
+  const askArea = areaEv && latest === areaEv && now - areaEv.at < AREA_TTL_HOURS * 3600_000 ? { at: areaEv.at } : null;
+  return { lang, askLang, askArea };
+}
+
+function title(kind: string, ...tail: string[]) {
+  return `${PREFIX}${kind} @${new Date().toISOString()}${tail.length ? " | " + tail.join(" | ") : ""}`.slice(0, 120);
+}
+
+async function remember(phone: string, leadId: string | null, kind: "lang" | "ask lang" | "ask area", value: string) {
+  const m = memory.get(phone) || {};
+  if (kind === "lang") {
+    m.lang = value as Lang;
+    delete m.askLang;
+    delete m.askArea;
+  }
+  if (kind === "ask lang") m.askLang = { at: Date.now(), pending: value as Intent };
+  if (kind === "ask area") m.askArea = { at: Date.now() };
+  memory.set(phone, m);
+  if (leadId) {
+    await addNoteToZohoLead(leadId, title(kind, value), `WhatsApp bot (${istNowString()}): ${kind} = ${value}`).catch(() => false);
+  }
+}
+
+function memoryState(phone: string): BotState {
+  const m = memory.get(phone) || {};
+  const now = Date.now();
+  return {
+    lang: m.lang || null,
+    askLang: m.askLang && now - m.askLang.at < ASK_LANG_TTL_HOURS * 3600_000 ? m.askLang : null,
+    askArea: m.askArea && now - m.askArea.at < AREA_TTL_HOURS * 3600_000 ? m.askArea : null,
+  };
+}
+
+/** Prefer Zoho's view of the state; fill gaps from memory (e.g. Zoho write still in flight). */
+export function mergeState(phone: string, fromNotes: BotState | null): BotState {
+  const mem = memoryState(phone);
+  if (!fromNotes) return mem;
+  return {
+    lang: fromNotes.lang || mem.lang,
+    askLang: fromNotes.askLang || (fromNotes.lang ? null : mem.askLang),
+    askArea: fromNotes.askArea || mem.askArea,
+  };
+}
+
+// Repeated "I don't understand" replies within this many minutes are skipped (customer sending a burst).
+const FALLBACK_QUIET_MIN = 2;
+const lastFallback = new Map<string, number>();
+
+// ---------------------------------------------------------------------------------------------
+// The bot
+// ---------------------------------------------------------------------------------------------
+
+export type BotResult = {
+  intent: Intent;
+  lang: Lang | null;
+  /** True when the team should get a WhatsApp alert for this message (a real request, not menu browsing). */
+  alertTeam: boolean;
+  /** Short label for the team alert / Zoho note. */
+  summary: string;
+  /** The customer tapped Refer: the caller starts the referral chat (in `lang` if known). */
+  startReferral?: boolean;
+};
+
+export type BotInput = {
+  phone: string;
+  leadId: string | null;
+  msg: any;
+  text: string;
+  /** Lead note titles, if the caller already fetched them (null when there is no lead / no Zoho). */
+  noteTitles: string[] | null;
+  isNewLead: boolean;
+};
+
+async function sendMenu(phone: string, lang: Lang, body: string) {
+  return sendWhatsappList(phone, body, T[lang].menuButton, MENU_ROWS[lang], T[lang].menuSection);
+}
+
+async function answer(phone: string, lang: Lang, intent: Intent, leadId: string | null, text: string, msg: any): Promise<BotResult> {
+  const t = T[lang];
+  const b = B[lang];
+  const when = callTime(lang);
+  const base = { intent, lang };
+  switch (intent) {
+    case "greeting":
+    case "menu":
+      await sendMenu(phone, lang, intent === "greeting" ? t.welcome : t.menuAgain);
+      return { ...base, alertTeam: false, summary: "opened the menu" };
+    case "visit":
+      await sendWhatsappButtons(phone, t.visit, [b.price, b.emi, b.menu]);
+      await remember(phone, leadId, "ask area", lang);
+      return { ...base, alertTeam: true, summary: "wants a FREE site visit" };
+    case "area": {
+      const pin = text.match(RX.pin)?.[0];
+      if (leadId) {
+        if (pin) await updateZohoLead(leadId, { Zip_Code: pin }).catch(() => false);
+        await addNoteToZohoLead(leadId, `WhatsApp: visit area "${text.slice(0, 40)}"`, `Area / PIN for site visit (${istNowString()}): ${text}`).catch(() => false);
+      }
+      await remember(phone, leadId, "lang", lang); // closes the "ask area" step
+      await sendWhatsappButtons(phone, t.areaSaved(when), [b.price, b.emi, b.menu]);
+      return { ...base, alertTeam: true, summary: `site visit – area/PIN: ${text.slice(0, 80)}` };
+    }
+    case "price":
+      await sendWhatsappButtons(phone, t.price, [b.visit, b.emi, b.menu]);
+      return { ...base, alertTeam: false, summary: "asked about price & subsidy" };
+    case "emi":
+      await sendWhatsappButtons(phone, t.emi, [b.visit, b.price, b.menu]);
+      return { ...base, alertTeam: false, summary: "asked about ₹0 down payment / EMI" };
+    case "call":
+      await sendWhatsappButtons(phone, t.call(when), [b.visit, b.price, b.menu]);
+      return { ...base, alertTeam: true, summary: "asked for a CALL BACK" };
+    case "office":
+      await sendWhatsappButtons(phone, t.office, [b.visit, b.call, b.menu]);
+      return { ...base, alertTeam: false, summary: "asked for the office address" };
+    case "interested":
+      await sendWhatsappButtons(phone, t.interested(when), [b.price, b.emi, b.menu]);
+      return { ...base, alertTeam: true, summary: "tapped INTERESTED" };
+    case "thanks":
+      if (msg?.type === "reaction") return { ...base, alertTeam: false, summary: "reacted" };
+      await sendWhatsappButtons(phone, t.thanks, [b.visit, b.call, b.menu]);
+      return { ...base, alertTeam: false, summary: "said thanks / ok" };
+    case "voice":
+      await sendWhatsappButtons(phone, t.voice, [b.call, b.visit, b.menu]);
+      return { ...base, alertTeam: true, summary: "sent a VOICE note (please call them)" };
+    case "media":
+      await sendWhatsappButtons(phone, t.media(when), [b.visit, b.price, b.menu]);
+      return { ...base, alertTeam: true, summary: `sent a ${msg?.type || "file"} (please check and call)` };
+    case "location": {
+      const loc = msg?.location;
+      const where = loc ? `${loc.name || loc.address || ""} https://maps.google.com/?q=${loc.latitude},${loc.longitude}`.trim() : "";
+      if (leadId && where) {
+        await addNoteToZohoLead(leadId, "WhatsApp: shared location", `Location (${istNowString()}): ${where}`).catch(() => false);
+      }
+      await sendWhatsappButtons(phone, t.location(when), [b.price, b.emi, b.menu]);
+      return { ...base, alertTeam: true, summary: `shared LOCATION ${where}`.trim() };
+    }
+    case "optout":
+      await sendWhatsappText(phone, t.optout);
+      return { ...base, alertTeam: false, summary: "opted out" };
+    case "change_lang":
+      await sendWhatsappButtons(phone, LANG_PICKER, [
+        { id: BOT_LANG_IDS.en, title: "English" },
+        { id: BOT_LANG_IDS.hi, title: "हिंदी" },
+      ]);
+      await remember(phone, leadId, "ask lang", "greeting");
+      return { ...base, alertTeam: false, summary: "changing language" };
+    case "refer":
+      return { ...base, alertTeam: false, summary: "tapped Refer", startReferral: true };
+    case "unknown":
+    default: {
+      const last = lastFallback.get(phone) || 0;
+      if (Date.now() - last < FALLBACK_QUIET_MIN * 60_000) {
+        return { ...base, intent: "unknown", alertTeam: true, summary: "sent a message (bot stayed quiet: burst)" };
+      }
+      lastFallback.set(phone, Date.now());
+      await sendMenu(phone, lang, t.unknown(when));
+      return { ...base, intent: "unknown", alertTeam: true, summary: "asked a QUESTION the bot can't answer – please call" };
+    }
+  }
+}
+
+/**
+ * Replies to one incoming customer message. The caller has already found or created the Zoho lead.
+ * Opt-out tagging, team alerts and the referral chat stay in the webhook; this only decides and sends the reply.
+ */
+export async function runBot(input: BotInput): Promise<BotResult> {
+  const { phone, leadId, msg, text } = input;
+  const state = mergeState(phone, input.noteTitles ? stateFromNotes(input.noteTitles) : null);
+  const buttonId: string | undefined = msg?.interactive?.button_reply?.id;
+
+  // 1) Language buttons (or the words "Hindi" / "English").
+  let picked: Lang | null = null;
+  if (buttonId === BOT_LANG_IDS.en || buttonId === BOT_LANG_IDS.hi) picked = buttonId === BOT_LANG_IDS.hi ? "hi" : "en";
+  else if (msg?.type === "text") picked = langFromWords(text);
+  if (picked) {
+    await remember(phone, leadId, "lang", picked);
+    const pending = state.askLang?.pending;
+    // Answer what they asked before the language question; otherwise show the menu.
+    const next: Intent = pending && pending !== "unknown" && pending !== "change_lang" && pending !== "optout" ? pending : "greeting";
+    if (next === "greeting") {
+      await sendMenu(phone, picked, T[picked].welcome);
+      return { intent: "greeting", lang: picked, alertTeam: false, summary: `chose ${picked === "hi" ? "Hindi" : "English"}` };
+    }
+    return answer(phone, picked, next, leadId, text, msg);
+  }
+
+  let intent = detectIntent(msg, text);
+
+  // 2) Opt-out always works, in any language state.
+  if (intent === "optout") return answer(phone, state.lang || (hasDevanagari(text) ? "hi" : "en"), "optout", leadId, text, msg);
+
+  // 3) No language yet: ask first, remember what they wanted.
+  if (!state.lang) {
+    if (intent === "refer") return { intent, lang: null, alertTeam: false, summary: "tapped Refer", startReferral: true };
+    if (msg?.type === "reaction") return { intent: "thanks", lang: null, alertTeam: false, summary: "reacted" };
+    if (!state.askLang) {
+      await sendWhatsappButtons(phone, LANG_PICKER, [
+        { id: BOT_LANG_IDS.en, title: "English" },
+        { id: BOT_LANG_IDS.hi, title: "हिंदी" },
+      ]);
+      await remember(phone, leadId, "ask lang", intent);
+      const important = ["interested", "visit", "call", "voice", "media", "location", "unknown"].includes(intent);
+      return { intent, lang: null, alertTeam: important || input.isNewLead, summary: `first message (${intent}) – asked language` };
+    }
+    // Language buttons already sent and they wrote something else: carry on in the language of their text.
+    const guess: Lang = hasDevanagari(text) ? "hi" : "en";
+    await remember(phone, leadId, "lang", guess);
+    if (intent === "unknown" || intent === "thanks") intent = "greeting";
+    return answer(phone, guess, intent, leadId, text, msg);
+  }
+
+  // 4) We asked for their area / PIN for a site visit and this isn't another request: save it.
+  if (state.askArea && msg?.type === "text" && (intent === "unknown" || RX.pin.test(text))) {
+    return answer(phone, state.lang, "area", leadId, text, msg);
+  }
+
+  return answer(phone, state.lang, intent, leadId, text, msg);
+}

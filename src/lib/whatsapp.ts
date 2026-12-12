@@ -74,6 +74,36 @@ export function sendWhatsappButtons(to: string, body: string, buttons: { id: str
   });
 }
 
+/** Free-form list message ("menu"): one button that opens up to 10 rows (inside the 24-hour window). */
+export function sendWhatsappList(
+  to: string,
+  body: string,
+  buttonLabel: string,
+  rows: { id: string; title: string; description?: string }[],
+  sectionTitle = "Menu"
+): Promise<SendResult> {
+  return sendWhatsapp(to, {
+    type: "interactive",
+    interactive: {
+      type: "list",
+      body: { text: body.slice(0, 1024) },
+      action: {
+        button: buttonLabel.slice(0, 20),
+        sections: [
+          {
+            title: sectionTitle.slice(0, 24),
+            rows: rows.slice(0, 10).map((r) => ({
+              id: r.id,
+              title: r.title.slice(0, 24),
+              ...(r.description ? { description: r.description.slice(0, 72) } : {}),
+            })),
+          },
+        ],
+      },
+    },
+  });
+}
+
 export function sendWhatsappTemplate(
   to: string,
   name: string,
