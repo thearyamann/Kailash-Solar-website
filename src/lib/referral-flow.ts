@@ -23,10 +23,10 @@ export const REFERRAL_MESSAGES = {
   askPhone: (friend: string) => `बढ़िया! 👍\n\nअब *${friend}* जी का *मोबाइल नंबर* लिखें।`,
   badPhone: "कृपया *10 अंकों* का सही मोबाइल नंबर लिखें। 🙏",
   thanks: (friend: string) =>
-    `आपके referral के लिए बहुत-बहुत धन्यवाद! 🙏\n\n` +
-    `हम *${friend}* जी को call करेंगे और उन्हें बताएंगे कि आपने उन्हें Kailash Solar के लिए refer किया है।\n\n` +
-    `अगर वो solar लगवाते हैं, तो हम आपको *₹3,000 referral bonus* आपके account में दे देंगे। ` +
-    `आपके account की details हम call पर ले लेंगे।\n\n` +
+    `आपके referral के लिए धन्यवाद! 🙏\n\n` +
+    `हम *${friend}* जी से संपर्क करेंगे और आपको बताएंगे कि वो solar लगवाने के लिए तैयार हैं या नहीं।\n\n` +
+    `अगर वो solar लगवाते हैं, तो आपको *₹3,000 refer bonus* सीधे आपके account में मिलेगा। ` +
+    `इसके लिए हमारी team आपसे आपका account number और बाकी details ले लेगी।\n\n` +
     `कोई भी सवाल हो तो हमें call करें: 📞 ${PHONE_DISPLAY}\n\n` +
     `*Kailash Solar – Meerut's No. 1 Solar Company.*`,
 };
@@ -94,8 +94,13 @@ export async function continueReferral(fromPhone: string, text: string, profileN
   if (!hasZohoCredentials()) return false;
   const lead = await findZohoLeadByPhone(fromPhone);
   if (!lead?.id) return false;
-  const titles = await fetchLeadNoteTitles(lead.id); // newest first
-  const step = titles.map(parseStep).find(Boolean) || null;
+  // Use the LATEST referral step by its timestamp (Zoho's note order isn't reliable).
+  const titles = await fetchLeadNoteTitles(lead.id);
+  const step =
+    titles
+      .map(parseStep)
+      .filter((x): x is Step => Boolean(x))
+      .sort((a, b) => b.at - a.at)[0] || null;
   if (!step || step.kind === "done" || Date.now() - step.at > STEP_TTL_HOURS * 3600_000) return false;
 
   if (step.kind === "ask name") {
