@@ -67,6 +67,13 @@ const RX = {
   office: /address|office|location|where|kaha|kahan|shop|showroom|पता|ऑफिस|कहाँ|कहां|दफ्तर/i,
   call: /call|phone|number|contact|baat|talk|speak|कॉल|फोन|फ़ोन|नंबर|बात/i,
   interestedButton: /interest|yes|haan|ha+n|हाँ|हां|book/i,
+  // Typed instead of tapped: the whole message is a "yes" ("yes", "haan ji", "जी हाँ") …
+  yesOnly:
+    /^(?=.*(yes|yeah|yep|sure|bilkul|haa*n*(?![a-z])|हाँ|हां|बिल्कुल))\s*((yes+|yeah|yep|y|sure|bilkul|haa*n*|ji+|sir|please|plz|ok+|okay|हाँ|हां|जी|बिल्कुल|सर)(?=$|[\s,.!🙏👍])[\s,.!🙏👍]*)+$/i,
+  // … or says they want solar ("I'm interested", "solar lagwana hai", "सोलर लगवाना है").
+  interestedText:
+    /\bint(e)?r(e)?st(ed)?\b|\binterested\b|(solar|panel).*(lag[wv]a(na|ni|ane)|chahiye|chaiye|chahie)|want.*(solar|panel)|इच्छुक|इंटरेस्ट|(सोलर|पैनल).*(लगवान|चाहिए)/i,
+  negative: /\b(not|no|nahi|nahin|nhi|nai|don'?t|dont|mat)\b|नहीं|नही|मत(?=$|\s)/i,
   free: /free|muft|मुफ्त|मुफ़्त|फ्री|फ़्री/i,
   pin: /\b2\d{5}\b/,
 };
@@ -114,18 +121,20 @@ export function detectIntent(msg: any, text: string): Intent {
   // Campaign template buttons ("Yes, I'm Interested", "Book …").
   if (type === "button" || type === "interactive") {
     if (RX.refer.test(t)) return "refer";
-    if (RX.interestedButton.test(t)) return "interested";
+    if (RX.interestedButton.test(t) && !RX.negative.test(t)) return "interested";
   }
   if (!t) return "unknown";
   if (RX.optout.test(t)) return "optout";
   if (RX.menu.test(t)) return "menu";
   if (RX.thanks.test(t)) return "thanks";
+  if (RX.yesOnly.test(t)) return "interested";
   if (RX.refer.test(t)) return "refer";
   if (RX.emi.test(t)) return "emi";
   if (RX.price.test(t)) return "price";
   if (RX.visit.test(t)) return "visit";
   if (RX.office.test(t)) return "office";
   if (RX.call.test(t)) return "call";
+  if (RX.interestedText.test(t) && !RX.negative.test(t)) return "interested";
   // "Free hai?", "muft bijli" → the subsidy answer ("free site visit" was caught by visit above).
   if (RX.free.test(t)) return "price";
   if (RX.greeting.test(t) && t.split(/\s+/).length <= 5) return "greeting";
@@ -213,7 +222,7 @@ const T = {
       "Welcome to *Kailash Solar* – Meerut's No. 1 Solar Company. ☀️\n\n✅ Total government subsidy: *₹1,08,000* (only till *March 2027*)\n🎁 Refer a friend and get *₹3,000*\n\nHow can we help you? Tap a button below 👇",
     menuAgain: "What would you like to know? Tap *📋 Open menu* below 👇",
     unknown: (when: string) =>
-      `Thank you for your message! 🙏\nOur team will call you ${when} and answer your question.\n\nMeanwhile, tap a button below 👇`,
+      `Sorry, I didn't understand that. 🙏\nPlease tap *📋 Open menu* below and choose what you need 👇\n\nWe have also sent your message to our team. They will call you ${when}.`,
     visit:
       `🏠 *Book your FREE site visit*\n\nOur engineer visits your home, checks your roof and bill, and tells you the exact price – free of cost.\n\n` +
       `👉 Book in 30 seconds: ${SITE}/book-visit\n\nOr simply reply here with your *area / colony or PIN code* and our team will call you to fix a time.`,
@@ -246,7 +255,7 @@ const T = {
       "*कैलाश सोलर* में आपका स्वागत है – मेरठ की नंबर 1 सोलर कंपनी। ☀️\n\n✅ कुल सरकारी सब्सिडी: *₹1,08,000* (सिर्फ़ *मार्च 2027* तक)\n🎁 दोस्त को refer करें और *₹3,000* पाएं\n\nहम आपकी क्या मदद करें? नीचे बटन दबाएं 👇",
     menuAgain: "आप क्या जानना चाहते हैं? नीचे *📋 मेन्यू खोलें* दबाएं 👇",
     unknown: (when: string) =>
-      `आपके मैसेज के लिए धन्यवाद! 🙏\nहमारी टीम आपको ${when} call करके आपके सवाल का जवाब देगी।\n\nतब तक नीचे बटन दबाएं 👇`,
+      `माफ़ कीजिए, हम यह समझ नहीं पाए। 🙏\nकृपया नीचे *📋 मेन्यू खोलें* दबाकर चुनें 👇\n\nआपका मैसेज हमने अपनी टीम को भी भेज दिया है। वो आपको ${when} call करेगी।`,
     visit:
       `🏠 *फ्री साइट विज़िट बुक करें*\n\nहमारे इंजीनियर आपके घर आकर छत और बिजली का बिल देखेंगे और सही कीमत बताएंगे – बिल्कुल फ्री।\n\n` +
       `👉 30 सेकंड में बुक करें: ${SITE}/book-visit\n\nया यहीं अपना *एरिया / कॉलोनी या पिन कोड* लिख दें, हमारी टीम आपको call करके समय तय करेगी।`,
@@ -359,9 +368,11 @@ export function mergeState(phone: string, fromNotes: BotState | null): BotState 
   };
 }
 
-// Repeated "I don't understand" replies within this many minutes are skipped (customer sending a burst).
-const FALLBACK_QUIET_MIN = 2;
-const lastFallback = new Map<string, number>();
+// Not understood → the menu is shown every time, so the chat never dead-ends. The only limit: after this many
+// menus in a row within the window we stop, so two auto-reply bots can't answer each other forever.
+const FALLBACK_MAX = 5;
+const FALLBACK_WINDOW_MIN = 10;
+const fallbacks = new Map<string, number[]>();
 
 // ---------------------------------------------------------------------------------------------
 // The bot
@@ -437,7 +448,7 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       return { ...base, alertTeam: false, summary: "asked for the office address" };
     case "interested":
       await sendWhatsappButtons(phone, t.interested(when), [b.price, b.emi, b.menu]);
-      return { ...base, alertTeam: true, summary: "tapped INTERESTED" };
+      return { ...base, alertTeam: true, summary: msg?.type === "text" ? "is INTERESTED (typed it)" : "tapped INTERESTED" };
     case "thanks":
       if (msg?.type === "reaction") return { ...base, alertTeam: false, summary: "reacted" };
       await sendWhatsappButtons(phone, t.thanks, [b.visit, b.refer, b.menu]);
@@ -471,12 +482,13 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       return { ...base, alertTeam: false, summary: "tapped Refer", startReferral: true };
     case "unknown":
     default: {
-      const last = lastFallback.get(phone) || 0;
-      if (Date.now() - last < FALLBACK_QUIET_MIN * 60_000) {
-        return { ...base, intent: "unknown", alertTeam: true, summary: "sent a message (bot stayed quiet: burst)" };
+      const now = Date.now();
+      const recent = (fallbacks.get(phone) || []).filter((at) => now - at < FALLBACK_WINDOW_MIN * 60_000);
+      if (recent.length >= FALLBACK_MAX) {
+        return { ...base, intent: "unknown", alertTeam: false, summary: "many unclear messages in a row (bot paused, maybe another auto-reply)" };
       }
-      lastFallback.set(phone, Date.now());
-      await sendWhatsappButtons(phone, t.unknown(when), [b.call, b.visit, b.menu]);
+      fallbacks.set(phone, [...recent, now]);
+      await sendMenu(phone, lang, t.unknown(when));
       return { ...base, intent: "unknown", alertTeam: true, summary: "asked a QUESTION the bot can't answer – please call" };
     }
   }
