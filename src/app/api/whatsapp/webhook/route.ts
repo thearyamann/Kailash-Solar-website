@@ -239,6 +239,7 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
     const loc = msg.type === "location" ? msg.location : null;
     await sendLeadEmail({
       shortSource: "WhatsApp",
+      firstSource: lead?.Lead_Source && !/whatsapp/i.test(lead.Lead_Source) ? String(lead.Lead_Source) : undefined,
       ...whatsappTask(bot.intent),
       ...(botFailed ? { todo: "Our auto-reply did not work. Please call or WhatsApp them now." } : {}),
       name: lead?.Full_Name || profileName,

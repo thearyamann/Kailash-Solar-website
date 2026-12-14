@@ -27,6 +27,7 @@ const esc = (v: unknown) =>
  */
 export interface LeadEmail {
   shortSource: string; // "Meta Ads", "Google Ads", "WhatsApp", …
+  firstSource?: string; // WhatsApp message from a lead we already had: its source in Zoho
   what: string; // after the name: "booked a free site visit"
   todo: string; // "Call now and fix the visit time."
   name: string;
@@ -83,20 +84,32 @@ export const referralTask = (friend: string, referrer: string) => ({
   todo: `Call ${friend} ${callWhen()} and say ${referrer} referred them.`,
 });
 
+/** Where the lead came from, in words the team knows. Always shown (owner's rule). */
+const SOURCE_NAMES: Record<string, string> = {
+  "Meta Ads": "Facebook / Instagram ad",
+  "Google Ads": "Google ad",
+  "Google Search": "Google search (free)",
+  "Facebook/Instagram": "Facebook / Instagram (free)",
+  Direct: "Website (opened directly)",
+  Other: "Another website",
+  "Unknown source": "Website (source not known)",
+};
+
 /** Subject, HTML and plain text of the team email. */
 export function buildLeadEmail(lead: LeadEmail): { subject: string; html: string; text: string } {
   const name = /^customer$/i.test(lead.name.trim()) || !lead.name.trim() ? "New customer" : lead.name.trim();
-  const source = /^(direct|unknown source|other)$/i.test(lead.shortSource) ? "Website" : lead.shortSource;
+  const source = SOURCE_NAMES[lead.shortSource] || lead.shortSource;
   const time = lead.submittedAt.replace(/(\d{1,2}:\d{2}):\d{2}/, "$1"); // no seconds
   const local = lead.phone.slice(-10);
   const phone = `${local.slice(0, 5)} ${local.slice(5)}`;
   const area = (lead.address || "").replace(/^\d{6}\s*\(|\)$/g, "").trim();
-  const subject = `${name} ${lead.what}${area || lead.pincode ? ` – ${area || lead.pincode}` : ""} (${source})`
+  const subject = `${name} ${lead.what}${area || lead.pincode ? ` – ${area || lead.pincode}` : ""} | ${source}`
     .replace(/\s+/g, " ")
     .slice(0, 200);
 
   const rows = (
     [
+      ["Came from", lead.firstSource ? `${source} (first came from: ${lead.firstSource})` : source],
       ["Phone", phone],
       ["Area", [area, lead.pincode && !area.includes(lead.pincode) ? lead.pincode : ""].filter(Boolean).join(", ")],
       ["Monthly bill", lead.monthlyBill],
@@ -122,7 +135,7 @@ export function buildLeadEmail(lead: LeadEmail): { subject: string; html: string
           .map(([k, v]) => `<tr><td style="padding:4px 16px 4px 0;color:#6b7280;vertical-align:top">${esc(k)}</td><td style="padding:4px 0">${esc(v)}</td></tr>`)
           .join("")}
       </table>
-      <p style="margin:16px 0 0;font-size:13px;color:#6b7280">From ${esc(source)}, ${esc(time)}${
+      <p style="margin:16px 0 0;font-size:13px;color:#6b7280">${esc(time)}${
         lead.mapUrl ? ` · ${link(lead.mapUrl, "See location")}` : ""
       }${zohoUrl ? ` · ${link(zohoUrl, "Open in Zoho")}` : ""}</p>
     </div>`;
@@ -134,7 +147,7 @@ export function buildLeadEmail(lead: LeadEmail): { subject: string; html: string
     ...rows.map(([k, v]) => `${k}: ${v}`),
     ...(lead.mapUrl ? [`Location: ${lead.mapUrl}`] : []),
     "",
-    `From ${source}, ${time}`,
+    time,
     ...(zohoUrl ? [`Zoho: ${zohoUrl}`] : []),
   ].join("\n");
   return { subject, html, text };
