@@ -133,6 +133,17 @@ export async function findZohoLeadByPhone(phone: string): Promise<any | null> {
   }
 }
 
+/** One lead by its Zoho ID, or null. */
+export async function getZohoLead(leadId: string): Promise<any | null> {
+  try {
+    const data = await zohoRequest(`Leads/${leadId}?fields=Phone,Mobile,Lead_Status,Full_Name`);
+    return data?.data?.[0] || null;
+  } catch (err) {
+    console.error("[Zoho Get Lead Error]", err);
+    return null;
+  }
+}
+
 /** Creates a Lead and returns its Zoho ID (throws if Zoho rejects it). */
 export async function createZohoLead(fields: Record<string, any>): Promise<string> {
   const data = await zohoRequest("Leads", {

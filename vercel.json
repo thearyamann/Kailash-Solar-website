@@ -1,4 +1,12 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [{ "path": "/api/cron/ads-signals", "schedule": "30 13 * * *" }]
+  "crons": [{ "path": "/api/cron/ads-signals", "schedule": "30 13 * * *" }],
+  "schedules": {
+    "whatsapp-engage": {
+      "schedule": "*/15 9-19 * * *",
+      "timezone": "Asia/Kolkata",
+      "path": "/api/cron/engage",
+      "requestMethod": "GET"
+    }
+  }
 }

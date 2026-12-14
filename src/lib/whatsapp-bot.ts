@@ -19,6 +19,7 @@
 import { addNoteToZohoLead, updateZohoLead } from "@/lib/zoho";
 import { sendWhatsappButtons, sendWhatsappList, sendWhatsappText } from "@/lib/whatsapp";
 import { istNowString } from "@/lib/env";
+import type { Nudge } from "@/lib/engage";
 
 /** "hg" = Hinglish (Hindi in English letters). Picked automatically, never asked. */
 export type Lang = "en" | "hi" | "hg";
@@ -657,3 +658,48 @@ export async function runBot(input: BotInput): Promise<BotResult> {
 
   return answer(phone, state.lang, intent, leadId, text, msg);
 }
+
+// ---------------------------------------------------------------------------------------------
+// Free follow-ups inside the 24-hour window (who and when: src/lib/engage.ts)
+// ---------------------------------------------------------------------------------------------
+
+const REFER_IMAGE = `${SITE}/marketing/refer-and-earn.jpg`;
+
+const NUDGE: Record<Lang, { more: string; friendName: string; friendPhone: (f: string) => string; offer: string }> = {
+  en: {
+    more: "Would you like to know more about solar? 😊\nTap a button below 👇",
+    friendName: "🎁 Your referral is almost done!\nJust type your friend's *name*. You get *₹3,000* when they install solar.",
+    friendPhone: (f) => `🎁 Your referral is almost done!\nJust type *${f}*'s *mobile number*. You get *₹3,000* when they install solar.`,
+    offer:
+      "🎁 *Refer a friend and get ₹3,000!*\n\nRefer a friend, relative or neighbour to Kailash Solar. You get *₹3,000* as soon as their solar is installed.",
+  },
+  hi: {
+    more: "क्या आपको सोलर के बारे में और जानकारी चाहिए? 😊\nनीचे बटन दबाएं 👇",
+    friendName: "🎁 आपका referral बस पूरा होने वाला है!\nअपने दोस्त का *नाम* लिख दें। उनके घर सोलर लगने पर आपको *₹3,000* मिलेंगे।",
+    friendPhone: (f) => `🎁 आपका referral बस पूरा होने वाला है!\n*${f}* जी का *मोबाइल नंबर* लिख दें। उनके घर सोलर लगने पर आपको *₹3,000* मिलेंगे।`,
+    offer:
+      "🎁 *Refer करें और ₹3,000 पाएं!*\n\nअपने दोस्त, रिश्तेदार या पड़ोसी को Kailash Solar refer करें। उनका सोलर install होते ही आपको *₹3,000* मिलेंगे।",
+  },
+  hg: {
+    more: "Kya aapko solar ke baare mein aur jaankari chahiye? 😊\nNeeche button dabayein 👇",
+    friendName: "🎁 Aapka referral bas poora hone wala hai!\nApne dost ka *naam* likh dein. Unke ghar solar lagne par aapko *₹3,000* milenge.",
+    friendPhone: (f) => `🎁 Aapka referral bas poora hone wala hai!\n*${f}* ji ka *mobile number* likh dein. Unke ghar solar lagne par aapko *₹3,000* milenge.`,
+    offer:
+      "🎁 *Refer karein aur ₹3,000 paayein!*\n\nApne dost, rishtedaar ya padosi ko Kailash Solar refer karein. Unka solar install hote hi aapko *₹3,000* milenge.",
+  },
+};
+
+/** Sends one free follow-up (normal message, never a paid template). */
+export async function sendNudge(phone: string, lang: Lang, nudge: Nudge) {
+  const t = NUDGE[lang];
+  const b = B[lang];
+  if (nudge.kind === "offer") return sendWhatsappButtons(phone, t.offer, [b.refer, b.visit, b.menu], REFER_IMAGE);
+  if (nudge.referral) {
+    const { step, friend } = nudge.referral;
+    return sendWhatsappText(phone, step === "ask phone" && friend ? t.friendPhone(friend) : t.friendName);
+  }
+  return sendWhatsappButtons(phone, t.more, [b.visit, b.price, b.call]);
+}
+
+/** The customer never picked a language: continue in Hinglish and remember it, so buttons don't ask again. */
+export const rememberLang = (phone: string, leadId: string, lang: Lang) => remember(phone, leadId, "lang", lang);

@@ -90,11 +90,17 @@ export function sendWhatsappText(to: string, body: string): Promise<SendResult> 
 }
 
 /** Free-form message with up to 3 tap buttons (inside the 24-hour window). Button ids come back in the webhook. */
-export function sendWhatsappButtons(to: string, body: string, buttons: { id: string; title: string }[]): Promise<SendResult> {
+export function sendWhatsappButtons(
+  to: string,
+  body: string,
+  buttons: { id: string; title: string }[],
+  imageUrl?: string
+): Promise<SendResult> {
   return sendWhatsapp(to, {
     type: "interactive",
     interactive: {
       type: "button",
+      ...(imageUrl ? { header: { type: "image", image: { link: imageUrl } } } : {}),
       body: { text: body },
       action: { buttons: buttons.slice(0, 3).map((b) => ({ type: "reply", reply: { id: b.id, title: b.title.slice(0, 20) } })) },
     },

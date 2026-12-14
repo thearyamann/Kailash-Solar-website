@@ -7,6 +7,7 @@ import { sendTeamReminderList } from "@/lib/team-reminders";
 import { chooseReferralLanguage, continueReferral, LANG_BUTTON_IDS, startReferral } from "@/lib/referral-flow";
 import { detectIntent, runBot, type BotResult } from "@/lib/whatsapp-bot";
 import { sendLeadEmail, whatsappTask } from "@/lib/lead-email";
+import { TEAM_INTENTS, teamNoteTitle } from "@/lib/engage";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -201,6 +202,10 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
     bot = { intent, lang: null, alertTeam: true, summary: "sent a message (auto-reply FAILED – please reply)" };
   }
   console.log(`[Reply time] ${Date.now() - startedAt} ms`);
+  // The team is calling this customer, so the automatic follow-ups stay quiet.
+  if (leadId && (botFailed || (bot.alertTeam && TEAM_INTENTS.includes(bot.intent)))) {
+    background.push(addNoteToZohoLead(leadId, teamNoteTitle(bot.intent), `Passed to the team: ${bot.summary}`));
+  }
   await Promise.allSettled(background);
   console.log(`[Bot] +${fromPhone} intent=${bot.intent} lang=${bot.lang || "-"} alert=${bot.alertTeam} | ${bot.summary}`);
 
