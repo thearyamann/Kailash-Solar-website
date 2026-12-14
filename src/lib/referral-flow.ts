@@ -10,7 +10,7 @@
  * half-finished chat never hijacks later messages.
  * Bank/account details are NOT collected on WhatsApp; the team asks for them on the call.
  */
-import { addNoteToZohoLead, createZohoLead, fetchLeadNoteTitles, findZohoLeadByPhone, hasZohoCredentials } from "@/lib/zoho";
+import { addNoteToZohoLead, createZohoLead, findZohoLeadByPhone, hasZohoCredentials } from "@/lib/zoho";
 import { sendTeamLeadAlert, sendWhatsappButtons, sendWhatsappText } from "@/lib/whatsapp";
 import { istNowString } from "@/lib/env";
 import { sendLeadEmail } from "@/lib/lead-email";
@@ -19,7 +19,8 @@ const PREFIX = "Referral – ";
 const STEP_TTL_HOURS = 48;
 const PHONE_DISPLAY = "8-999-999-654";
 
-export type Lang = "en" | "hi";
+export type Lang = "en" | "hi" | "hg"; // hg = Hinglish
+export const LANG_NAME: Record<Lang, string> = { en: "English", hi: "Hindi", hg: "Hinglish" };
 export const LANG_BUTTON_IDS = { en: "ref_lang_en", hi: "ref_lang_hi" } as const;
 
 /** First message: one tap to pick the language (shown in both, so anyone can read it). */
@@ -54,6 +55,18 @@ export const REFERRAL_MESSAGES: Record<
       `कोई भी सवाल हो तो हमें call करें: 📞 ${PHONE_DISPLAY}\n\n` +
       `*Kailash Solar – Meerut's No. 1 Solar Company.*`,
   },
+  hg: {
+    askName: "Dhanyavaad! 🙏\nAap jise refer karna chahte hain, unka *naam* likhein.",
+    askPhone: (f) => `Badhiya! 👍\nAb *${f}* ji ka *mobile number* likhein.`,
+    badPhone: "Kripya *10 digit* ka sahi mobile number likhein. 🙏",
+    thanks: (f) =>
+      `Aapke referral ke liye dhanyavaad! 🙏\n\n` +
+      `Hum *${f}* ji se baat karenge aur aapko batayenge ki woh solar lagwane ke liye taiyaar hain ya nahi.\n\n` +
+      `Agar woh solar lagwate hain, toh aapko *₹3,000 refer bonus* seedhe aapke account mein milega. ` +
+      `Iske liye hamari team aapse account number aur baaki details le legi.\n\n` +
+      `Koi bhi sawaal ho toh call karein: 📞 ${PHONE_DISPLAY}\n\n` +
+      `*Kailash Solar – Meerut's No. 1 Solar Company.*`,
+  },
 };
 
 type Kind = "ask lang" | "ask name" | "ask phone" | "done";
@@ -71,8 +84,8 @@ export function parseStep(title: string): Step | null {
   const at = Date.parse(m[2]);
   if (!Number.isFinite(at)) return null;
   const parts = (m[3] || "").split(" | ");
-  const hasLang = parts[0] === "hi" || parts[0] === "en";
-  const lang: Lang = parts[0] === "hi" ? "hi" : "en";
+  const hasLang = parts[0] === "hi" || parts[0] === "en" || parts[0] === "hg";
+  const lang: Lang = parts[0] === "hi" || parts[0] === "hg" ? parts[0] : "en";
   const friend = m[1] === "ask phone" ? (hasLang ? parts[1] : parts[0]) || "" : undefined;
   return { kind: m[1] as Kind, at, lang, friend };
 }
@@ -115,8 +128,7 @@ async function customerLeadId(fromPhone: string, profileName: string): Promise<s
   }
 }
 
-async function latestStep(leadId: string): Promise<Step | null> {
-  const titles = await fetchLeadNoteTitles(leadId);
+function latestStep(titles: string[]): Step | null {
   return (
     titles
       .map(parseStep)
@@ -146,18 +158,21 @@ export async function chooseReferralLanguage(fromPhone: string, lang: Lang, prof
   await sendWhatsappText(fromPhone, REFERRAL_MESSAGES[lang].askName);
   if (!hasZohoCredentials()) return;
   const leadId = await customerLeadId(fromPhone, profileName);
-  if (leadId) await addNoteToZohoLead(leadId, stepTitle("ask name", lang), `Language: ${lang === "hi" ? "Hindi" : "English"} (${istNowString()}).`);
+  if (leadId) await addNoteToZohoLead(leadId, stepTitle("ask name", lang), `Language: ${LANG_NAME[lang]} (${istNowString()}).`);
 }
 
 /**
  * Handles a normal text message if this customer is in the middle of the referral chat.
  * Returns true when the message was part of the referral chat (caller should stop there).
  */
-export async function continueReferral(fromPhone: string, text: string, profileName: string): Promise<boolean> {
-  if (!hasZohoCredentials()) return false;
-  const lead = await findZohoLeadByPhone(fromPhone);
-  if (!lead?.id) return false;
-  const step = await latestStep(lead.id);
+export async function continueReferral(
+  fromPhone: string,
+  text: string,
+  profileName: string,
+  /** The customer's lead and note titles, already read by the webhook (saves two slow CRM calls). */
+  lead: { id: string; noteTitles: string[] }
+): Promise<boolean> {
+  const step = latestStep(lead.noteTitles);
   if (!step || step.kind === "done" || Date.now() - step.at > STEP_TTL_HOURS * 3600_000) return false;
 
   if (step.kind === "ask lang") {
@@ -194,12 +209,17 @@ async function handleName(leadId: string, fromPhone: string, profileName: string
     await finishReferral(leadId, fromPhone, profileName, name, phoneInText, lang);
     return true;
   }
-  await addNoteToZohoLead(leadId, stepTitle("ask phone", lang, name), `Friend's name: ${name} (${istNowString()}).`);
-  await sendWhatsappText(fromPhone, REFERRAL_MESSAGES[lang].askPhone(name));
+  // Together, so the customer doesn't wait for the CRM.
+  await Promise.all([
+    sendWhatsappText(fromPhone, REFERRAL_MESSAGES[lang].askPhone(name)),
+    addNoteToZohoLead(leadId, stepTitle("ask phone", lang, name), `Friend's name: ${name} (${istNowString()}).`),
+  ]);
   return true;
 }
 
 async function finishReferral(customerLeadIdValue: string, fromPhone: string, profileName: string, friend: string, friendPhone: string, lang: Lang) {
+  // Thank them first; saving, email and the team alert follow.
+  await sendWhatsappText(fromPhone, REFERRAL_MESSAGES[lang].thanks(friend));
   const now = istNowString();
   const referrer = `${profileName || "Customer"} (+${fromPhone})`;
   let friendLeadNote = "";
@@ -232,7 +252,6 @@ async function finishReferral(customerLeadIdValue: string, fromPhone: string, pr
     stepTitle("done", lang, friend, `+91${friendPhone}`),
     `Referred ${friend} (+91${friendPhone}) on ${now}. Friend: ${friendLeadNote}. ₹3,000 bonus if installed.`
   );
-  await sendWhatsappText(fromPhone, REFERRAL_MESSAGES[lang].thanks(friend));
   // Email the referral to the lead inboxes (LEAD_EMAIL_TO: sales@ + team Gmail), same as website bookings.
   await sendLeadEmail({
     shortSource: "WhatsApp Referral",
@@ -241,7 +260,7 @@ async function finishReferral(customerLeadIdValue: string, fromPhone: string, pr
       `Offer: ₹3,000 referral bonus to the referrer if ${friend} installs solar`,
       `On the call: tell ${friend} that ${profileName || "the customer"} referred them; take the referrer's account details only after installation`,
       `Zoho: friend ${friendLeadNote}`,
-      `Referrer chose: ${lang === "hi" ? "Hindi" : "English"}`,
+      `Referrer chose: ${LANG_NAME[lang]}`,
     ],
     form: "WhatsApp referral chat (Refer a Friend button)",
     name: friend,

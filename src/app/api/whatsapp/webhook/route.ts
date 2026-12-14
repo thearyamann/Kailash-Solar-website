@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { addNoteToZohoLead, addTagsToZohoLead, createZohoLead, fetchLeadNoteTitles, findZohoLeadByPhone, hasZohoCredentials } from "@/lib/zoho";
-import { failedConfirmationName, sendLeadConfirmationBackup, sendTeamLeadAlert, teamWhatsappNumber } from "@/lib/whatsapp";
+import { failedConfirmationName, sendLeadConfirmationBackup, sendTeamLeadAlert, showTyping, teamWhatsappNumber } from "@/lib/whatsapp";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendTeamReminderList } from "@/lib/team-reminders";
-import { chooseReferralLanguage, continueReferral, LANG_BUTTON_IDS, startReferral } from "@/lib/referral-flow";
+import { chooseReferralLanguage, continueReferral, LANG_BUTTON_IDS, LANG_NAME, startReferral } from "@/lib/referral-flow";
 import { detectIntent, runBot, type BotResult } from "@/lib/whatsapp-bot";
 import { sendLeadEmail } from "@/lib/lead-email";
 
@@ -12,6 +12,9 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 
 let teamListRunning = false;
+
+/** Shortest time the "typing…" bubble stays visible before we answer. */
+const MIN_TYPING_MS = 1000;
 
 const OPT_OUT_PATTERN = /^\s*(stop|unsubscribe|band karo|mat bhejo|no more messages)\s*[.!]*\s*$/i;
 
@@ -98,6 +101,10 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
 
   const profileName = contacts.find((c) => c.wa_id === msg.from)?.profile?.name || contacts[0]?.profile?.name || "Customer";
 
+  // "typing…" shows on the customer's phone straight away (a reaction gets no reply, so no bubble).
+  const startedAt = Date.now();
+  if (msg.type !== "reaction") await showTyping(msg.id);
+
   // English / हिंदी button from the referral chat.
   const buttonId = msg.interactive?.button_reply?.id;
   if (msg.type === "interactive" && (buttonId === LANG_BUTTON_IDS.en || buttonId === LANG_BUTTON_IDS.hi)) {
@@ -107,16 +114,6 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
 
   const intent = detectIntent(msg, text);
 
-  // Customer is in the middle of the referral chat (typing the friend's name or number). Only plain text that
-  // isn't a clear request ("price?", "menu", "stop" …) is treated as a referral answer.
-  if (msg.type === "text" && intent === "unknown" && !OPT_OUT_PATTERN.test(text)) {
-    try {
-      if (await continueReferral(fromPhone, text, profileName)) return;
-    } catch (err) {
-      console.error("[Referral] flow error, falling back to normal handling:", err);
-    }
-  }
-
   const isOptOut = intent === "optout" || OPT_OUT_PATTERN.test(text);
   const nowStr = istNowString();
 
@@ -124,6 +121,8 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
   let leadId: string | null = null;
   let isNewLead = false;
   let noteTitles: string[] | null = null;
+  // CRM notes/tags that the reply doesn't depend on: started now, finished after the customer has their answer.
+  const background: Promise<unknown>[] = [];
 
   if (hasZohoCredentials()) {
     try {
@@ -132,16 +131,31 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
 
       if (leadId) {
         noteTitles = await fetchLeadNoteTitles(leadId);
+
+        // Customer is in the middle of the referral chat (typing the friend's name or number). Only plain text that
+        // isn't a clear request ("price?", "menu", "stop" …) is treated as a referral answer.
+        if (msg.type === "text" && intent === "unknown" && !isOptOut) {
+          try {
+            if (await continueReferral(fromPhone, text, profileName, { id: leadId, noteTitles })) return;
+          } catch (err) {
+            console.error("[Referral] flow error, falling back to normal handling:", err);
+          }
+        }
+
         if (isOptOut) {
-          await addTagsToZohoLead(leadId, ["Opted Out"]);
-          await addNoteToZohoLead(leadId, "WhatsApp: Opted out", `Customer sent "${text}" on ${nowStr}. No more automated messages.`);
-        } else {
-          await addNoteToZohoLead(
-            leadId,
-            `WhatsApp: "${text.slice(0, 40)}"`,
-            `Customer replied/sent on WhatsApp on ${nowStr}.\nMessage: ${text}\nSender: +${fromPhone}`
+          background.push(
+            addTagsToZohoLead(leadId, ["Opted Out"]),
+            addNoteToZohoLead(leadId, "WhatsApp: Opted out", `Customer sent "${text}" on ${nowStr}. No more automated messages.`)
           );
-          await addTagsToZohoLead(leadId, ["Hot Lead - Interested"]);
+        } else {
+          background.push(
+            addNoteToZohoLead(
+              leadId,
+              `WhatsApp: "${text.slice(0, 40)}"`,
+              `Customer replied/sent on WhatsApp on ${nowStr}.\nMessage: ${text}\nSender: +${fromPhone}`
+            ),
+            addTagsToZohoLead(leadId, ["Hot Lead - Interested"])
+          );
         }
       } else {
         // Unknown number: automatically create a new Lead in Zoho CRM
@@ -155,12 +169,14 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
         });
         isNewLead = true;
         noteTitles = [];
-        await addTagsToZohoLead(leadId, ["Active Lead", "Hot Lead - Interested", "Inbound WhatsApp"]);
-        // The note is what marks this lead as "hot" (tags don't save on our Zoho plan).
-        await addNoteToZohoLead(
-          leadId,
-          `WhatsApp: "${text.slice(0, 40)}"`,
-          `New inbound WhatsApp message on ${nowStr}.\nMessage: ${text}\nSender: +${fromPhone}`
+        background.push(
+          addTagsToZohoLead(leadId, ["Active Lead", "Hot Lead - Interested", "Inbound WhatsApp"]),
+          // The note is what marks this lead as "hot" (tags don't save on our Zoho plan).
+          addNoteToZohoLead(
+            leadId,
+            `WhatsApp: "${text.slice(0, 40)}"`,
+            `New inbound WhatsApp message on ${nowStr}.\nMessage: ${text}\nSender: +${fromPhone}`
+          )
         );
         console.log(`✓ Created new Zoho Lead for inbound WhatsApp from ${profileName} (ID: ${leadId})`);
       }
@@ -170,6 +186,10 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
     }
   }
 
+  // Let the typing bubble be seen for a moment, so the answer feels like a person wrote it.
+  const pause = MIN_TYPING_MS - (Date.now() - startedAt);
+  if (pause > 0) await new Promise((r) => setTimeout(r, pause));
+
   // Nobody operates this WhatsApp: the bot answers every message (see src/lib/whatsapp-bot.ts).
   let bot: BotResult;
   try {
@@ -178,6 +198,8 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
     console.error("[Bot] reply failed:", err);
     bot = { intent, lang: null, alertTeam: true, summary: "sent a message (auto-reply FAILED – please reply)" };
   }
+  console.log(`[Reply time] ${Date.now() - startedAt} ms`);
+  await Promise.allSettled(background);
   console.log(`[Bot] +${fromPhone} intent=${bot.intent} lang=${bot.lang || "-"} alert=${bot.alertTeam} | ${bot.summary}`);
 
   if (bot.startReferral) {
@@ -217,7 +239,7 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
       sourceLines: [
         `Request: ${bot.summary}`,
         `Customer wrote / tapped: "${text.slice(0, 300)}"`,
-        `Chat language: ${bot.lang === "hi" ? "Hindi" : bot.lang === "en" ? "English" : "not chosen yet"}`,
+        `Chat language: ${bot.lang ? LANG_NAME[bot.lang] : "not chosen yet"}`,
         isNewLead ? "New contact (first WhatsApp message) – saved in Zoho" : "Existing lead in Zoho",
         "The WhatsApp bot has already replied to the customer. Please call them.",
       ],

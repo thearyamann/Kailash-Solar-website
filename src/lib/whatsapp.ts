@@ -55,6 +55,33 @@ async function sendWhatsapp(to: string, payload: Record<string, any>): Promise<S
 }
 
 /**
+ * Blue ticks + the "typing…" bubble on the customer's phone while we prepare the answer.
+ * WhatsApp removes the bubble when our reply arrives (or after 25 seconds). Never throws: it is only cosmetic.
+ */
+export async function showTyping(incomingMessageId: string | undefined): Promise<void> {
+  const token = readEnv("META_WHATSAPP_TOKEN");
+  const phoneId = readEnv("META_PHONE_NUMBER_ID");
+  if (!token || !phoneId || !incomingMessageId) return;
+  try {
+    const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        messaging_product: "whatsapp",
+        status: "read",
+        message_id: incomingMessageId,
+        typing_indicator: { type: "text" },
+      }),
+      cache: "no-store",
+      signal: AbortSignal.timeout(3000),
+    });
+    if (!res.ok) console.warn(`[Typing] not shown (${res.status})`);
+  } catch (err: any) {
+    console.warn("[Typing] not shown:", err?.message);
+  }
+}
+
+/**
  * Free-form text message. Meta only delivers these inside the 24-hour customer-service window
  * (the recipient must have messaged our WhatsApp number in the last 24 hours).
  */

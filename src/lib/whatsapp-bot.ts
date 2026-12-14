@@ -4,6 +4,8 @@
  *
  *  - First contact: [English] / [हिंदी] buttons. Whatever the customer asked in that first message is
  *    answered right after they pick (it is remembered as the "pending" intent).
+ *  - No question when the language is already clear: Hindi script → Hindi; Roman Hindi ("kitna kharcha aayega"),
+ *    or a tap on one of our Hinglish template buttons → Hinglish; an English sentence → English.
  *  - After that: the main menu (a WhatsApp list) and answers in the chosen language only.
  *  - Every answer ends with tap buttons, so the chat never dead-ends.
  *
@@ -18,7 +20,8 @@ import { addNoteToZohoLead, updateZohoLead } from "@/lib/zoho";
 import { sendWhatsappButtons, sendWhatsappList, sendWhatsappText } from "@/lib/whatsapp";
 import { istNowString } from "@/lib/env";
 
-export type Lang = "en" | "hi";
+/** "hg" = Hinglish (Hindi in English letters). Picked automatically, never asked. */
+export type Lang = "en" | "hi" | "hg";
 export type Intent =
   | "greeting"
   | "menu"
@@ -79,6 +82,17 @@ const RX = {
 };
 
 const hasDevanagari = (t: string) => /[ऀ-ॿ]/.test(t);
+
+const HINGLISH_WORDS =
+  /\b(kya|kyu|kyun|kyon|kaise|kaisa|kaisi|kitn[aei]|kab|kaha|kahan|kaun|hai|hain|hoga|hogi|chahiye|chaiye|chahie|chahte|lagw?an[aei]|lagwao|lagega|karna|karo|karwana|karwani|mujhe|mujhko|mera|mere|meri|hamar[aei]|humar[aei]|hume|humein|aap|aapka|aapki|batao|bataiye|bataye|btao|nahi|nahin|nhi|haan|ha+n|kharcha|kharch|paisa|paise|bijli|ghar|chhat|milega|milegi|bhai|bhaiya|acha|accha|theek|thik|sahi|jaldi|abhi|kal|aaj|bilkul|dijiye|kijiye|lijiye|aaiye)\b/i;
+const ENGLISH_WORDS =
+  /\b(what|how|when|where|which|who|why|is|are|do|does|can|could|would|will|the|a|an|i|i'm|my|me|we|you|your|want|need|know|tell|give|about|for|much|please|interested)\b/gi;
+
+/** Hindi typed in English letters. */
+export const isHinglish = (t: string) => !hasDevanagari(t) && HINGLISH_WORDS.test(t);
+/** A clear English sentence (single words like "price?" could be anyone, so they don't count). */
+export const isEnglishSentence = (t: string) =>
+  !hasDevanagari(t) && !isHinglish(t) && t.trim().split(/\s+/).length >= 3 && (t.match(ENGLISH_WORDS) || []).length >= 2;
 
 const AREA_WORDS =
   /nagar|colony|sector|\bsec\b|road|puram|vihar|enclave|kunj|gali|mohalla|village|gaon|gav|bagh|ganj|pur\b|abad\b|meerut|modinagar|ghaziabad|hapur|baghpat|muzaffarnagar|मेरठ|नगर|कॉलोनी|कालोनी|सेक्टर|रोड|पुरम|विहार|गांव|गाँव|मोहल्ला|गली|बाग|गंज/i;
@@ -156,12 +170,11 @@ export function callTime(lang: Lang, now = new Date()): string {
   const ist = new Date(now.getTime() + 5.5 * 3600_000);
   const day = ist.getUTCDay(); // 0 = Sunday
   const hour = ist.getUTCHours();
-  const open = day >= 1 && day <= 6 && hour >= 9 && hour < 18;
-  if (open) return lang === "hi" ? "जल्द ही" : "shortly";
-  const nextIsMonday = day === 0 || (day === 6 && hour >= 18);
-  if (nextIsMonday) return lang === "hi" ? "सोमवार सुबह 9 बजे के बाद" : "on Monday after 9 AM";
-  if (hour < 9) return lang === "hi" ? "आज सुबह 9 बजे के बाद" : "today after 9 AM";
-  return lang === "hi" ? "कल सुबह 9 बजे के बाद" : "tomorrow after 9 AM";
+  const pick = (en: string, hi: string, hg: string) => ({ en, hi, hg })[lang];
+  if (day >= 1 && day <= 6 && hour >= 9 && hour < 18) return pick("shortly", "जल्द ही", "jaldi hi");
+  if (day === 0 || (day === 6 && hour >= 18)) return pick("on Monday after 9 AM", "सोमवार सुबह 9 बजे के बाद", "Monday subah 9 baje ke baad");
+  if (hour < 9) return pick("today after 9 AM", "आज सुबह 9 बजे के बाद", "aaj subah 9 baje ke baad");
+  return pick("tomorrow after 9 AM", "कल सुबह 9 बजे के बाद", "kal subah 9 baje ke baad");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -191,6 +204,14 @@ const B: Record<Lang, Record<string, Btn>> = {
     call: { id: "bot_call", title: "टीम से बात करें" },
     refer: { id: "bot_refer", title: "🎁 रेफर करें ₹3,000" },
   },
+  hg: {
+    menu: { id: "bot_menu", title: "📋 All options" },
+    visit: { id: "bot_visit", title: "Free visit booking" },
+    price: { id: "bot_price", title: "Price & subsidy" },
+    emi: { id: "bot_emi", title: "₹0 down / EMI" },
+    call: { id: "bot_call", title: "Team se baat karein" },
+    refer: { id: "bot_refer", title: "🎁 Refer, get ₹3,000" },
+  },
 };
 
 export const MENU_ROWS: Record<Lang, { id: string; title: string; description: string }[]> = {
@@ -211,6 +232,15 @@ export const MENU_ROWS: Record<Lang, { id: string; title: string; description: s
     { id: "bot_call", title: "टीम से बात करें", description: "हम आपको call करेंगे" },
     { id: "bot_office", title: "ऑफिस का पता और समय", description: "शताब्दी नगर, मेरठ" },
     { id: "bot_lang", title: "Language / भाषा", description: "Talk in English" },
+  ],
+  hg: [
+    { id: "bot_visit", title: "Free site visit", description: "Hamare engineer aapke ghar aayenge – bilkul free" },
+    { id: "bot_refer", title: "🎁 Refer & earn ₹3,000", description: "Dost solar lagwaye toh aapko ₹3,000 milenge" },
+    { id: "bot_price", title: "Price & subsidy", description: "Total subsidy ₹1,08,000 – sirf March 2027 tak" },
+    { id: "bot_emi", title: "₹0 down payment / EMI", description: "Aasaan monthly EMI" },
+    { id: "bot_call", title: "Team se baat karein", description: "Hum aapko call karenge" },
+    { id: "bot_office", title: "Office ka pata & timing", description: "Shatabdi Nagar, Meerut" },
+    { id: "bot_lang", title: "Language / भाषा", description: "English ya हिंदी mein baat karein" },
   ],
 };
 
@@ -281,6 +311,39 @@ const T = {
       `📍 लोकेशन भेजने के लिए धन्यवाद!\nहमारी टीम आपको ${when} call करके *फ्री साइट विज़िट* का समय तय करेगी।`,
     optout: "✅ ठीक है। अब आपको WhatsApp पर हमारे ऑफ़र नहीं भेजे जाएंगे।\nबाद में ज़रूरत हो तो बस *Hi* भेज दें।",
   },
+  hg: {
+    menuButton: "📋 Menu kholein",
+    menuSection: "Hum kaise madad karein?",
+    welcome:
+      "*Kailash Solar* mein aapka swagat hai – Meerut's No. 1 Solar Company. ☀️\n\n✅ Total sarkari subsidy: *₹1,08,000* (sirf *March 2027* tak)\n🎁 Dost ko refer karein aur *₹3,000* paayein\n\nHum aapki kya madad karein? Neeche button dabayein 👇",
+    menuAgain: "Ji bataiye, aap kya jaanna chahte hain? 😊\nNeeche *📋 Menu kholein* dabayein 👇",
+    unknown: (when: string) =>
+      `Maaf kijiye, hum yeh samajh nahi paaye. 🙏\nNeeche *📋 Menu kholein* dabakar chunein 👇\n\nAapka message humne apni team ko bhi bhej diya hai. Woh aapko ${when} call karegi.`,
+    visit:
+      `🏠 *FREE site visit book karein*\n\nHamare engineer aapke ghar aakar chhat aur bijli ka bill dekhenge, aur sahi price batayenge – bilkul free.\n\n` +
+      `👉 30 second mein book karein: ${SITE}/book-visit\n\nYa yahin apna *area / colony ya PIN code* likh dein, hamari team call karke time fix kar legi.`,
+    areaSaved: (when: string) =>
+      `✅ Dhanyavaad! Aapka area note kar liya hai.\nHamari team aapko ${when} call karke *free site visit* ka time fix karegi.`,
+    price:
+      `☀️ *Solar ki price aur subsidy*\n\n✅ Total sarkari subsidy: *₹1,08,000* (3 kW ya zyada, *PM Surya Ghar* yojana mein)\n⏳ Yeh subsidy sirf *March 2027* tak hai – jaldi apply karein!\n\n` +
+      `Sahi price aapke bijli ke bill aur chhat par depend karti hai. Hamare engineer *free site visit* par exact price batayenge.`,
+    emi:
+      `💰 *₹0 down payment*\n\nAap *₹0 down payment* par aasaan bank EMI se solar lagwa sakte hain. ` +
+      `Zyadatar gharon mein monthly EMI abhi ke bijli ke bill se kam hoti hai.\n\nHamari team free site visit par saare EMI options samjhayegi.`,
+    call: (when: string) =>
+      `📞 Humein call karein: *${PHONE}*\nCall ke liye dabayein: ${SITE}/call\n🕘 Mon–Sat, subah 9 – shaam 6\n\nHumne apni team ko bhi bata diya hai, woh aapko ${when} call karegi.`,
+    office:
+      `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
+      `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, subah 9 – shaam 6 (Sunday band)\n📞 ${PHONE}`,
+    interested: (when: string) =>
+      `Bahut badhiya! Dhanyavaad. 🙏\nHamari team aapko ${when} call karegi.\n\n👉 Abhi *FREE site visit* book karna chahte hain? ${SITE}/book-visit`,
+    thanks: "Aapka swagat hai! 🙏 Aur kuch jaanna hai? Neeche dabayein 👇",
+    voice: `🎤 Maaf kijiye, hum yahan voice message nahi sun sakte.\nApna sawaal *likhkar* bhejein, ya humein call karein: 📞 ${PHONE}`,
+    media: (when: string) => `✅ Dhanyavaad, humein mil gaya hai.\nHamari team ise dekhkar aapko ${when} call karegi.`,
+    location: (when: string) =>
+      `📍 Location bhejne ke liye dhanyavaad!\nHamari team aapko ${when} call karke *free site visit* ka time fix karegi.`,
+    optout: "✅ Theek hai. Ab aapko WhatsApp par hamare offers nahi bheje jayenge.\nBaad mein zaroorat ho toh bas *Hi* bhej dein.",
+  },
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -307,7 +370,7 @@ export function stateFromNotes(titles: string[], now = Date.now()): BotState {
       continue;
     }
     // The referral chat's language choice counts too (its "ask lang" step has no real choice yet).
-    const ref = title.match(/^Referral – (ask name|ask phone|done) @(\S+) \| (en|hi)\b/);
+    const ref = title.match(/^Referral – (ask name|ask phone|done) @(\S+) \| (en|hi|hg)\b/);
     if (ref) {
       const at = Date.parse(ref[2]);
       if (Number.isFinite(at)) evs.push({ kind: "lang", at, tail: [ref[3]], i: evs.length });
@@ -316,7 +379,7 @@ export function stateFromNotes(titles: string[], now = Date.now()): BotState {
   // Newest first; notes saved in the same millisecond keep Zoho's order (oldest-first list → later wins).
   evs.sort((a, b) => b.at - a.at || b.i - a.i);
   const langEv = evs.find((e) => e.kind === "lang");
-  const lang: Lang | null = langEv ? (langEv.tail[0] === "hi" ? "hi" : "en") : null;
+  const lang: Lang | null = langEv ? (langEv.tail[0] === "hi" || langEv.tail[0] === "hg" ? langEv.tail[0] : "en") : null;
   const latest = evs[0];
   const askLang =
     latest && latest.kind === "ask lang" && now - latest.at < ASK_LANG_TTL_HOURS * 3600_000
@@ -345,6 +408,14 @@ async function remember(phone: string, leadId: string | null, kind: "lang" | "as
   if (leadId) {
     await addNoteToZohoLead(leadId, title(kind, value), `WhatsApp bot (${istNowString()}): ${kind} = ${value}`).catch(() => false);
   }
+}
+
+/** Saves the language while the answer is already going out, so the customer doesn't wait for the CRM. */
+async function rememberWhile<R>(phone: string, leadId: string | null, lang: Lang, reply: () => Promise<R>): Promise<R> {
+  const saved = remember(phone, leadId, "lang", lang); // stamped first, so a later "ask area" step stays the newest
+  const result = await reply();
+  await saved;
+  return result;
 }
 
 function memoryState(phone: string): BotState {
@@ -426,12 +497,14 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       return { ...base, alertTeam: true, summary: "wants a FREE site visit" };
     case "area": {
       const pin = text.match(RX.pin)?.[0];
-      if (leadId) {
-        if (pin) await updateZohoLead(leadId, { Zip_Code: pin }).catch(() => false);
-        await addNoteToZohoLead(leadId, `WhatsApp: visit area "${text.slice(0, 40)}"`, `Area / PIN for site visit (${istNowString()}): ${text}`).catch(() => false);
-      }
-      await remember(phone, leadId, "lang", lang); // closes the "ask area" step
-      await sendWhatsappButtons(phone, t.areaSaved(when), [b.price, b.emi, b.menu]);
+      await Promise.all([
+        sendWhatsappButtons(phone, t.areaSaved(when), [b.price, b.emi, b.menu]),
+        remember(phone, leadId, "lang", lang), // closes the "ask area" step
+        leadId && pin ? updateZohoLead(leadId, { Zip_Code: pin }).catch(() => false) : null,
+        leadId
+          ? addNoteToZohoLead(leadId, `WhatsApp: visit area "${text.slice(0, 40)}"`, `Area / PIN for site visit (${istNowString()}): ${text}`).catch(() => false)
+          : null,
+      ]);
       return { ...base, alertTeam: true, summary: `site visit – area/PIN: ${text.slice(0, 80)}` };
     }
     case "price":
@@ -462,10 +535,12 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
     case "location": {
       const loc = msg?.location;
       const where = loc ? `${loc.name || loc.address || ""} https://maps.google.com/?q=${loc.latitude},${loc.longitude}`.trim() : "";
-      if (leadId && where) {
-        await addNoteToZohoLead(leadId, "WhatsApp: shared location", `Location (${istNowString()}): ${where}`).catch(() => false);
-      }
-      await sendWhatsappButtons(phone, t.location(when), [b.price, b.emi, b.menu]);
+      await Promise.all([
+        sendWhatsappButtons(phone, t.location(when), [b.price, b.emi, b.menu]),
+        leadId && where
+          ? addNoteToZohoLead(leadId, "WhatsApp: shared location", `Location (${istNowString()}): ${where}`).catch(() => false)
+          : null,
+      ]);
       return { ...base, alertTeam: true, summary: `shared LOCATION ${where}`.trim() };
     }
     case "optout":
@@ -508,21 +583,21 @@ export async function runBot(input: BotInput): Promise<BotResult> {
   if (buttonId === BOT_LANG_IDS.en || buttonId === BOT_LANG_IDS.hi) picked = buttonId === BOT_LANG_IDS.hi ? "hi" : "en";
   else if (msg?.type === "text") picked = langFromWords(text);
   if (picked) {
-    await remember(phone, leadId, "lang", picked);
+    const lang = picked;
     const pending = state.askLang?.pending;
     // Answer what they asked before the language question; otherwise show the menu.
     const next: Intent = pending && pending !== "unknown" && pending !== "change_lang" && pending !== "optout" ? pending : "greeting";
     if (next === "greeting") {
-      await sendWelcome(phone, picked);
+      await rememberWhile(phone, leadId, lang, () => sendWelcome(phone, lang));
       return { intent: "greeting", lang: picked, alertTeam: false, summary: `chose ${picked === "hi" ? "Hindi" : "English"}` };
     }
-    return answer(phone, picked, next, leadId, text, msg);
+    return rememberWhile(phone, leadId, lang, () => answer(phone, lang, next, leadId, text, msg));
   }
 
   let intent = detectIntent(msg, text);
 
   // 2) Opt-out always works, in any language state.
-  if (intent === "optout") return answer(phone, state.lang || (hasDevanagari(text) ? "hi" : "en"), "optout", leadId, text, msg);
+  if (intent === "optout") return answer(phone, state.lang || (hasDevanagari(text) ? "hi" : isHinglish(text) ? "hg" : "en"), "optout", leadId, text, msg);
 
   // 3) Every "Hi" / "Hello" / "Namaste" starts with the language question (owner's rule), then the welcome buttons.
   if (intent === "greeting" && msg?.type === "text") {
@@ -537,10 +612,23 @@ export async function runBot(input: BotInput): Promise<BotResult> {
   // 4) Language from their writing: Hindi script means they read Hindi, so no question needed. Someone chatting in
   //    English who starts writing in Hindi is switched to Hindi automatically.
   if (msg?.type === "text" && hasDevanagari(text) && state.lang !== "hi") {
-    await remember(phone, leadId, "lang", "hi");
     if (intent === "unknown" && !state.lang && text.trim().split(/\s+/).length <= 3) intent = "greeting";
-    if (state.askArea && (intent === "unknown" || RX.pin.test(text)) && looksLikeArea(text)) return answer(phone, "hi", "area", leadId, text, msg);
-    return answer(phone, "hi", intent, leadId, text, msg);
+    if (state.askArea && (intent === "unknown" || RX.pin.test(text)) && looksLikeArea(text)) intent = "area";
+    return rememberWhile(phone, leadId, "hi", () => answer(phone, "hi", intent, leadId, text, msg));
+  }
+
+  //    Same for Hindi in English letters ("kitna kharcha aayega") → Hinglish, unless they chose हिंदी themselves.
+  if (msg?.type === "text" && isHinglish(text) && state.lang !== "hi" && state.lang !== "hg") {
+    if (state.askArea && (intent === "unknown" || RX.pin.test(text)) && looksLikeArea(text)) intent = "area";
+    return rememberWhile(phone, leadId, "hg", () => answer(phone, "hg", intent, leadId, text, msg));
+  }
+  //    Our template messages are in Hinglish, so a tap on their buttons is answered in Hinglish straight away;
+  //    a full English sentence is answered in English straight away.
+  if (!state.lang) {
+    const clear: Lang | null = msg?.type === "button" ? "hg" : msg?.type === "text" && isEnglishSentence(text) ? "en" : null;
+    if (clear) {
+      return rememberWhile(phone, leadId, clear, () => answer(phone, clear, intent, leadId, text, msg));
+    }
   }
 
   // 5) No language yet: ask first, remember what they wanted.
@@ -558,9 +646,8 @@ export async function runBot(input: BotInput): Promise<BotResult> {
     }
     // Language buttons already sent and they wrote something else: carry on in the language of their text.
     const guess: Lang = hasDevanagari(text) ? "hi" : "en";
-    await remember(phone, leadId, "lang", guess);
     if (intent === "unknown" || intent === "thanks") intent = "greeting";
-    return answer(phone, guess, intent, leadId, text, msg);
+    return rememberWhile(phone, leadId, guess, () => answer(phone, guess, intent, leadId, text, msg));
   }
 
   // 6) We asked for their area / PIN for a site visit and this isn't another request: save it.
