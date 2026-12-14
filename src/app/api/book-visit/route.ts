@@ -7,7 +7,7 @@ import {
   hasZohoCredentials,
   updateZohoLead,
 } from "@/lib/zoho";
-import { sendCustomerAcknowledgement, sendTeamLeadAlert } from "@/lib/whatsapp";
+import { sendLeadConfirmation, sendTeamLeadAlert } from "@/lib/whatsapp";
 import { istNowString, toWhatsappNumber } from "@/lib/env";
 import { leadEmailEnabled, sendLeadEmail } from "@/lib/lead-email";
 import { LEAD_STATUS, monthlyBillLabel } from "@/lib/lead-status";
@@ -101,7 +101,7 @@ function describeAttribution(raw: unknown): { channel: string; lines: string[]; 
  * 1. Creates or updates the lead in Zoho CRM (name, phone, PIN code, address)
  * 2. Tags it 'Hot Lead - Interested' / 'Website Lead' (+ 'Site Visit Booked' for bookings) so cold follow-ups STOP
  * 3. Sends an instant free-form WhatsApp alert with the lead's details to the Kailash Solar team number
- * 4. Sends the approved "request received" acknowledgement template to the customer
+ * 4. Sends the WhatsApp confirmation template to the customer (with an automatic backup)
  */
 export async function POST(request: NextRequest) {
   try {
@@ -153,10 +153,10 @@ export async function POST(request: NextRequest) {
     let leadId: string | undefined;
     let isNewLead = false;
 
-    // Customer confirmation via the approved UTILITY template (free-form text would not be delivered
+    // Customer confirmation via approved templates: offer message first, utility backup (free-form text would not be delivered
     // because the customer has not messaged us in the last 24 hours). It doesn't need the Zoho ID,
     // so it starts now and runs alongside the CRM calls to keep the form fast.
-    const ackPromise = sendCustomerAcknowledgement(waPhone).then((ack) => {
+    const ackPromise = sendLeadConfirmation(waPhone, name).then((ack) => {
       if (!ack.ok) console.error(`✗ Customer acknowledgement to +${waPhone} failed: ${ack.error}`);
     });
 

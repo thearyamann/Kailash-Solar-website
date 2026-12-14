@@ -58,7 +58,7 @@ const RX = {
     /^\s*((ok+|okay|okk+|k|thanks?|thank\s*you|thanku|thx|ty|sir|ji|dhanyava?a?d|shukriya|th[ie]+k\s*hai|done|nice|good|great|👍+|🙏+|धन्यवाद|शुक्रिया|ठीक\s*है|ओके|जी)[\s,.!🙏👍]*)+$/i,
   greeting:
     /^\s*(hi+|hii+|hello+|helo|hlo|hey+|namaste|namaskar|ram\s*ram|radhe\s*radhe|jai\s*shree\s*ram|good\s*(morning|afternoon|evening)|नमस्ते|नमस्कार|हेलो|हाय|राम\s*राम|menu|start|मेन्यू)(?=$|[\s,.!?🙏])/i,
-  menu: /^\s*(menu|main\s*menu|options?|मेन्यू|मेनू)\s*$/i,
+  menu: /^\s*(menu|main\s*menu|(all\s*)?options?|मेन्यू|मेनू)\s*$/i,
   refer: /refer|रेफर/i,
   emi: /\bemi\b|loan|financ|down\s*-?\s*payment|kist|installment|instalment|किस्त|लोन|ईएमआई|डाउन\s*पेमेंट/i,
   price:

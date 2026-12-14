@@ -108,9 +108,15 @@ export function sendWhatsappTemplate(
   to: string,
   name: string,
   language: string,
-  components: any[] = []
+  components: any[] = [],
+  /** Comes back in Meta's delivery-status webhooks, so a failed send can be recognised there. */
+  callbackData?: string
 ): Promise<SendResult> {
-  return sendWhatsapp(to, { type: "template", template: { name, language: { code: language }, components } });
+  return sendWhatsapp(to, {
+    type: "template",
+    template: { name, language: { code: language }, components },
+    ...(callbackData ? { biz_opaque_callback_data: callbackData.slice(0, 512) } : {}),
+  });
 }
 
 /** True if the template exists in our WhatsApp Business Account and Meta has approved it. */
@@ -130,9 +136,55 @@ export async function isTemplateApproved(name: string): Promise<boolean> {
   }
 }
 
-/** Approved UTILITY template: "Thank you! Aapki request humein receive ho gayi hai..." (works outside the 24h window). */
-export function sendCustomerAcknowledgement(to: string): Promise<SendResult> {
-  return sendWhatsappTemplate(to, "kailash_interested_ack", "en");
+// Website lead confirmation (owner, 14 Dec 2026): the MAIN message has the van flyer and the ₹3,000 referral offer
+// (Meta bills it as marketing, ~₹0.86). If Meta refuses it or can't deliver it, the UTILITY backup (~₹0.12) goes out.
+const CONFIRM_MAIN = "kailash_enquiry_received_v2";
+const CONFIRM_BACKUP = "kailash_enquiry_received";
+const CONFIRM_LAST_RESORT = "kailash_interested_ack"; // no name or buttons
+const CONFIRM_IMAGE = "https://www.kailashsolar.com/marketing/kailash_followup_flyer.png";
+const CONFIRM_CALLBACK = "lead_confirm_main:";
+
+/** Name for "Namaste {name} ji!": one line, no links or symbols, never empty (Meta rejects empty values). */
+export function greetingName(name: string | null | undefined): string {
+  const clean = (name || "")
+    .replace(/https?:\S+|www\.\S+/gi, " ")
+    .replace(/[^A-Za-z\u00C0-\u024F\u0900-\u097F.' -]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\s+ji$/i, "")
+    .slice(0, 40)
+    .trim();
+  return !/[A-Za-z\u00C0-\u024F\u0904-\u0939]/.test(clean) || /^customer$/i.test(clean) ? "Sir/Madam" : clean;
+}
+
+const nameParam = (name: string) => ({ type: "body", parameters: [{ type: "text", text: greetingName(name) }] });
+
+/** Utility confirmation, used when the main one is refused or not delivered. */
+export async function sendLeadConfirmationBackup(to: string, name: string): Promise<SendResult> {
+  const backup = await sendWhatsappTemplate(to, CONFIRM_BACKUP, "en", [nameParam(name)]);
+  if (backup.ok) return backup;
+  console.error(`✗ Backup confirmation to +${to} failed: ${backup.error}`);
+  return sendWhatsappTemplate(to, CONFIRM_LAST_RESORT, "en");
+}
+
+/** WhatsApp confirmation to a customer who just submitted a website form (works outside the 24h window). */
+export async function sendLeadConfirmation(to: string, name: string): Promise<SendResult> {
+  const main = await sendWhatsappTemplate(
+    to,
+    CONFIRM_MAIN,
+    "en",
+    [{ type: "header", parameters: [{ type: "image", image: { link: CONFIRM_IMAGE } }] }, nameParam(name)],
+    CONFIRM_CALLBACK + greetingName(name)
+  );
+  if (main.ok) return main;
+  console.warn(`Main confirmation to +${to} refused (${main.error}); sending the backup`);
+  return sendLeadConfirmationBackup(to, name);
+}
+
+/** If a failed delivery status belongs to the main confirmation, returns the customer's name; otherwise null. */
+export function failedConfirmationName(status: any): string | null {
+  const data = status?.biz_opaque_callback_data;
+  return typeof data === "string" && data.startsWith(CONFIRM_CALLBACK) ? data.slice(CONFIRM_CALLBACK.length) : null;
 }
 
 export type LeadAlert = {

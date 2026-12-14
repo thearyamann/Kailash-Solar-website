@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 import { addNoteToZohoLead, addTagsToZohoLead, createZohoLead, fetchLeadNoteTitles, findZohoLeadByPhone, hasZohoCredentials } from "@/lib/zoho";
-import { sendTeamLeadAlert, teamWhatsappNumber } from "@/lib/whatsapp";
+import { failedConfirmationName, sendLeadConfirmationBackup, sendTeamLeadAlert, teamWhatsappNumber } from "@/lib/whatsapp";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendTeamReminderList } from "@/lib/team-reminders";
 import { chooseReferralLanguage, continueReferral, LANG_BUTTON_IDS, startReferral } from "@/lib/referral-flow";
@@ -283,6 +283,12 @@ export async function POST(request: NextRequest) {
                 ? " → The team phone must send any WhatsApp message to the Kailash Solar business number at least once every 24 hours to receive free-form alerts."
                 : "")
           );
+          // Meta accepted the main website confirmation but didn't deliver it (e.g. marketing limits): send the backup once.
+          const confirmName = failedConfirmationName(status);
+          if (confirmName !== null && !alreadySeen(`confirm-backup:${status.id}`)) {
+            const backup = await sendLeadConfirmationBackup(String(status.recipient_id), confirmName);
+            console.log(`[Confirmation backup] +${status.recipient_id}: ${backup.ok ? "sent" : `failed (${backup.error})`}`);
+          }
         } else {
           console.log(`[Delivery Status] Message ID: ${status.id} | Status: ${status.status} | Recipient: +${status.recipient_id}`);
         }
