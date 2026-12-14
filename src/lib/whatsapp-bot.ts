@@ -667,9 +667,12 @@ const REFER_IMAGE = `${SITE}/marketing/refer-and-earn.jpg`;
 
 // Subsidy facts (pmsuryaghar.gov.in, 14 Dec 2026): new applications stop at the 1 crore limit and reopen in small
 // batches of slots; the scheme ends 31 March 2027. Keep this wording true if the portal changes.
-const NUDGE: Record<Lang, { more: string; friendName: string; friendPhone: (f: string) => string; offer: string }> = {
+const NUDGE: Record<Lang, { more: string; visit: string; price: string; emi: string; friendName: string; friendPhone: (f: string) => string; offer: string }> = {
   en: {
     more: "⏳ *Please don't wait too long!*\n\nSubsidy forms open only for a short time, then they close. If you delay, you could lose *₹1,08,000*.\n\nBook now, so your form goes in on time 👇",
+    visit: "🏠 *Your FREE visit booking is not complete!*\n\nJust type your *area / colony or PIN code*. Our team will call you and fix the time.",
+    price: "☀️ You asked about the solar price. 😊\n\nWe will tell you the exact price for your home at a *FREE visit*.\n\nSubsidy forms open only for a short time. If you delay, you could lose *₹1,08,000* 👇",
+    emi: "💰 You asked about *₹0 down payment*. 😊\n\nAt a *FREE visit*, our team will tell you the monthly EMI for your home.\n\nShall we book it now? 👇",
     friendName: "🎁 Your referral is almost done!\nJust type your friend's *name*. You get *₹3,000* when they install solar.",
     friendPhone: (f) => `🎁 Your referral is almost done!\nJust type *${f}*'s *mobile number*. You get *₹3,000* when they install solar.`,
     offer:
@@ -677,6 +680,9 @@ const NUDGE: Record<Lang, { more: string; friendName: string; friendPhone: (f: s
   },
   hi: {
     more: "⏳ *ज़्यादा इंतज़ार न करें!*\n\nसब्सिडी के फॉर्म थोड़े समय के लिए ही खुलते हैं, फिर बंद हो जाते हैं। देर की तो *₹1,08,000* का घाटा हो सकता है।\n\nअपना फॉर्म समय पर भरवाने के लिए अभी बुक करें 👇",
+    visit: "🏠 *आपकी फ्री विज़िट की बुकिंग अधूरी है!*\n\nबस अपना *एरिया / कॉलोनी या पिन कोड* लिख दें। हमारी टीम आपको call करके समय तय कर लेगी।",
+    price: "☀️ आपने सोलर की कीमत पूछी थी। 😊\n\nआपके घर की सही कीमत हम *फ्री विज़िट* पर बताएंगे।\n\nसब्सिडी के फॉर्म थोड़े समय के लिए ही खुलते हैं। देर की तो *₹1,08,000* का घाटा हो सकता है 👇",
+    emi: "💰 आपने *₹0 डाउन पेमेंट* के बारे में पूछा था। 😊\n\n*फ्री विज़िट* पर हमारी टीम बताएगी कि आपके घर की EMI कितनी बनेगी।\n\nअभी बुक करें? 👇",
     friendName: "🎁 आपका referral बस पूरा होने वाला है!\nअपने दोस्त का *नाम* लिख दें। उनके घर सोलर लगने पर आपको *₹3,000* मिलेंगे।",
     friendPhone: (f) => `🎁 आपका referral बस पूरा होने वाला है!\n*${f}* जी का *मोबाइल नंबर* लिख दें। उनके घर सोलर लगने पर आपको *₹3,000* मिलेंगे।`,
     offer:
@@ -684,6 +690,9 @@ const NUDGE: Record<Lang, { more: string; friendName: string; friendPhone: (f: s
   },
   hg: {
     more: "⏳ *Zyada wait na karein!*\n\nSubsidy ke form thode time ke liye hi khulte hain, phir band ho jaate hain. Der ki toh *₹1,08,000* ka ghaata ho sakta hai.\n\nApna form time par bharwane ke liye abhi book karein 👇",
+    visit: "🏠 *Aapki FREE visit ki booking adhoori hai!*\n\nBas apna *area / colony ya PIN code* likh dein. Hamari team aapko call karke time fix kar legi.",
+    price: "☀️ Aapne solar ki price poochi thi. 😊\n\nAapke ghar ki sahi price hum *FREE visit* par batayenge.\n\nSubsidy ke form thode time ke liye hi khulte hain. Der ki toh *₹1,08,000* ka ghaata ho sakta hai 👇",
+    emi: "💰 Aapne *₹0 down payment* ke baare mein poocha tha. 😊\n\n*FREE visit* par hamari team batayegi ki aapke ghar ki EMI kitni banegi.\n\nAbhi book karein? 👇",
     friendName: "🎁 Aapka referral bas poora hone wala hai!\nApne dost ka *naam* likh dein. Unke ghar solar lagne par aapko *₹3,000* milenge.",
     friendPhone: (f) => `🎁 Aapka referral bas poora hone wala hai!\n*${f}* ji ka *mobile number* likh dein. Unke ghar solar lagne par aapko *₹3,000* milenge.`,
     offer:
@@ -700,6 +709,10 @@ export async function sendNudge(phone: string, lang: Lang, nudge: Nudge) {
     const { step, friend } = nudge.referral;
     return sendWhatsappText(phone, step === "ask phone" && friend ? t.friendPhone(friend) : t.friendName);
   }
+  // Visit booking left half-way: they only have to type their area, so no buttons that lead away.
+  if (nudge.topic === "visit") return sendWhatsappText(phone, t.visit);
+  if (nudge.topic === "price") return sendWhatsappButtons(phone, t.price, [b.visit, b.emi, b.call]);
+  if (nudge.topic === "emi") return sendWhatsappButtons(phone, t.emi, [b.visit, b.price, b.call]);
   return sendWhatsappButtons(phone, t.more, [b.visit, b.price, b.call]);
 }
 

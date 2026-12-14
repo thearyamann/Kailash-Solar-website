@@ -17,10 +17,12 @@
  */
 import { NO_FOLLOWUP_STATUSES } from "@/lib/lead-status";
 import { parseStep } from "@/lib/referral-flow";
-import { detectIntent, type Intent } from "@/lib/whatsapp-bot";
+import { detectIntent, stateFromNotes, type Intent } from "@/lib/whatsapp-bot";
 
 export type NudgeKind = "first" | "offer";
-export type Nudge = { kind: NudgeKind; referral?: { step: "ask name" | "ask phone"; friend?: string } };
+/** What they were in the middle of, so the follow-up continues exactly there (owner's rule). */
+export type Topic = "visit" | "price" | "emi";
+export type Nudge = { kind: NudgeKind; topic?: Topic; referral?: { step: "ask name" | "ask phone"; friend?: string } };
 export type TimedNote = { title: string; at: number };
 
 const MIN = 60_000;
@@ -80,7 +82,11 @@ export function planNudge(recent: TimedNote[], allTitles: string[], status: stri
   if (hour < DAY_START || hour >= DAY_END) return null;
   if (allTitles.some((t) => /^WhatsApp: Opted out/i.test(t))) return null;
   if (NO_FOLLOWUP_STATUSES.includes((status || "").trim().toLowerCase())) return null;
-  if (recent.some((n) => /^Bot – team @/.test(n.title))) return null;
+  // The team is handling a request, so stay quiet – except a visit booking left half-way (no area / PIN yet).
+  const teamNotes = recent.filter((n) => /^Bot – team @/.test(n.title)).sort((a, b) => b.at - a.at);
+  const visitUnfinished =
+    teamNotes.length > 0 && teamNotes.every((n) => / \| visit$/.test(n.title)) && Boolean(stateFromNotes(allTitles, now).askArea);
+  if (teamNotes.length && !visitUnfinished) return null;
   if (recent.some((n) => /^Website (Site Visit Booked|Lead:)/i.test(n.title) && n.at > last)) return null;
 
   const sent = allTitles.flatMap((t) => {
@@ -93,6 +99,7 @@ export function planNudge(recent: TimedNote[], allTitles: string[], status: stri
   if (today.length >= 2 || today.some((s) => now - s.at < GAP_BETWEEN)) return null;
 
   const quiet = now - last;
+  if (visitUnfinished) return today.some((s) => s.kind === "first") ? null : { kind: "first", topic: "visit" };
   const step = allTitles.map(parseStep).filter((s) => s !== null).sort((a, b) => b!.at - a!.at)[0] || null;
   const referred = step?.kind === "done";
 
@@ -111,6 +118,7 @@ export function planNudge(recent: TimedNote[], allTitles: string[], status: stri
   // "Thanks" / "ok" ended the chat politely: no "anything else?" an hour later.
   const newest = recent.filter((n) => /^WhatsApp: "/.test(n.title)).sort((a, b) => b.at - a.at)[0];
   const said = (newest && saidIn(newest.title)) || "";
-  if (/^\[reaction/.test(said) || detectIntent({ type: "text" }, said) === "thanks") return null;
-  return { kind: "first" };
+  const lastIntent = detectIntent({ type: "text" }, said);
+  if (/^\[reaction/.test(said) || lastIntent === "thanks") return null;
+  return lastIntent === "price" || lastIntent === "emi" ? { kind: "first", topic: lastIntent } : { kind: "first" };
 }

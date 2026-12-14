@@ -56,7 +56,7 @@ export async function GET(request: NextRequest) {
       if (!noted) continue;
       const known = stateFromNotes(titles).lang;
       const sent = await sendNudge(phone, known || "hg", nudge);
-      if (!known) await rememberLang(phone, leadId, "hg");
+      if (!known && nudge.topic !== "visit") await rememberLang(phone, leadId, "hg");
       if (!sent.ok) {
         result.failed++;
         console.error(`[Engage] ${nudge.kind} to +${phone} failed: ${sent.error}`);
