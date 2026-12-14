@@ -135,7 +135,7 @@ export const FORM_TEXT = {
     billError: "कृपया अपना महीने का बिजली बिल चुनें।",
     sendError: "अभी भेजा नहीं जा सका। कृपया बटन फिर से दबाएं, या 89999 99654 पर कॉल / WhatsApp करें।",
     booked: "साइट विज़िट बुक हो गई",
-    thanks: (first: string) => (first ? `धन्यवाद, ${first}। ` : "धन्यवाद। "),
+    thanks: (first: string) => (first ? `Thank you, ${first}! ` : "Thank you! "),
     callSoon: "हमारे इंजीनियर 30 मिनट में आपको कॉल करेंगे।",
     rowName: "नाम",
     rowWhatsapp: "WhatsApp",

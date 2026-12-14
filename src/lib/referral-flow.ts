@@ -44,11 +44,11 @@ export const REFERRAL_MESSAGES: Record<
       `*Kailash Solar – Meerut's No. 1 Solar Company.*`,
   },
   hi: {
-    askName: "धन्यवाद! 🙏\nआप जिसे refer करना चाहते हैं, कृपया उनका *नाम* लिखें।",
+    askName: "Thank you! 🙏\nआप जिसे refer करना चाहते हैं, कृपया उनका *नाम* लिखें।",
     askPhone: (f) => `बढ़िया! 👍\nअब *${f}* जी का *मोबाइल नंबर* लिखें।`,
     badPhone: "कृपया *10 अंकों* का सही मोबाइल नंबर लिखें। 🙏",
     thanks: (f) =>
-      `आपके referral के लिए धन्यवाद! 🙏\n\n` +
+      `Thank you for your referral! 🙏\n\n` +
       `हम *${f}* जी से संपर्क करेंगे और आपको बताएंगे कि वो solar लगवाने के लिए तैयार हैं या नहीं।\n\n` +
       `अगर वो solar लगवाते हैं, तो आपको *₹3,000 refer bonus* सीधे आपके account में मिलेगा। ` +
       `इसके लिए हमारी team आपसे आपका account number और बाकी details ले लेगी।\n\n` +
@@ -56,11 +56,11 @@ export const REFERRAL_MESSAGES: Record<
       `*Kailash Solar – Meerut's No. 1 Solar Company.*`,
   },
   hg: {
-    askName: "Dhanyavaad! 🙏\nAap jise refer karna chahte hain, unka *naam* likhein.",
+    askName: "Thank you! 🙏\nAap jise refer karna chahte hain, unka *naam* likhein.",
     askPhone: (f) => `Badhiya! 👍\nAb *${f}* ji ka *mobile number* likhein.`,
     badPhone: "Kripya *10 digit* ka sahi mobile number likhein. 🙏",
     thanks: (f) =>
-      `Aapke referral ke liye dhanyavaad! 🙏\n\n` +
+      `Thank you for your referral! 🙏\n\n` +
       `Hum *${f}* ji se baat karenge aur aapko batayenge ki woh solar lagwane ke liye taiyaar hain ya nahi.\n\n` +
       `Agar woh solar lagwate hain, toh aapko *₹3,000 refer bonus* seedhe aapke account mein milega. ` +
       `Iske liye hamari team aapse account number aur baaki details le legi.\n\n` +

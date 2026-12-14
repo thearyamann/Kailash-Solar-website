@@ -290,7 +290,7 @@ const T = {
       `🏠 *फ्री साइट विज़िट बुक करें*\n\nहमारे इंजीनियर आपके घर आकर छत और बिजली का बिल देखेंगे और सही कीमत बताएंगे – बिल्कुल फ्री।\n\n` +
       `👉 30 सेकंड में बुक करें: ${SITE}/book-visit\n\nया यहीं अपना *एरिया / कॉलोनी या पिन कोड* लिख दें, हमारी टीम आपको call करके समय तय करेगी।`,
     areaSaved: (when: string) =>
-      `✅ धन्यवाद! आपका एरिया नोट कर लिया है।\nहमारी टीम आपको ${when} call करके *फ्री साइट विज़िट* का समय तय करेगी।`,
+      `✅ Thank you! आपका एरिया नोट कर लिया है।\nहमारी टीम आपको ${when} call करके *फ्री साइट विज़िट* का समय तय करेगी।`,
     price:
       `☀️ *सोलर की कीमत और सब्सिडी*\n\n✅ कुल सरकारी सब्सिडी: *₹1,08,000* (3 kW या ज़्यादा, *PM सूर्य घर* योजना में)\n⏳ यह सब्सिडी सिर्फ़ *मार्च 2027* तक है – जल्दी अप्लाई करें!\n\n` +
       `सही कीमत आपके बिजली के बिल और छत पर निर्भर करती है। हमारे इंजीनियर *फ्री साइट विज़िट* पर सही कीमत बताएंगे।`,
@@ -303,12 +303,12 @@ const T = {
       `📍 *कैलाश सोलर*\n62, सेक्टर 3, इंडस्ट्रियल एरिया, शताब्दी नगर, मेरठ, उत्तर प्रदेश – 250103\n` +
       `🗺️ नक्शा: ${MAPS}\n🕘 सोमवार–शनिवार, सुबह 9 – शाम 6 (रविवार बंद)\n📞 ${PHONE}`,
     interested: (when: string) =>
-      `आपकी रुचि के लिए धन्यवाद! 🙏\nहमारी टीम आपको ${when} call करेगी।\n\n👉 अभी *फ्री साइट विज़िट* बुक करना चाहते हैं? ${SITE}/book-visit`,
+      `Thank you! 🙏\nहमारी टीम आपको ${when} call करेगी।\n\n👉 अभी *फ्री साइट विज़िट* बुक करना चाहते हैं? ${SITE}/book-visit`,
     thanks: "आपका स्वागत है! 🙏 और कुछ जानना है? नीचे दबाएं 👇",
     voice: `🎤 माफ़ कीजिए, हम यहाँ वॉइस मैसेज नहीं सुन सकते।\nकृपया अपना सवाल *लिखकर* भेजें, या हमें call करें: 📞 ${PHONE}`,
-    media: (when: string) => `✅ धन्यवाद, हमें मिल गया है।\nहमारी टीम इसे देखकर आपको ${when} call करेगी।`,
+    media: (when: string) => `✅ Thank you, हमें मिल गया है।\nहमारी टीम इसे देखकर आपको ${when} call करेगी।`,
     location: (when: string) =>
-      `📍 लोकेशन भेजने के लिए धन्यवाद!\nहमारी टीम आपको ${when} call करके *फ्री साइट विज़िट* का समय तय करेगी।`,
+      `📍 Thank you! आपकी लोकेशन मिल गई है।\nहमारी टीम आपको ${when} call करके *फ्री साइट विज़िट* का समय तय करेगी।`,
     optout: "✅ ठीक है। अब आपको WhatsApp पर हमारे ऑफ़र नहीं भेजे जाएंगे।\nबाद में ज़रूरत हो तो बस *Hi* भेज दें।",
   },
   hg: {
@@ -323,7 +323,7 @@ const T = {
       `🏠 *FREE site visit book karein*\n\nHamare engineer aapke ghar aakar chhat aur bijli ka bill dekhenge, aur sahi price batayenge – bilkul free.\n\n` +
       `👉 30 second mein book karein: ${SITE}/book-visit\n\nYa yahin apna *area / colony ya PIN code* likh dein, hamari team call karke time fix kar legi.`,
     areaSaved: (when: string) =>
-      `✅ Dhanyavaad! Aapka area note kar liya hai.\nHamari team aapko ${when} call karke *free site visit* ka time fix karegi.`,
+      `✅ Thank you! Aapka area note kar liya hai.\nHamari team aapko ${when} call karke *free site visit* ka time fix karegi.`,
     price:
       `☀️ *Solar ki price aur subsidy*\n\n✅ Total sarkari subsidy: *₹1,08,000* (3 kW ya zyada, *PM Surya Ghar* yojana mein)\n⏳ Yeh subsidy sirf *March 2027* tak hai – jaldi apply karein!\n\n` +
       `Sahi price aapke bijli ke bill aur chhat par depend karti hai. Hamare engineer *free site visit* par exact price batayenge.`,
@@ -336,12 +336,12 @@ const T = {
       `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
       `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, subah 9 – shaam 6 (Sunday band)\n📞 ${PHONE}`,
     interested: (when: string) =>
-      `Bahut badhiya! Dhanyavaad. 🙏\nHamari team aapko ${when} call karegi.\n\n👉 Abhi *FREE site visit* book karna chahte hain? ${SITE}/book-visit`,
+      `Thank you! 🙏\nHamari team aapko ${when} call karegi.\n\n👉 Abhi *FREE site visit* book karna chahte hain? ${SITE}/book-visit`,
     thanks: "Aapka swagat hai! 🙏 Aur kuch jaanna hai? Neeche dabayein 👇",
     voice: `🎤 Maaf kijiye, hum yahan voice message nahi sun sakte.\nApna sawaal *likhkar* bhejein, ya humein call karein: 📞 ${PHONE}`,
-    media: (when: string) => `✅ Dhanyavaad, humein mil gaya hai.\nHamari team ise dekhkar aapko ${when} call karegi.`,
+    media: (when: string) => `✅ Thank you, humein mil gaya hai.\nHamari team ise dekhkar aapko ${when} call karegi.`,
     location: (when: string) =>
-      `📍 Location bhejne ke liye dhanyavaad!\nHamari team aapko ${when} call karke *free site visit* ka time fix karegi.`,
+      `📍 Thank you! Aapki location mil gayi hai.\nHamari team aapko ${when} call karke *free site visit* ka time fix karegi.`,
     optout: "✅ Theek hai. Ab aapko WhatsApp par hamare offers nahi bheje jayenge.\nBaad mein zaroorat ho toh bas *Hi* bhej dein.",
   },
 };
