@@ -34,9 +34,9 @@ export async function GET(request: NextRequest) {
     byLead.set(n.leadId, [...(byLead.get(n.leadId) || []), { title: n.title, at: new Date(n.createdTime).getTime() }]);
   }
 
-  const result = { chats: byLead.size, sentFirst: 0, sentOffer: 0, failed: 0, notTestPhone: 0 };
+  const result = { chats: byLead.size, sent: 0, failed: 0, notTestPhone: 0, kinds: {} as Record<string, number> };
   for (const [leadId, recent] of Array.from(byLead)) {
-    if (result.sentFirst + result.sentOffer + result.failed >= MAX_PER_RUN) break;
+    if (result.sent + result.failed >= MAX_PER_RUN) break;
     const last = lastInboundAt(recent);
     if (last === null || !windowOpen(last, now)) continue;
     try {
@@ -60,8 +60,10 @@ export async function GET(request: NextRequest) {
       if (!sent.ok) {
         result.failed++;
         console.error(`[Engage] ${nudge.kind} to +${phone} failed: ${sent.error}`);
-      } else if (nudge.kind === "offer") result.sentOffer++;
-      else result.sentFirst++;
+      } else {
+        result.sent++;
+        result.kinds[nudge.kind] = (result.kinds[nudge.kind] || 0) + 1;
+      }
     } catch (err) {
       result.failed++;
       console.error("[Engage] lead", leadId, err);
