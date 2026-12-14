@@ -669,21 +669,21 @@ const REFER_IMAGE = `${SITE}/marketing/refer-and-earn.jpg`;
 // batches of slots; the scheme ends 31 March 2027. Keep this wording true if the portal changes.
 const NUDGE: Record<Lang, { more: string; friendName: string; friendPhone: (f: string) => string; offer: string }> = {
   en: {
-    more: "⏳ *Solar subsidy slots are limited!*\n\nThe government stops new applications when the limit is full. Only a few slots open at a time, and they *can close any time*, even before March 2027.\n\nDon't miss your *₹1,08,000* subsidy. Get ready now, so we can apply as soon as a slot opens 👇",
+    more: "⏳ *Please don't wait too long!*\n\nSubsidy forms open only for a short time, then they close. If you delay, you could lose *₹1,08,000*.\n\nBook now, so your form goes in on time 👇",
     friendName: "🎁 Your referral is almost done!\nJust type your friend's *name*. You get *₹3,000* when they install solar.",
     friendPhone: (f) => `🎁 Your referral is almost done!\nJust type *${f}*'s *mobile number*. You get *₹3,000* when they install solar.`,
     offer:
       "🎁 *Refer a friend and get ₹3,000!*\n\nRefer a friend, relative or neighbour to Kailash Solar. You get *₹3,000* as soon as their solar is installed.",
   },
   hi: {
-    more: "⏳ *सोलर सब्सिडी के स्लॉट सीमित हैं!*\n\nलिमिट पूरी होते ही सरकार नए आवेदन रोक देती है। स्लॉट थोड़े-थोड़े खुलते हैं और मार्च 2027 से पहले भी *कभी भी बंद हो सकते हैं*।\n\n*₹1,08,000* की सब्सिडी छूट न जाए। अभी तैयारी कर लें, ताकि स्लॉट खुलते ही आपका आवेदन लग सके 👇",
+    more: "⏳ *ज़्यादा इंतज़ार न करें!*\n\nसब्सिडी के फॉर्म थोड़े समय के लिए ही खुलते हैं, फिर बंद हो जाते हैं। देर की तो *₹1,08,000* का घाटा हो सकता है।\n\nअपना फॉर्म समय पर भरवाने के लिए अभी बुक करें 👇",
     friendName: "🎁 आपका referral बस पूरा होने वाला है!\nअपने दोस्त का *नाम* लिख दें। उनके घर सोलर लगने पर आपको *₹3,000* मिलेंगे।",
     friendPhone: (f) => `🎁 आपका referral बस पूरा होने वाला है!\n*${f}* जी का *मोबाइल नंबर* लिख दें। उनके घर सोलर लगने पर आपको *₹3,000* मिलेंगे।`,
     offer:
       "🎁 *Refer करें और ₹3,000 पाएं!*\n\nअपने दोस्त, रिश्तेदार या पड़ोसी को Kailash Solar refer करें। उनका सोलर install होते ही आपको *₹3,000* मिलेंगे।",
   },
   hg: {
-    more: "⏳ *Solar subsidy ke slots limited hain!*\n\nLimit poori hote hi sarkar naye application rok deti hai. Slots thode-thode khulte hain aur March 2027 se pehle bhi *kabhi bhi band ho sakte hain*.\n\n*₹1,08,000* ki subsidy miss na ho. Abhi taiyaari kar lein, taaki slot khulte hi aapka application lag sake 👇",
+    more: "⏳ *Zyada wait na karein!*\n\nSubsidy ke form thode time ke liye hi khulte hain, phir band ho jaate hain. Der ki toh *₹1,08,000* ka ghaata ho sakta hai.\n\nApna form time par bharwane ke liye abhi book karein 👇",
     friendName: "🎁 Aapka referral bas poora hone wala hai!\nApne dost ka *naam* likh dein. Unke ghar solar lagne par aapko *₹3,000* milenge.",
     friendPhone: (f) => `🎁 Aapka referral bas poora hone wala hai!\n*${f}* ji ka *mobile number* likh dein. Unke ghar solar lagne par aapko *₹3,000* milenge.`,
     offer:
