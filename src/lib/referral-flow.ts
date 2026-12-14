@@ -13,7 +13,7 @@
 import { addNoteToZohoLead, createZohoLead, findZohoLeadByPhone, hasZohoCredentials } from "@/lib/zoho";
 import { sendTeamLeadAlert, sendWhatsappButtons, sendWhatsappText } from "@/lib/whatsapp";
 import { istNowString } from "@/lib/env";
-import { sendLeadEmail } from "@/lib/lead-email";
+import { referralTask, sendLeadEmail } from "@/lib/lead-email";
 
 const PREFIX = "Referral – ";
 const STEP_TTL_HOURS = 48;
@@ -254,18 +254,11 @@ async function finishReferral(customerLeadIdValue: string, fromPhone: string, pr
   );
   // Email the referral to the lead inboxes (LEAD_EMAIL_TO: sales@ + team Gmail), same as website bookings.
   await sendLeadEmail({
-    shortSource: "WhatsApp Referral",
-    sourceLines: [
-      `Referred by: ${profileName || "Customer"} — +${fromPhone}`,
-      `Offer: ₹3,000 referral bonus to the referrer if ${friend} installs solar`,
-      `On the call: tell ${friend} that ${profileName || "the customer"} referred them; take the referrer's account details only after installation`,
-      `Zoho: friend ${friendLeadNote}`,
-      `Referrer chose: ${LANG_NAME[lang]}`,
-    ],
-    form: "WhatsApp referral chat (Refer a Friend button)",
+    shortSource: "Referral",
+    ...referralTask(friend, profileName || "a customer"),
     name: friend,
     phone: `91${friendPhone}`,
-    message: `Referrer: ${profileName || "Customer"} (+${fromPhone})`,
+    note: `If ${friend} installs solar, ${profileName || "the customer"} (${fromPhone.slice(-10)}) gets ₹3,000.`,
     submittedAt: now,
     leadId: friendLeadId,
   });

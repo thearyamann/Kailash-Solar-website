@@ -4,9 +4,9 @@ import { addNoteToZohoLead, addTagsToZohoLead, createZohoLead, fetchLeadNoteTitl
 import { failedConfirmationName, sendLeadConfirmationBackup, sendTeamLeadAlert, showTyping, teamWhatsappNumber } from "@/lib/whatsapp";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendTeamReminderList } from "@/lib/team-reminders";
-import { chooseReferralLanguage, continueReferral, LANG_BUTTON_IDS, LANG_NAME, startReferral } from "@/lib/referral-flow";
+import { chooseReferralLanguage, continueReferral, LANG_BUTTON_IDS, startReferral } from "@/lib/referral-flow";
 import { detectIntent, runBot, type BotResult } from "@/lib/whatsapp-bot";
-import { sendLeadEmail } from "@/lib/lead-email";
+import { sendLeadEmail, whatsappTask } from "@/lib/lead-email";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -192,10 +192,12 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
 
   // Nobody operates this WhatsApp: the bot answers every message (see src/lib/whatsapp-bot.ts).
   let bot: BotResult;
+  let botFailed = false;
   try {
     bot = await runBot({ phone: fromPhone, leadId, msg, text, noteTitles, isNewLead });
   } catch (err) {
     console.error("[Bot] reply failed:", err);
+    botFailed = true;
     bot = { intent, lang: null, alertTeam: true, summary: "sent a message (auto-reply FAILED – please reply)" };
   }
   console.log(`[Reply time] ${Date.now() - startedAt} ms`);
@@ -234,21 +236,18 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
       isNewLead,
     });
     // Same request by email to the lead inboxes (LEAD_EMAIL_TO: sales@ + team Gmail), like website bookings.
+    const loc = msg.type === "location" ? msg.location : null;
     await sendLeadEmail({
-      shortSource: `WhatsApp: ${bot.summary}`.slice(0, 90),
-      sourceLines: [
-        `Request: ${bot.summary}`,
-        `Customer wrote / tapped: "${text.slice(0, 300)}"`,
-        `Chat language: ${bot.lang ? LANG_NAME[bot.lang] : "not chosen yet"}`,
-        isNewLead ? "New contact (first WhatsApp message) – saved in Zoho" : "Existing lead in Zoho",
-        "The WhatsApp bot has already replied to the customer. Please call them.",
-      ],
-      form: "WhatsApp auto-reply bot",
+      shortSource: "WhatsApp",
+      ...whatsappTask(bot.intent),
+      ...(botFailed ? { todo: "Our auto-reply did not work. Please call or WhatsApp them now." } : {}),
       name: lead?.Full_Name || profileName,
       phone: fromPhone,
       pincode: lead?.Zip_Code || text.match(/\b2\d{5}\b/)?.[0],
-      address: lead?.Street || undefined,
-      message: text,
+      address: bot.intent === "area" ? text.slice(0, 80) : lead?.Street || undefined,
+      // Only what they typed themselves (not button names), and not the area twice.
+      message: msg.type === "text" && bot.intent !== "area" ? text.slice(0, 300) : undefined,
+      mapUrl: loc ? `https://maps.google.com/?q=${loc.latitude},${loc.longitude}` : undefined,
       submittedAt: nowStr,
       leadId: leadId || undefined,
     });

@@ -9,7 +9,7 @@ import {
 } from "@/lib/zoho";
 import { sendLeadConfirmation, sendTeamLeadAlert } from "@/lib/whatsapp";
 import { istNowString, toWhatsappNumber } from "@/lib/env";
-import { leadEmailEnabled, sendLeadEmail } from "@/lib/lead-email";
+import { leadEmailEnabled, sendLeadEmail, websiteTask } from "@/lib/lead-email";
 import { LEAD_STATUS, monthlyBillLabel } from "@/lib/lead-status";
 import { BLOCKED_AREA_MESSAGE, textHasBlockedArea } from "@/lib/pincode";
 
@@ -245,8 +245,7 @@ export async function POST(request: NextRequest) {
     const leadEmail = leadEmailEnabled()
       ? sendLeadEmail({
           shortSource: shortChannel(attribution?.channel),
-          sourceLines: attribution?.lines.filter((l) => !/^(GCLID|GBRAID|WBRAID|FBCLID):/.test(l)) || [],
-          form: source.label,
+          ...websiteTask(isBooking),
           name,
           phone: waPhone,
           pincode,
