@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /** false = only the test phones below get these follow-ups (owner checks them first); true = every customer. */
-const LIVE_FOR_EVERYONE = false;
+const LIVE_FOR_EVERYONE: boolean = true; // owner: "make it live", 14 Dec 2026
 /** SHA-256 of the test phones (91XXXXXXXXXX): only the owner (owner's choice, 14 Dec). */
 const TEST_PHONES = [
   "e3b896f31f04cd214e0664d052b185fc7ce16d1f0a8a4f9333ea06c70fe40e0e",
