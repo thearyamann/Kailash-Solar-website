@@ -260,7 +260,7 @@ const T = {
     areaSaved: (when: string) =>
       `✅ Thank you! We have noted your area.\nOur team will call you ${when} to fix your *free site visit*.`,
     price:
-      `☀️ *Solar price & subsidy*\n\n✅ Total government subsidy: *₹1,08,000* (3 kW and above, under *PM Surya Ghar*)\n⏳ The subsidy is available only till *March 2027* – apply soon!\n\n` +
+      `☀️ *Solar price & subsidy*\n\n✅ Total government subsidy: *₹1,08,000* (3 kW and above, under *PM Surya Ghar*)\n⏳ Only *1 crore homes* will get it. Forms close when they are full, so book early!\n\n` +
       `The exact price depends on your electricity bill and roof. Our engineer tells you the exact price at a *free site visit*.`,
     emi:
       `💰 *₹0 down payment options*\n\nYou can get solar with *₹0 down payment* through easy bank EMI. ` +
@@ -293,7 +293,7 @@ const T = {
     areaSaved: (when: string) =>
       `✅ Thank you! आपका एरिया नोट कर लिया है।\nहमारी टीम आपको ${when} call करके *फ्री साइट विज़िट* का समय तय करेगी।`,
     price:
-      `☀️ *सोलर की कीमत और सब्सिडी*\n\n✅ कुल सरकारी सब्सिडी: *₹1,08,000* (3 kW या ज़्यादा, *PM सूर्य घर* योजना में)\n⏳ यह सब्सिडी सिर्फ़ *मार्च 2027* तक है – जल्दी अप्लाई करें!\n\n` +
+      `☀️ *सोलर की कीमत और सब्सिडी*\n\n✅ कुल सरकारी सब्सिडी: *₹1,08,000* (3 kW या ज़्यादा, *PM सूर्य घर* योजना में)\n⏳ यह सिर्फ़ *1 करोड़ घरों* को मिलेगी। फॉर्म पूरे होते ही बंद हो जाते हैं, इसलिए जल्दी बुक करें!\n\n` +
       `सही कीमत आपके बिजली के बिल और छत पर निर्भर करती है। हमारे इंजीनियर *फ्री साइट विज़िट* पर सही कीमत बताएंगे।`,
     emi:
       `💰 *₹0 डाउन पेमेंट*\n\nआप *₹0 डाउन पेमेंट* पर आसान बैंक EMI से सोलर लगवा सकते हैं। ` +
@@ -326,7 +326,7 @@ const T = {
     areaSaved: (when: string) =>
       `✅ Thank you! Aapka area note kar liya hai.\nHamari team aapko ${when} call karke *free site visit* ka time fix karegi.`,
     price:
-      `☀️ *Solar ki price aur subsidy*\n\n✅ Total sarkari subsidy: *₹1,08,000* (3 kW ya zyada, *PM Surya Ghar* yojana mein)\n⏳ Yeh subsidy sirf *March 2027* tak hai – jaldi apply karein!\n\n` +
+      `☀️ *Solar ki price aur subsidy*\n\n✅ Total sarkari subsidy: *₹1,08,000* (3 kW ya zyada, *PM Surya Ghar* yojana mein)\n⏳ Yeh sirf *1 crore gharon* ko milegi. Form poore hote hi band ho jaate hain, isliye jaldi book karein!\n\n` +
       `Sahi price aapke bijli ke bill aur chhat par depend karti hai. Hamare engineer *free site visit* par exact price batayenge.`,
     emi:
       `💰 *₹0 down payment*\n\nAap *₹0 down payment* par aasaan bank EMI se solar lagwa sakte hain. ` +
@@ -669,21 +669,21 @@ const REFER_IMAGE = `${SITE}/marketing/refer-and-earn.jpg`;
 // batches of slots; the scheme ends 31 March 2027. Keep this wording true if the portal changes.
 const NUDGE: Record<Lang, { more: string; friendName: string; friendPhone: (f: string) => string; offer: string }> = {
   en: {
-    more: "⏳ *Please don't wait too long!*\n\nSubsidy forms open only for a short time, then they close. If you delay, you could lose *₹1,08,000*.\n\nBook now, so your form goes in on time 👇",
+    more: "⏳ *Please don't wait too long!*\n\nOnly *1 crore homes* will get the subsidy. When 1 crore forms are filled, the forms close and may not open again. You could lose your *₹1,08,000* subsidy.\n\nBook now, so your form goes in on time 👇",
     friendName: "🎁 Your referral is almost done!\nJust type your friend's *name*. You get *₹3,000* when they install solar.",
     friendPhone: (f) => `🎁 Your referral is almost done!\nJust type *${f}*'s *mobile number*. You get *₹3,000* when they install solar.`,
     offer:
       "🎁 *Refer a friend and get ₹3,000!*\n\nRefer a friend, relative or neighbour to Kailash Solar. You get *₹3,000* as soon as their solar is installed.",
   },
   hi: {
-    more: "⏳ *ज़्यादा इंतज़ार न करें!*\n\nसब्सिडी के फॉर्म थोड़े समय के लिए ही खुलते हैं, फिर बंद हो जाते हैं। देर की तो *₹1,08,000* का घाटा हो सकता है।\n\nअपना फॉर्म समय पर भरवाने के लिए अभी बुक करें 👇",
+    more: "⏳ *ज़्यादा इंतज़ार न करें!*\n\nसब्सिडी सिर्फ़ *1 करोड़ घरों* को मिलेगी। 1 करोड़ फॉर्म पूरे होते ही फॉर्म बंद हो जाते हैं, और शायद दोबारा न खुलें। आपकी *₹1,08,000* की सब्सिडी हाथ से निकल सकती है।\n\nअपना फॉर्म समय पर भरवाने के लिए अभी बुक करें 👇",
     friendName: "🎁 आपका referral बस पूरा होने वाला है!\nअपने दोस्त का *नाम* लिख दें। उनके घर सोलर लगने पर आपको *₹3,000* मिलेंगे।",
     friendPhone: (f) => `🎁 आपका referral बस पूरा होने वाला है!\n*${f}* जी का *मोबाइल नंबर* लिख दें। उनके घर सोलर लगने पर आपको *₹3,000* मिलेंगे।`,
     offer:
       "🎁 *Refer करें और ₹3,000 पाएं!*\n\nअपने दोस्त, रिश्तेदार या पड़ोसी को Kailash Solar refer करें। उनका सोलर install होते ही आपको *₹3,000* मिलेंगे।",
   },
   hg: {
-    more: "⏳ *Zyada wait na karein!*\n\nSubsidy ke form thode time ke liye hi khulte hain, phir band ho jaate hain. Der ki toh *₹1,08,000* ka ghaata ho sakta hai.\n\nApna form time par bharwane ke liye abhi book karein 👇",
+    more: "⏳ *Zyada wait na karein!*\n\nSubsidy sirf *1 crore gharon* ko milegi. 1 crore form poore hote hi form band ho jaate hain, aur shayad dobara na khulein. Aapki *₹1,08,000* ki subsidy haath se nikal sakti hai.\n\nApna form time par bharwane ke liye abhi book karein 👇",
     friendName: "🎁 Aapka referral bas poora hone wala hai!\nApne dost ka *naam* likh dein. Unke ghar solar lagne par aapko *₹3,000* milenge.",
     friendPhone: (f) => `🎁 Aapka referral bas poora hone wala hai!\n*${f}* ji ka *mobile number* likh dein. Unke ghar solar lagne par aapko *₹3,000* milenge.`,
     offer:

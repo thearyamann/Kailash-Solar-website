@@ -146,7 +146,7 @@ const Header = () => {
                 Alert
               </span>
               <span className="font-medium text-primary-foreground">
-                ₹1,08,000 PM Surya Ghar Subsidy ends March 2027. <span className="text-accent font-bold ml-1">Claim fast!</span>
+                ₹1,08,000 solar subsidy: only 1 crore forms, ends March 2027. <span className="text-accent font-bold ml-1">Book early!</span>
               </span>
               <Countdown />
             </div>
@@ -160,7 +160,7 @@ const Header = () => {
                     Alert
                   </span>
                   <span className="font-medium text-primary-foreground">
-                    ₹1,08,000 PM Surya Ghar Subsidy ends March 2027. <span className="text-accent font-bold ml-1">Claim fast!</span>
+                    ₹1,08,000 solar subsidy: only 1 crore forms, ends March 2027. <span className="text-accent font-bold ml-1">Book early!</span>
                   </span>
                   <Countdown />
                 </div>
@@ -170,7 +170,7 @@ const Header = () => {
                     Alert
                   </span>
                   <span className="font-medium text-primary-foreground">
-                    ₹1,08,000 PM Surya Ghar Subsidy ends March 2027. <span className="text-accent font-bold ml-1">Claim fast!</span>
+                    ₹1,08,000 solar subsidy: only 1 crore forms, ends March 2027. <span className="text-accent font-bold ml-1">Book early!</span>
                   </span>
                   <Countdown />
                 </div>
