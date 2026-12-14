@@ -11,10 +11,9 @@ export const maxDuration = 60;
 
 /** false = only the test phones below get these follow-ups (owner checks them first); true = every customer. */
 const LIVE_FOR_EVERYONE = false;
-/** SHA-256 of the test phones (91XXXXXXXXXX): the owner and Ritik. */
+/** SHA-256 of the test phones (91XXXXXXXXXX): only the owner (owner's choice, 14 Dec). */
 const TEST_PHONES = [
   "e3b896f31f04cd214e0664d052b185fc7ce16d1f0a8a4f9333ea06c70fe40e0e",
-  "f76ad6bb8bda511a6639bc4beaa0e2f9709bce5b0d6a056b0e62216f45b0905e",
 ];
 const MAX_PER_RUN = 25;
 

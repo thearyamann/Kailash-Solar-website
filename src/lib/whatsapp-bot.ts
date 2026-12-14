@@ -667,21 +667,21 @@ const REFER_IMAGE = `${SITE}/marketing/refer-and-earn.jpg`;
 
 const NUDGE: Record<Lang, { more: string; friendName: string; friendPhone: (f: string) => string; offer: string }> = {
   en: {
-    more: "Would you like to know more about solar? 😊\nTap a button below 👇",
+    more: "⏳ *Please don't wait too long!*\n\nThe UP solar subsidy is available only till *March 2027*. If you delay, you could lose *₹1,08,000*.\n\nApply now, before your subsidy is gone 👇",
     friendName: "🎁 Your referral is almost done!\nJust type your friend's *name*. You get *₹3,000* when they install solar.",
     friendPhone: (f) => `🎁 Your referral is almost done!\nJust type *${f}*'s *mobile number*. You get *₹3,000* when they install solar.`,
     offer:
       "🎁 *Refer a friend and get ₹3,000!*\n\nRefer a friend, relative or neighbour to Kailash Solar. You get *₹3,000* as soon as their solar is installed.",
   },
   hi: {
-    more: "क्या आपको सोलर के बारे में और जानकारी चाहिए? 😊\nनीचे बटन दबाएं 👇",
+    more: "⏳ *ज़्यादा इंतज़ार न करें!*\n\nUP सोलर सब्सिडी सिर्फ़ *मार्च 2027* तक है। देर की तो *₹1,08,000* का घाटा हो सकता है।\n\nसब्सिडी चली जाए, उससे पहले अभी अप्लाई करें 👇",
     friendName: "🎁 आपका referral बस पूरा होने वाला है!\nअपने दोस्त का *नाम* लिख दें। उनके घर सोलर लगने पर आपको *₹3,000* मिलेंगे।",
     friendPhone: (f) => `🎁 आपका referral बस पूरा होने वाला है!\n*${f}* जी का *मोबाइल नंबर* लिख दें। उनके घर सोलर लगने पर आपको *₹3,000* मिलेंगे।`,
     offer:
       "🎁 *Refer करें और ₹3,000 पाएं!*\n\nअपने दोस्त, रिश्तेदार या पड़ोसी को Kailash Solar refer करें। उनका सोलर install होते ही आपको *₹3,000* मिलेंगे।",
   },
   hg: {
-    more: "Kya aapko solar ke baare mein aur jaankari chahiye? 😊\nNeeche button dabayein 👇",
+    more: "⏳ *Zyada wait na karein!*\n\nUP solar subsidy sirf *March 2027* tak hai. Der ki toh *₹1,08,000* ka ghaata ho sakta hai.\n\nSubsidy chali jaye, usse pehle abhi apply karein 👇",
     friendName: "🎁 Aapka referral bas poora hone wala hai!\nApne dost ka *naam* likh dein. Unke ghar solar lagne par aapko *₹3,000* milenge.",
     friendPhone: (f) => `🎁 Aapka referral bas poora hone wala hai!\n*${f}* ji ka *mobile number* likh dein. Unke ghar solar lagne par aapko *₹3,000* milenge.`,
     offer:

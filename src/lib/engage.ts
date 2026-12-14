@@ -3,7 +3,7 @@
  *
  * After a customer writes to us, WhatsApp allows normal messages for 24 hours (free up to 1,000 a month per number).
  * If they go quiet, we send at most two:
- *   "first" 2 hours later – or 1 hour if they look interested: need anything else? (or: your referral isn't finished)
+ *   "first" 2 hours later – or 1 hour if they look interested: don't miss the subsidy (or: your referral isn't finished)
  *   "offer" near the end of the 24 hours: the ₹3,000 Refer & Earn offer with its image, once per customer, ever
  * Any new message from the customer restarts the clock.
  *
