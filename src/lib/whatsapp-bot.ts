@@ -100,7 +100,7 @@ const RX = {
 const hasDevanagari = (t: string) => /[ऀ-ॿ]/.test(t);
 
 const HINGLISH_WORDS =
-  /\b(kya|kyu|kyun|kyon|kaise|kaisa|kaisi|kitn[aei]|kab|kaha|kahan|kaun|hai|hain|hoga|hogi|chahiye|chaiye|chahie|chahte|lagw?an[aei]|lagwao|lagega|karna|karo|karwana|karwani|mujhe|mujhko|mera|mere|meri|hamar[aei]|humar[aei]|hume|humein|aap|aapka|aapki|batao|bataiye|bataye|btao|nahi|nahin|nhi|haan|ha+n|kharcha|kharch|paisa|paise|bijli|ghar|chhat|milega|milegi|bhai|bhaiya|acha|accha|theek|thik|sahi|jaldi|abhi|kal|aaj|bilkul|dijiye|kijiye|lijiye|aaiye)\b/i;
+  /\b(kya|kyu|kyun|kyon|kaise|kaisa|kaisi|kitn[aei]|kab|kaha|kahan|kaun|hai|hain|hoga|hogi|chahiye|chaiye|chahie|chahte|lagw?an[aei]|lagwao|lagega|karna|karo|kar|kro|krdo|kardo|krna|karwana|karwani|mujhe|mujhko|mera|mere|meri|hamar[aei]|humar[aei]|hume|humein|aap|aapka|aapki|batao|bataiye|bataye|btao|nahi|nahin|nhi|haan|ha+n|kharcha|kharch|paisa|paise|bijli|ghar|chhat|milega|milegi|bhai|bhaiya|acha|accha|theek|thik|sahi|jaldi|abhi|kal|aaj|bilkul|dijiye|kijiye|lijiye|aaiye)\b/i;
 const ENGLISH_WORDS =
   /\b(what|how|when|where|which|who|why|is|are|do|does|can|could|would|will|the|a|an|i|i'm|my|me|we|you|your|want|need|know|tell|give|about|for|much|please|interested)\b/gi;
 
@@ -151,6 +151,8 @@ export function detectIntent(msg: any, text: string): Intent {
   // Campaign template buttons ("Yes, I'm Interested", "Book …").
   if (type === "button" || type === "interactive") {
     if (RX.refer.test(t)) return "refer";
+    if (!/interest/i.test(t) && RX.visit.test(t)) return "visit"; // "Book free site visit"
+    if (!/interest/i.test(t) && RX.call.test(t)) return "call"; // "Talk to us"
     if (RX.interestedButton.test(t) && !RX.negative.test(t)) return "interested";
   }
   if (!t) return "unknown";
@@ -299,6 +301,8 @@ const T = {
       `🔋 *Battery backup*\n\nYes, we also install solar with battery backup, so you get power even during power cuts.\n` +
       `Our engineer suggests the right option for your home at the *free site visit*.`,
     support: (when: string) => `🙏 Sorry for the trouble.\nPlease call our service team: 📞 ${PHONE}\nOr tap *Talk to our team* below and we will call you ${when}.`,
+    callConfirm: `📞 Do you want our team to call you?\nTap *Talk to our team* below to confirm 👇\n\nOr call us now: *${PHONE}*`,
+    visitConfirm: `🏠 Do you want a *FREE site visit* at your home?\nTap *Book free visit* below to confirm 👇`,
     office:
       `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
       `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, 9 AM – 6 PM (Sunday closed)\n📞 ${PHONE}`,
@@ -343,6 +347,8 @@ const T = {
       `🔋 *बैटरी बैकअप*\n\nजी हाँ, हम बैटरी बैकअप वाला सोलर भी लगाते हैं, जिससे बिजली जाने पर भी लाइट रहती है।\n` +
       `आपके घर के लिए सही विकल्प हमारे इंजीनियर *फ्री साइट विज़िट* पर बताएंगे।`,
     support: (when: string) => `🙏 परेशानी के लिए माफ़ कीजिए।\nहमारी सर्विस टीम को call करें: 📞 ${PHONE}\nया नीचे *टीम से बात करें* दबाएं, हम आपको ${when} call करेंगे।`,
+    callConfirm: `📞 क्या आप चाहते हैं कि हमारी टीम आपको call करे?\nपक्का करने के लिए नीचे *टीम से बात करें* दबाएं 👇\n\nया अभी call करें: *${PHONE}*`,
+    visitConfirm: `🏠 क्या आप अपने घर पर *फ्री साइट विज़िट* चाहते हैं?\nपक्का करने के लिए नीचे *फ्री विज़िट बुक करें* दबाएं 👇`,
     office:
       `📍 *कैलाश सोलर*\n62, सेक्टर 3, इंडस्ट्रियल एरिया, शताब्दी नगर, मेरठ, उत्तर प्रदेश – 250103\n` +
       `🗺️ नक्शा: ${MAPS}\n🕘 सोमवार–शनिवार, सुबह 9 – शाम 6 (रविवार बंद)\n📞 ${PHONE}`,
@@ -387,6 +393,8 @@ const T = {
       `🔋 *Battery backup*\n\nJi haan, hum battery backup wala solar bhi lagate hain, jisse bijli jaane par bhi light rehti hai.\n` +
       `Aapke ghar ke liye sahi option hamare engineer *free site visit* par batayenge.`,
     support: (when: string) => `🙏 Pareshani ke liye maaf kijiye.\nHamari service team ko call karein: 📞 ${PHONE}\nYa neeche *Team se baat karein* dabayein, hum aapko ${when} call karenge.`,
+    callConfirm: `📞 Kya aap chahte hain ki hamari team aapko call kare?\nPakka karne ke liye neeche *Team se baat karein* dabayein 👇\n\nYa abhi call karein: *${PHONE}*`,
+    visitConfirm: `🏠 Kya aap apne ghar par *FREE site visit* chahte hain?\nPakka karne ke liye neeche *Free visit booking* dabayein 👇`,
     office:
       `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
       `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, subah 9 – shaam 6 (Sunday band)\n📞 ${PHONE}`,
@@ -534,6 +542,9 @@ async function sendMenu(phone: string, lang: Lang, body: string) {
   return sendWhatsappList(phone, body, T[lang].menuButton, MENU_ROWS[lang], T[lang].menuSection);
 }
 
+/** A button or menu row the customer tapped (ours or a campaign template's), not words they typed. */
+const tapped = (msg: any) => msg?.type === "interactive" || msg?.type === "button";
+
 async function answer(phone: string, lang: Lang, intent: Intent, leadId: string | null, text: string, msg: any): Promise<BotResult> {
   const t = T[lang];
   const b = B[lang];
@@ -547,6 +558,11 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       await sendMenu(phone, lang, t.menuAgain);
       return { ...base, alertTeam: false, summary: "opened the menu" };
     case "visit":
+      // Typed words are a guess: the customer confirms with one tap before the team is told (owner's rule).
+      if (!tapped(msg)) {
+        await sendWhatsappButtons(phone, t.visitConfirm, [b.visit, b.call, b.menu]);
+        return { ...base, alertTeam: false, summary: "typed about a visit – asked to confirm" };
+      }
       await sendWhatsappButtons(phone, t.visit, [b.price, b.emi, b.menu]);
       await remember(phone, leadId, "ask area", lang);
       return { ...base, alertTeam: true, summary: "wants a FREE site visit" };
@@ -569,6 +585,10 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       await sendWhatsappButtons(phone, t.emi, [b.visit, b.price, b.menu]);
       return { ...base, alertTeam: false, summary: "asked about ₹0 down payment / EMI" };
     case "call":
+      if (!tapped(msg)) {
+        await sendWhatsappButtons(phone, t.callConfirm, [b.call, b.visit, b.menu]);
+        return { ...base, alertTeam: false, summary: "typed about a call – asked to confirm" };
+      }
       await sendWhatsappButtons(phone, t.call(when), [b.visit, b.price, b.menu]);
       return { ...base, alertTeam: true, summary: "asked for a CALL BACK" };
     case "office":
@@ -591,12 +611,13 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       const loc = msg?.location;
       const where = loc ? `${loc.name || loc.address || ""} https://maps.google.com/?q=${loc.latitude},${loc.longitude}`.trim() : "";
       await Promise.all([
-        sendWhatsappButtons(phone, t.location(when), [b.price, b.emi, b.menu]),
+        // Saved for the team, but only a tap on "Book free visit" confirms the visit (owner's rule).
+        sendWhatsappButtons(phone, t.visitConfirm, [b.visit, b.call, b.menu]),
         leadId && where
           ? addNoteToZohoLead(leadId, "WhatsApp: shared location", `Location (${istNowString()}): ${where}`).catch(() => false)
           : null,
       ]);
-      return { ...base, alertTeam: true, summary: `shared LOCATION ${where}`.trim() };
+      return { ...base, alertTeam: false, summary: `shared LOCATION ${where} – asked to confirm`.trim() };
     }
     case "warranty":
       await sendWhatsappButtons(phone, t.warranty, [b.visit, b.price, b.menu]);
@@ -661,7 +682,9 @@ export async function runBot(input: BotInput): Promise<BotResult> {
       await rememberWhile(phone, leadId, lang, () => sendWelcome(phone, lang));
       return { intent: "greeting", lang: picked, alertTeam: false, summary: `chose ${picked === "hi" ? "Hindi" : "English"}` };
     }
-    return rememberWhile(phone, leadId, lang, () => answer(phone, lang, next, leadId, text, msg));
+    // The language tap is not a "yes" to a call or visit they typed earlier: those still ask to confirm.
+    const asked = next === "call" || next === "visit" ? { type: "text" } : msg;
+    return rememberWhile(phone, leadId, lang, () => answer(phone, lang, next, leadId, text, asked));
   }
 
   let intent = detectIntent(msg, text);
@@ -711,8 +734,8 @@ export async function runBot(input: BotInput): Promise<BotResult> {
         { id: BOT_LANG_IDS.hi, title: "हिंदी" },
       ]);
       await remember(phone, leadId, "ask lang", intent);
-      const important = ["interested", "visit", "call", "voice", "media", "location", "unknown"].includes(intent);
-      return { intent, lang: null, alertTeam: important || input.isNewLead, summary: `first message (${intent}) – asked language` };
+      // Nobody is emailed yet: a call or visit is confirmed with a tap after the language question.
+      return { intent, lang: null, alertTeam: false, summary: `first message (${intent}) – asked language` };
     }
     // Language buttons already sent and they wrote something else: carry on in the language of their text.
     const guess: Lang = hasDevanagari(text) ? "hi" : "en";
