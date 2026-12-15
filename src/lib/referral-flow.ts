@@ -258,7 +258,7 @@ async function finishReferral(customerLeadIdValue: string, fromPhone: string, pr
     ...referralTask(friend, profileName || "a customer"),
     name: friend,
     phone: `91${friendPhone}`,
-    note: `If ${friend} installs solar, ${profileName || "the customer"} (${fromPhone.slice(-10)}) gets ₹3,000.`,
+    note: `${profileName || "The customer"} (${fromPhone.slice(-10)}) gets ₹3,000 if ${friend} installs`,
     submittedAt: now,
     leadId: friendLeadId,
   });

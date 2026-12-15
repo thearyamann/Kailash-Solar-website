@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import {
   addNoteToZohoLead,
+  fetchLeadNoteTitles,
   addTagsToZohoLead,
   createZohoLead,
   findZohoLeadByPhone,
@@ -9,7 +10,7 @@ import {
 } from "@/lib/zoho";
 import { sendLeadConfirmation, sendTeamLeadAlert } from "@/lib/whatsapp";
 import { istNowString, toWhatsappNumber } from "@/lib/env";
-import { leadEmailEnabled, sendLeadEmail, websiteTask } from "@/lib/lead-email";
+import { claimEmail, emailedWithin, emailNoteTitle, leadEmailEnabled, sendLeadEmail, websiteTask } from "@/lib/lead-email";
 import { LEAD_STATUS, monthlyBillLabel } from "@/lib/lead-status";
 import { BLOCKED_AREA_MESSAGE, textHasBlockedArea } from "@/lib/pincode";
 
@@ -152,6 +153,7 @@ export async function POST(request: NextRequest) {
 
     let leadId: string | undefined;
     let isNewLead = false;
+    let alreadyEmailed = false;
 
     // Customer confirmation via approved templates: offer message first, utility backup (free-form text would not be delivered
     // because the customer has not messaged us in the last 24 hours). It doesn't need the Zoho ID,
@@ -185,6 +187,8 @@ export async function POST(request: NextRequest) {
           console.log(`✓ Created new lead in Zoho CRM for ${name} (ID: ${leadId})`);
         } else {
           console.log(`✓ Found existing lead in Zoho CRM for ${name} (ID: ${leadId})`);
+          // One email per person (owner's rule): already emailed today → this form is saved in Zoho only.
+          if (emailedWithin(await fetchLeadNoteTitles(leadId))) alreadyEmailed = true;
           const updates: Record<string, string> = {};
           if (pincode) updates.Zip_Code = pincode;
           if (address) updates.Street = address;
@@ -216,8 +220,12 @@ export async function POST(request: NextRequest) {
       console.log("[Local / Mock Mode] Zoho credentials not provided, generating mock lead ID.");
     }
 
+    if (!alreadyEmailed && !claimEmail(waPhone)) alreadyEmailed = true;
+    if (alreadyEmailed) console.log(`[Lead email] ${name} was already emailed today – saved in Zoho only`);
+    else if (leadId) followUps.push(addNoteToZohoLead(leadId, emailNoteTitle(isBooking ? "website visit" : "website"), "Team emailed: website form").catch(() => false));
+
     // Instant free-form alert to the Kailash Solar team number
-    const teamAlert = sendTeamLeadAlert({
+    const teamAlert = alreadyEmailed ? Promise.resolve() : sendTeamLeadAlert({
       name,
       phone: waPhone,
       city,
@@ -242,7 +250,9 @@ export async function POST(request: NextRequest) {
     }).catch((e) => console.error("Team lead alert error:", e));
 
     // Lead email from our own server, with the source in the subject (only when RESEND_API_KEY is set).
-    const leadEmail = leadEmailEnabled()
+    const leadEmail = alreadyEmailed
+      ? Promise.resolve(true) // counts as sent, so the browser doesn't send the old backup email
+      : leadEmailEnabled()
       ? sendLeadEmail({
           shortSource: shortChannel(attribution?.channel),
           ...websiteTask(isBooking),

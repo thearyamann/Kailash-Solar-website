@@ -6,7 +6,7 @@ import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendTeamReminderList } from "@/lib/team-reminders";
 import { chooseReferralLanguage, continueReferral, LANG_BUTTON_IDS, startReferral } from "@/lib/referral-flow";
 import { detectIntent, runBot, type BotResult } from "@/lib/whatsapp-bot";
-import { sendLeadEmail, whatsappTask } from "@/lib/lead-email";
+import { claimEmail, EMAIL_INTENTS, emailedWithin, emailNoteTitle, sendLeadEmail, whatsappTask } from "@/lib/lead-email";
 import { TEAM_INTENTS, teamNoteTitle } from "@/lib/engage";
 
 export const dynamic = "force-dynamic";
@@ -213,12 +213,7 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
     // Step-by-step chat: friend's name → friend's phone → thank-you (see src/lib/referral-flow.ts).
     if (bot.lang) await chooseReferralLanguage(fromPhone, bot.lang, profileName);
     else await startReferral(fromPhone, profileName);
-    await sendTeamLeadAlert({
-      name: profileName,
-      phone: fromPhone,
-      message: text,
-      source: `Referral – customer tapped "${text}" (₹3,000 offer). Bot is asking for the friend's name and number.`,
-    });
+    // No team alert yet: the team hears about it once the friend's name and number arrive (referral-flow.ts).
     return;
   }
 
@@ -227,8 +222,11 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
     return;
   }
 
-  // Tell the team about real requests (and every new lead); plain menu browsing doesn't ping them.
-  if (bot.alertTeam || isNewLead) {
+  // Owner's rule: the team hears only about real requests (call, visit, question …), once per person per day.
+  // Chats the bot answers by itself (hi, price, EMI, menu) are saved in Zoho only.
+  const needsTeam = botFailed || (bot.alertTeam && EMAIL_INTENTS.includes(bot.intent));
+  if (needsTeam && !emailedWithin(noteTitles) && claimEmail(fromPhone)) {
+    if (leadId) await addNoteToZohoLead(leadId, emailNoteTitle(bot.intent), `Team emailed: ${bot.summary}`).catch(() => false);
     await sendTeamLeadAlert({
       name: lead?.Full_Name || profileName,
       phone: fromPhone,
@@ -240,13 +238,12 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
       leadId,
       isNewLead,
     });
-    // Same request by email to the lead inboxes (LEAD_EMAIL_TO: sales@ + team Gmail), like website bookings.
+    // Same request by email to the lead inboxes (LEAD_EMAIL_TO: sales@ + team Gmail).
     const loc = msg.type === "location" ? msg.location : null;
     await sendLeadEmail({
       shortSource: "WhatsApp",
       firstSource: lead?.Lead_Source && !/whatsapp/i.test(lead.Lead_Source) ? String(lead.Lead_Source) : undefined,
-      ...whatsappTask(bot.intent),
-      ...(botFailed ? { todo: "Our auto-reply did not work. Please call or WhatsApp them now." } : {}),
+      ...(botFailed ? { what: "messaged us (our auto-reply did not work)" } : whatsappTask(bot.intent)),
       name: lead?.Full_Name || profileName,
       phone: fromPhone,
       pincode: lead?.Zip_Code || text.match(/\b2\d{5}\b/)?.[0],
