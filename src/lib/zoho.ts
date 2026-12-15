@@ -225,6 +225,39 @@ export async function fetchAllZohoLeads(fields: string[]): Promise<any[]> {
 }
 
 /** Fetches lead notes created on or after `since`, newest first. */
+export type FullNote = { leadId: string; leadName: string; title: string; content: string; at: number };
+
+/** Lead notes created since `since`, with their text (team inbox). Newest first. */
+export async function fetchRecentNotesFull(since: Date, maxPages = 10): Promise<FullNote[]> {
+  const out: FullNote[] = [];
+  for (let page = 1; page <= maxPages; page++) {
+    const data = await zohoRequest(
+      `Notes?fields=Note_Title,Note_Content,Parent_Id,Created_Time&per_page=200&page=${page}&sort_by=Created_Time&sort_order=desc`
+    );
+    let older = false;
+    for (const n of data?.data || []) {
+      const at = new Date(n.Created_Time).getTime();
+      if (at < since.getTime()) {
+        older = true;
+        break;
+      }
+      if (n.Parent_Id?.id) {
+        out.push({ leadId: n.Parent_Id.id, leadName: n.Parent_Id.name || "", title: n.Note_Title || "", content: n.Note_Content || "", at });
+      }
+    }
+    if (older || !data?.info?.more_records) break;
+  }
+  return out;
+}
+
+/** Every note of one lead, with text, oldest first (team inbox chat view). */
+export async function fetchLeadNotesFull(leadId: string): Promise<FullNote[]> {
+  const data = await zohoRequest(`Leads/${leadId}/Notes?fields=Note_Title,Note_Content,Created_Time&per_page=200`);
+  return (data?.data || [])
+    .map((n: any) => ({ leadId, leadName: "", title: n.Note_Title || "", content: n.Note_Content || "", at: new Date(n.Created_Time).getTime() }))
+    .sort((a: FullNote, b: FullNote) => a.at - b.at);
+}
+
 export async function fetchRecentLeadNotes(since: Date): Promise<Array<{ leadId: string; title: string; createdTime: string }>> {
   const notes: Array<{ leadId: string; title: string; createdTime: string }> = [];
   for (let page = 1; page <= 50; page++) {
