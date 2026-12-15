@@ -49,7 +49,7 @@ const DAY_END = 20;
 
 /** Requests where the customer was told "our team will call you": the team takes over, the bot stays quiet. */
 // Only these reach the team (email); after them the automatic follow-ups stay quiet.
-export const TEAM_INTENTS: Intent[] = ["visit", "area", "call", "location"];
+export const TEAM_INTENTS: Intent[] = ["visit_yes", "area", "call", "location"];
 
 export const teamNoteTitle = (intent: Intent) => `Bot – team @${new Date().toISOString()} | ${intent}`;
 export const nudgeNoteTitle = (kind: NudgeKind) => `Bot – nudge @${new Date().toISOString()} | ${kind}`;
@@ -93,7 +93,7 @@ export function planNudge(recent: TimedNote[], allTitles: string[], status: stri
   // The team is handling a request, so stay quiet – except a visit booking left half-way (no area / PIN yet).
   const teamNotes = recent.filter((n) => /^Bot – team @/.test(n.title)).sort((a, b) => b.at - a.at);
   const visitUnfinished =
-    teamNotes.length > 0 && teamNotes.every((n) => / \| visit$/.test(n.title)) && Boolean(stateFromNotes(allTitles, now).askArea);
+    teamNotes.length > 0 && teamNotes.every((n) => / \| visit(_yes)?$/.test(n.title)) && Boolean(stateFromNotes(allTitles, now).askArea);
   if (teamNotes.length && !visitUnfinished) return null;
   if (recent.some((n) => /^Website (Site Visit Booked|Lead:)/i.test(n.title) && n.at > last)) return null;
 

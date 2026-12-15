@@ -48,12 +48,13 @@ export interface LeadEmail {
 }
 
 // Owner (15 Dec 2026): email ONLY when they want contact, a site visit, or refer someone (referral email: referral-flow.ts).
-export const EMAIL_INTENTS: Intent[] = ["call", "visit", "area", "location"];
+export const EMAIL_INTENTS: Intent[] = ["call", "visit_yes", "area", "location"];
 
 /** What the customer wants, in their words' meaning (no instructions for the team). */
 export function whatsappTask(intent: Intent): { what: string } {
   switch (intent) {
     case "visit":
+    case "visit_yes":
     case "area":
     case "location":
       return { what: "wants a free site visit" };
