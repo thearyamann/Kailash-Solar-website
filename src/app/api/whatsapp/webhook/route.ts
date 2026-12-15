@@ -114,6 +114,8 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
   }
 
   const intent = detectIntent(msg, text);
+  // Click-to-WhatsApp ad: Meta adds the ad to the customer's first message.
+  const fromAd = msg.referral?.source_type === "ad";
 
   const isOptOut = intent === "optout" || OPT_OUT_PATTERN.test(text);
   const nowStr = istNowString();
@@ -164,7 +166,7 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
           Last_Name: profileName,
           Full_Name: profileName,
           Phone: `+${fromPhone}`,
-          Lead_Source: "Inbound WhatsApp Inquiry",
+          Lead_Source: fromAd ? "Meta Ads – WhatsApp" : "Inbound WhatsApp Inquiry",
           Lead_Status: "New",
           Description: `New inbound WhatsApp message received on ${nowStr}: "${text}".`,
         });
@@ -224,7 +226,9 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
 
   // Owner's rule: the team hears only about real requests (call, visit, question …), once per person per day.
   // Chats the bot answers by itself (hi, price, EMI, menu) are saved in Zoho only.
-  const needsTeam = botFailed || (bot.alertTeam && EMAIL_INTENTS.includes(bot.intent));
+  // Owner's rule: a WhatsApp chat reaches the team only after a confirming tap (call / visit), when the bot
+  // failed, or when the person came from one of our ads (an ad lead, like a website form).
+  const needsTeam = botFailed || fromAd || (bot.alertTeam && EMAIL_INTENTS.includes(bot.intent));
   if (needsTeam && !emailedWithin(noteTitles) && claimEmail(fromPhone)) {
     if (leadId) await addNoteToZohoLead(leadId, emailNoteTitle(bot.intent), `Team emailed: ${bot.summary}`).catch(() => false);
     await sendTeamLeadAlert({
@@ -241,9 +245,13 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
     // Same request by email to the lead inboxes (LEAD_EMAIL_TO: sales@ + team Gmail).
     const loc = msg.type === "location" ? msg.location : null;
     await sendLeadEmail({
-      shortSource: "WhatsApp",
+      shortSource: fromAd && !(bot.alertTeam && EMAIL_INTENTS.includes(bot.intent)) ? "Meta Ads" : "WhatsApp",
       firstSource: lead?.Lead_Source && !/whatsapp/i.test(lead.Lead_Source) ? String(lead.Lead_Source) : undefined,
-      ...(botFailed ? { what: "messaged us (our auto-reply did not work)" } : whatsappTask(bot.intent)),
+      ...(botFailed
+        ? { what: "messaged us (our auto-reply did not work)" }
+        : bot.alertTeam && EMAIL_INTENTS.includes(bot.intent)
+        ? whatsappTask(bot.intent)
+        : { what: "messaged us on WhatsApp from our ad" }),
       name: lead?.Full_Name || profileName,
       phone: fromPhone,
       pincode: lead?.Zip_Code || text.match(/\b2\d{5}\b/)?.[0],
