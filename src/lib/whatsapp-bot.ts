@@ -304,8 +304,10 @@ const T = {
     support: (when: string) => `🙏 Sorry for the trouble.\nPlease call our service team: 📞 ${PHONE}\nOr tap *Talk to our team* below and we will call you ${when}.`,
     callConfirm: `📞 Do you want our team to call you?\nTap *Talk to our team* below to confirm 👇\n\nOr call us now: *${PHONE}*`,
     visitConfirm: `🏠 Do you want a *FREE site visit* at your home?\nTap *Book free visit* below to confirm 👇`,
-    alreadyHave: (when: string) =>
-      `✅ We already have your request.\nOur team will call you ${when}.\n\nWant to talk now? Call us: 📞 *${PHONE}*`,
+    alreadyVisit: (when: string) =>
+      `Thank you for your patience! 🙏\n\n✅ Your *free site visit* request is already registered with us.\nOur team will call you ${when} to fix a time that suits you.\n\nWant to talk now? Call us: 📞 *${PHONE}*`,
+    alreadyCall: (when: string) =>
+      `Thank you for your patience! 🙏\n\n✅ Your *call request* is already registered with us.\nOur team will call you ${when}.\n\nWant to talk now? Call us: 📞 *${PHONE}*`,
     office:
       `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
       `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, 9 AM – 6 PM (Sunday closed)\n📞 ${PHONE}`,
@@ -352,8 +354,10 @@ const T = {
     support: (when: string) => `🙏 परेशानी के लिए माफ़ कीजिए।\nहमारी सर्विस टीम को call करें: 📞 ${PHONE}\nया नीचे *टीम से बात करें* दबाएं, हम आपको ${when} call करेंगे।`,
     callConfirm: `📞 क्या आप चाहते हैं कि हमारी टीम आपको call करे?\nपक्का करने के लिए नीचे *टीम से बात करें* दबाएं 👇\n\nया अभी call करें: *${PHONE}*`,
     visitConfirm: `🏠 क्या आप अपने घर पर *फ्री साइट विज़िट* चाहते हैं?\nपक्का करने के लिए नीचे *फ्री विज़िट बुक करें* दबाएं 👇`,
-    alreadyHave: (when: string) =>
-      `✅ आपकी रिक्वेस्ट हमें पहले ही मिल चुकी है।\nहमारी टीम आपको ${when} call करेगी।\n\nअभी बात करनी है? हमें call करें: 📞 *${PHONE}*`,
+    alreadyVisit: (when: string) =>
+      `आपके धैर्य के लिए धन्यवाद! 🙏\n\n✅ आपकी *फ्री साइट विज़िट* की रिक्वेस्ट हमारे पास पहले से रजिस्टर है।\nहमारी टीम आपको ${when} call करके आपकी सुविधा का समय तय करेगी।\n\nअभी बात करनी है? हमें call करें: 📞 *${PHONE}*`,
+    alreadyCall: (when: string) =>
+      `आपके धैर्य के लिए धन्यवाद! 🙏\n\n✅ आपकी *call की रिक्वेस्ट* हमारे पास पहले से रजिस्टर है।\nहमारी टीम आपको ${when} call करेगी।\n\nअभी बात करनी है? हमें call करें: 📞 *${PHONE}*`,
     office:
       `📍 *कैलाश सोलर*\n62, सेक्टर 3, इंडस्ट्रियल एरिया, शताब्दी नगर, मेरठ, उत्तर प्रदेश – 250103\n` +
       `🗺️ नक्शा: ${MAPS}\n🕘 सोमवार–शनिवार, सुबह 9 – शाम 6 (रविवार बंद)\n📞 ${PHONE}`,
@@ -400,8 +404,10 @@ const T = {
     support: (when: string) => `🙏 Pareshani ke liye maaf kijiye.\nHamari service team ko call karein: 📞 ${PHONE}\nYa neeche *Team se baat karein* dabayein, hum aapko ${when} call karenge.`,
     callConfirm: `📞 Kya aap chahte hain ki hamari team aapko call kare?\nPakka karne ke liye neeche *Team se baat karein* dabayein 👇\n\nYa abhi call karein: *${PHONE}*`,
     visitConfirm: `🏠 Kya aap apne ghar par *FREE site visit* chahte hain?\nPakka karne ke liye neeche *Free visit booking* dabayein 👇`,
-    alreadyHave: (when: string) =>
-      `✅ Aapki request humein pehle hi mil chuki hai.\nHamari team aapko ${when} call karegi.\n\nAbhi baat karni hai? Humein call karein: 📞 *${PHONE}*`,
+    alreadyVisit: (when: string) =>
+      `Aapke dhairya ke liye shukriya! 🙏\n\n✅ Aapki *free site visit* ki request hamare paas pehle se registered hai.\nHamari team aapko ${when} call karke aapki suvidha ka time fix karegi.\n\nAbhi baat karni hai? Humein call karein: 📞 *${PHONE}*`,
+    alreadyCall: (when: string) =>
+      `Aapke dhairya ke liye shukriya! 🙏\n\n✅ Aapki *call ki request* hamare paas pehle se registered hai.\nHamari team aapko ${when} call karegi.\n\nAbhi baat karni hai? Humein call karein: 📞 *${PHONE}*`,
     office:
       `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
       `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, subah 9 – shaam 6 (Sunday band)\n📞 ${PHONE}`,
@@ -549,8 +555,24 @@ async function sendMenu(phone: string, lang: Lang, body: string) {
   return sendWhatsappList(phone, body, T[lang].menuButton, MENU_ROWS[lang], T[lang].menuSection);
 }
 
-/** Phones whose lead already reached the team in the last day (set by runBot for this message). */
-const alreadyAsked = new Set<string>();
+/** Phones whose request already reached the team, and what it was (set by runBot for this message). */
+const alreadyAsked = new Map<string, "visit" | "call">();
+
+async function alreadyRegistered(phone: string, t: any, b: Record<string, Btn>, when: string, base: { intent: Intent; lang: Lang }): Promise<BotResult> {
+  const kind = alreadyAsked.get(phone) || "call";
+  await sendWhatsappButtons(phone, kind === "visit" ? t.alreadyVisit(when) : t.alreadyCall(when), [b.refer, b.price]);
+  return { ...base, alertTeam: false, summary: `asked again (${base.intent}) – ${kind} already registered` };
+}
+
+/** What the team was last emailed about for this lead within the window, or null. */
+function registeredRequest(titles: string[] | null): "visit" | "call" | null {
+  if (!emailedWithin(titles)) return null;
+  const last = (titles || [])
+    .map((t) => t.match(/^Team email @(\S+) \| (.*)$/))
+    .filter((m): m is RegExpMatchArray => Boolean(m))
+    .sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]))[0];
+  return last && /visit|area|location/.test(last[2]) ? "visit" : "call";
+}
 
 async function askOrCall(phone: string, t: any, b: Record<string, Btn>, when: string, msg: any, base: { intent: Intent; lang: Lang }): Promise<BotResult> {
   if (!tapped(msg)) {
@@ -578,11 +600,8 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       return { ...base, alertTeam: false, summary: "opened the menu" };
     case "visit":
     case "call":
-      // Already booked / asked today (website form or an earlier tap): no second booking, no second email.
-      if (tapped(msg) && alreadyAsked.has(phone)) {
-        await sendWhatsappButtons(phone, t.alreadyHave(when), [b.refer, b.price]);
-        return { ...base, alertTeam: false, summary: `tapped ${intent} again – already has a request` };
-      }
+      // Already booked / asked (website form or an earlier tap): say what is registered; no second booking or email.
+      if (alreadyAsked.has(phone)) return alreadyRegistered(phone, t, b, when, base);
       if (intent === "call") return askOrCall(phone, t, b, when, msg, base);
       // Typed words are a guess: the customer confirms with one tap before the team is told (owner's rule).
       if (!tapped(msg)) {
@@ -614,6 +633,7 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       await sendWhatsappButtons(phone, t.office, [b.visit, b.call, b.menu]);
       return { ...base, alertTeam: false, summary: "asked for the office address" };
     case "interested":
+      if (alreadyAsked.has(phone)) return alreadyRegistered(phone, t, b, when, base);
       await sendWhatsappButtons(phone, t.interested(when), [b.visit, b.call, b.menu]);
       return { ...base, alertTeam: true, summary: msg?.type === "text" ? "is INTERESTED (typed it)" : "tapped INTERESTED" };
     case "thanks":
@@ -627,6 +647,7 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       await sendWhatsappButtons(phone, t.media(when), [b.call, b.visit, b.menu]);
       return { ...base, alertTeam: true, summary: `sent a ${msg?.type || "file"} (please check and call)` };
     case "location": {
+      if (alreadyAsked.has(phone)) return alreadyRegistered(phone, t, b, when, base);
       const loc = msg?.location;
       const where = loc ? `${loc.name || loc.address || ""} https://maps.google.com/?q=${loc.latitude},${loc.longitude}`.trim() : "";
       await Promise.all([
@@ -686,7 +707,8 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
 export async function runBot(input: BotInput): Promise<BotResult> {
   const { phone, leadId, msg, text } = input;
   const state = mergeState(phone, input.noteTitles ? stateFromNotes(input.noteTitles) : null);
-  if (emailedWithin(input.noteTitles)) alreadyAsked.add(phone);
+  const registered = registeredRequest(input.noteTitles);
+  if (registered) alreadyAsked.set(phone, registered);
   else alreadyAsked.delete(phone);
   const buttonId: string | undefined = msg?.interactive?.button_reply?.id;
 

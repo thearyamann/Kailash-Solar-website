@@ -38,6 +38,8 @@ export const REFERRAL_MESSAGES: Record<
     no: string;
     tapToConfirm: string;
     cancelled: string;
+    earlier: (list: string, n: number) => string;
+    alreadyReferred: (f: string) => string;
     thanks: (f: string) => string;
   }
 > = {
@@ -54,6 +56,9 @@ export const REFERRAL_MESSAGES: Record<
     no: "❌ No, cancel",
     tapToConfirm: "Please tap *✅ Yes, confirm* or *❌ No, cancel* above. 🙏",
     cancelled: "No problem! 🙏 We have not saved this number.\nPlease refer only someone who knows you and wants solar.",
+    earlier: (list, n) => `📝 You have already referred: ${list}\nThis will be your referral number *${n}*.`,
+    alreadyReferred: (f) =>
+      `Thank you so much for thinking of us! 🙏\n\n✅ *${f}* is already registered with us, so you don't need to send it again.\nOur team will contact them soon.`,
     thanks: (f) =>
       `Thank you for your referral! 🙏\n\n` +
       `We will contact *${f}* and let you know if they are ready to get solar.\n\n` +
@@ -75,6 +80,9 @@ export const REFERRAL_MESSAGES: Record<
     no: "❌ नहीं, रद्द करें",
     tapToConfirm: "कृपया ऊपर *✅ हाँ, पक्का* या *❌ नहीं, रद्द करें* दबाएं। 🙏",
     cancelled: "कोई बात नहीं! 🙏 हमने यह नंबर सेव नहीं किया है।\nकृपया सिर्फ़ उन्हीं को refer करें जो आपको जानते हैं और सोलर लगवाना चाहते हैं।",
+    earlier: (list, n) => `📝 आप पहले ये refer कर चुके हैं: ${list}\nयह आपका *${n}वाँ* referral होगा।`,
+    alreadyReferred: (f) =>
+      `हमें याद रखने के लिए आपका बहुत-बहुत धन्यवाद! 🙏\n\n✅ *${f}* जी पहले से हमारे पास रजिस्टर हैं, इसलिए दोबारा भेजने की ज़रूरत नहीं है।\nहमारी टीम जल्द ही उनसे संपर्क करेगी।`,
     thanks: (f) =>
       `Thank you for your referral! 🙏\n\n` +
       `हम *${f}* जी से संपर्क करेंगे और आपको बताएंगे कि वो solar लगवाने के लिए तैयार हैं या नहीं।\n\n` +
@@ -96,6 +104,9 @@ export const REFERRAL_MESSAGES: Record<
     no: "❌ Nahi, cancel",
     tapToConfirm: "Kripya upar *✅ Haan, pakka* ya *❌ Nahi, cancel* dabayein. 🙏",
     cancelled: "Koi baat nahi! 🙏 Humne yeh number save nahi kiya hai.\nKripya sirf unhi ko refer karein jo aapko jaante hain aur solar lagwana chahte hain.",
+    earlier: (list, n) => `📝 Aap pehle yeh refer kar chuke hain: ${list}\nYeh aapka referral number *${n}* hoga.`,
+    alreadyReferred: (f) =>
+      `Humein yaad rakhne ke liye aapka bahut-bahut shukriya! 🙏\n\n✅ *${f}* ji pehle se hamare paas registered hain, isliye dobara bhejne ki zaroorat nahi hai.\nHamari team jald hi unse sampark karegi.`,
     thanks: (f) =>
       `Thank you for your referral! 🙏\n\n` +
       `Hum *${f}* ji se baat karenge aur aapko batayenge ki woh solar lagwane ke liye taiyaar hain ya nahi.\n\n` +
@@ -223,16 +234,16 @@ export async function continueReferral(
       await chooseReferralLanguage(fromPhone, picked, profileName);
       return true;
     }
-    return handleName(lead.id, fromPhone, profileName, text, hasDevanagari(text) ? "hi" : "en");
+    return handleName(lead.id, fromPhone, profileName, text, hasDevanagari(text) ? "hi" : "en", lead.noteTitles);
   }
 
-  if (step.kind === "ask name") return handleName(lead.id, fromPhone, profileName, text, step.lang);
+  if (step.kind === "ask name") return handleName(lead.id, fromPhone, profileName, text, step.lang, lead.noteTitles);
 
   if (step.kind === "confirm") {
     // Only a tap confirms; typed words get the reminder (a new number replaces the old one).
     const phone = extractIndianMobile(text);
     if (phone) {
-      await askConfirm(lead.id, fromPhone, step.friend || "Friend", phone, step.lang);
+      await askConfirm(lead.id, fromPhone, step.friend || "Friend", phone, step.lang, lead.noteTitles);
       return true;
     }
     await sendWhatsappText(fromPhone, REFERRAL_MESSAGES[step.lang].tapToConfirm);
@@ -245,21 +256,49 @@ export async function continueReferral(
     await sendWhatsappText(fromPhone, REFERRAL_MESSAGES[step.lang].badPhone);
     return true;
   }
-  await askConfirm(lead.id, fromPhone, step.friend || "Friend", phone, step.lang);
+  await askConfirm(lead.id, fromPhone, step.friend || "Friend", phone, step.lang, lead.noteTitles);
   return true;
 }
 
 /** Shows the friend's name and number with Yes / No buttons (owner's rule: no random numbers). */
-async function askConfirm(leadId: string, fromPhone: string, friend: string, phone: string, lang: Lang) {
+async function askConfirm(leadId: string, fromPhone: string, friend: string, phone: string, lang: Lang, titles: string[]) {
   const m = REFERRAL_MESSAGES[lang];
-  const shown = `${phone.slice(0, 5)} ${phone.slice(5)}`;
+  const shown = (p: string) => `${p.slice(0, 5)} ${p.slice(5)}`;
+  // Referring again (an hour or days later) is fine; the customer sees whom they already referred.
+  const earlier = earlierReferrals(titles);
+  if (earlier.some((r) => r.phone === phone)) {
+    await Promise.all([
+      sendWhatsappText(fromPhone, m.alreadyReferred(friend)),
+      addNoteToZohoLead(leadId, stepTitle("done", lang, friend, "already referred"), `Tried to refer ${friend} (+91${phone}) again – already referred.`),
+    ]);
+    return;
+  }
+  const before = earlier.length ? `\n\n${m.earlier(earlier.map((r) => `${r.friend} (${shown(r.phone)})`).join(", "), earlier.length + 1)}` : "";
   await Promise.all([
-    sendWhatsappButtons(fromPhone, m.confirm(friend, shown), [
+    sendWhatsappButtons(fromPhone, withEarlier(m.confirm(friend, shown(phone)), before), [
       { id: CONFIRM_BUTTON_IDS.yes, title: m.yes },
       { id: CONFIRM_BUTTON_IDS.no, title: m.no },
     ]),
     addNoteToZohoLead(leadId, stepTitle("confirm", lang, friend, `+91${phone}`), `Waiting for the customer to confirm ${friend} (+91${phone}) – ${istNowString()}.`),
   ]);
+}
+
+/** Puts the "already referred" lines just above the final question. */
+function withEarlier(confirm: string, before: string): string {
+  if (!before) return confirm;
+  const parts = confirm.split("\n\n");
+  const question = parts.pop();
+  return `${parts.join("\n\n")}${before}\n\n${question}`;
+}
+
+/** Friends this customer already referred and confirmed (newest last). */
+function earlierReferrals(titles: string[]): Array<{ friend: string; phone: string }> {
+  const out: Array<{ friend: string; phone: string; at: number }> = [];
+  for (const t of titles) {
+    const m = t.match(/^Referral – done @(\S+) \| (?:en|hi|hg) \| (.*?) \| \+91(\d{10})$/);
+    if (m && !out.some((r) => r.phone === m[3])) out.push({ friend: m[2], phone: m[3], at: Date.parse(m[1]) });
+  }
+  return out.sort((a, b) => a.at - b.at).map(({ friend, phone }) => ({ friend, phone }));
 }
 
 /** True while the customer still has to tap Yes / No for a referred friend. */
@@ -288,7 +327,7 @@ export async function confirmReferral(
   return true;
 }
 
-async function handleName(leadId: string, fromPhone: string, profileName: string, text: string, lang: Lang): Promise<boolean> {
+async function handleName(leadId: string, fromPhone: string, profileName: string, text: string, lang: Lang, titles: string[]): Promise<boolean> {
   const phoneInText = extractIndianMobile(text);
   const name = cleanFriendName(text);
   if (!name) {
@@ -297,7 +336,7 @@ async function handleName(leadId: string, fromPhone: string, profileName: string
   }
   if (phoneInText) {
     // Sent name and number together: straight to the Yes / No check.
-    await askConfirm(leadId, fromPhone, name, phoneInText, lang);
+    await askConfirm(leadId, fromPhone, name, phoneInText, lang, titles);
     return true;
   }
   // Together, so the customer doesn't wait for the CRM.
@@ -309,9 +348,19 @@ async function handleName(leadId: string, fromPhone: string, profileName: string
 }
 
 async function finishReferral(customerLeadIdValue: string, fromPhone: string, profileName: string, friend: string, friendPhone: string, lang: Lang) {
+  const now = istNowString();
+  // Someone we already have (a lead, customer or earlier referral): no second lead and no second email.
+  const known = await findZohoLeadByPhone(`91${friendPhone}`).catch(() => null);
+  if (known?.id) {
+    await Promise.all([
+      sendWhatsappText(fromPhone, REFERRAL_MESSAGES[lang].alreadyReferred(friend)),
+      addNoteToZohoLead(known.id, `Referral: also referred by ${profileName || "customer"}`, `Referred again via WhatsApp on ${now} by ${profileName || "Customer"} (+${fromPhone}). Already in Zoho, so no new email.`),
+      addNoteToZohoLead(customerLeadIdValue, stepTitle("done", lang, friend, "already registered"), `${friend} (+91${friendPhone}) was already in Zoho – no new email (${now}).`),
+    ]);
+    return;
+  }
   // Thank them first; saving, email and the team alert follow.
   await sendWhatsappText(fromPhone, REFERRAL_MESSAGES[lang].thanks(friend));
-  const now = istNowString();
   const referrer = `${profileName || "Customer"} (+${fromPhone})`;
   let friendLeadNote = "";
   let friendLeadId: string | undefined;

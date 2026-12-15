@@ -80,7 +80,8 @@ export const websiteTask = (isBooking: boolean): { what: string } => ({
 export const referralTask = (friend: string, referrer: string) => ({ what: `was referred by ${referrer}` });
 
 /** One email per person: Zoho note written after each team email. */
-export const EMAIL_WINDOW_H = 24;
+// 7 days (owner, 15 Dec 2026): a repeated request in this time is answered "already registered", never emailed again.
+export const EMAIL_WINDOW_H = 7 * 24;
 export const emailNoteTitle = (why: string) => `Team email @${new Date().toISOString()} | ${why}`;
 
 /** True when this lead's notes show a team email in the last EMAIL_WINDOW_H hours. */
