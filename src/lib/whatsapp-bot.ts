@@ -20,6 +20,7 @@ import { addNoteToZohoLead, updateZohoLead } from "@/lib/zoho";
 import { sendWhatsappButtons, sendWhatsappList, sendWhatsappText } from "@/lib/whatsapp";
 import { istNowString } from "@/lib/env";
 import type { Nudge } from "@/lib/engage";
+import { emailedWithin } from "@/lib/lead-email";
 
 /** "hg" = Hinglish (Hindi in English letters). Picked automatically, never asked. */
 export type Lang = "en" | "hi" | "hg";
@@ -303,6 +304,8 @@ const T = {
     support: (when: string) => `🙏 Sorry for the trouble.\nPlease call our service team: 📞 ${PHONE}\nOr tap *Talk to our team* below and we will call you ${when}.`,
     callConfirm: `📞 Do you want our team to call you?\nTap *Talk to our team* below to confirm 👇\n\nOr call us now: *${PHONE}*`,
     visitConfirm: `🏠 Do you want a *FREE site visit* at your home?\nTap *Book free visit* below to confirm 👇`,
+    alreadyHave: (when: string) =>
+      `✅ We already have your request.\nOur team will call you ${when}.\n\nWant to talk now? Call us: 📞 *${PHONE}*`,
     office:
       `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
       `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, 9 AM – 6 PM (Sunday closed)\n📞 ${PHONE}`,
@@ -349,6 +352,8 @@ const T = {
     support: (when: string) => `🙏 परेशानी के लिए माफ़ कीजिए।\nहमारी सर्विस टीम को call करें: 📞 ${PHONE}\nया नीचे *टीम से बात करें* दबाएं, हम आपको ${when} call करेंगे।`,
     callConfirm: `📞 क्या आप चाहते हैं कि हमारी टीम आपको call करे?\nपक्का करने के लिए नीचे *टीम से बात करें* दबाएं 👇\n\nया अभी call करें: *${PHONE}*`,
     visitConfirm: `🏠 क्या आप अपने घर पर *फ्री साइट विज़िट* चाहते हैं?\nपक्का करने के लिए नीचे *फ्री विज़िट बुक करें* दबाएं 👇`,
+    alreadyHave: (when: string) =>
+      `✅ आपकी रिक्वेस्ट हमें पहले ही मिल चुकी है।\nहमारी टीम आपको ${when} call करेगी।\n\nअभी बात करनी है? हमें call करें: 📞 *${PHONE}*`,
     office:
       `📍 *कैलाश सोलर*\n62, सेक्टर 3, इंडस्ट्रियल एरिया, शताब्दी नगर, मेरठ, उत्तर प्रदेश – 250103\n` +
       `🗺️ नक्शा: ${MAPS}\n🕘 सोमवार–शनिवार, सुबह 9 – शाम 6 (रविवार बंद)\n📞 ${PHONE}`,
@@ -395,6 +400,8 @@ const T = {
     support: (when: string) => `🙏 Pareshani ke liye maaf kijiye.\nHamari service team ko call karein: 📞 ${PHONE}\nYa neeche *Team se baat karein* dabayein, hum aapko ${when} call karenge.`,
     callConfirm: `📞 Kya aap chahte hain ki hamari team aapko call kare?\nPakka karne ke liye neeche *Team se baat karein* dabayein 👇\n\nYa abhi call karein: *${PHONE}*`,
     visitConfirm: `🏠 Kya aap apne ghar par *FREE site visit* chahte hain?\nPakka karne ke liye neeche *Free visit booking* dabayein 👇`,
+    alreadyHave: (when: string) =>
+      `✅ Aapki request humein pehle hi mil chuki hai.\nHamari team aapko ${when} call karegi.\n\nAbhi baat karni hai? Humein call karein: 📞 *${PHONE}*`,
     office:
       `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
       `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, subah 9 – shaam 6 (Sunday band)\n📞 ${PHONE}`,
@@ -542,6 +549,18 @@ async function sendMenu(phone: string, lang: Lang, body: string) {
   return sendWhatsappList(phone, body, T[lang].menuButton, MENU_ROWS[lang], T[lang].menuSection);
 }
 
+/** Phones whose lead already reached the team in the last day (set by runBot for this message). */
+const alreadyAsked = new Set<string>();
+
+async function askOrCall(phone: string, t: any, b: Record<string, Btn>, when: string, msg: any, base: { intent: Intent; lang: Lang }): Promise<BotResult> {
+  if (!tapped(msg)) {
+    await sendWhatsappButtons(phone, t.callConfirm, [b.call, b.visit, b.menu]);
+    return { ...base, alertTeam: false, summary: "typed about a call – asked to confirm" };
+  }
+  await sendWhatsappButtons(phone, t.call(when), [b.visit, b.price, b.menu]);
+  return { ...base, alertTeam: true, summary: "asked for a CALL BACK" };
+}
+
 /** A button or menu row the customer tapped (ours or a campaign template's), not words they typed. */
 const tapped = (msg: any) => msg?.type === "interactive" || msg?.type === "button";
 
@@ -558,6 +577,13 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       await sendMenu(phone, lang, t.menuAgain);
       return { ...base, alertTeam: false, summary: "opened the menu" };
     case "visit":
+    case "call":
+      // Already booked / asked today (website form or an earlier tap): no second booking, no second email.
+      if (tapped(msg) && alreadyAsked.has(phone)) {
+        await sendWhatsappButtons(phone, t.alreadyHave(when), [b.refer, b.price]);
+        return { ...base, alertTeam: false, summary: `tapped ${intent} again – already has a request` };
+      }
+      if (intent === "call") return askOrCall(phone, t, b, when, msg, base);
       // Typed words are a guess: the customer confirms with one tap before the team is told (owner's rule).
       if (!tapped(msg)) {
         await sendWhatsappButtons(phone, t.visitConfirm, [b.visit, b.call, b.menu]);
@@ -584,13 +610,6 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
     case "emi":
       await sendWhatsappButtons(phone, t.emi, [b.visit, b.price, b.menu]);
       return { ...base, alertTeam: false, summary: "asked about ₹0 down payment / EMI" };
-    case "call":
-      if (!tapped(msg)) {
-        await sendWhatsappButtons(phone, t.callConfirm, [b.call, b.visit, b.menu]);
-        return { ...base, alertTeam: false, summary: "typed about a call – asked to confirm" };
-      }
-      await sendWhatsappButtons(phone, t.call(when), [b.visit, b.price, b.menu]);
-      return { ...base, alertTeam: true, summary: "asked for a CALL BACK" };
     case "office":
       await sendWhatsappButtons(phone, t.office, [b.visit, b.call, b.menu]);
       return { ...base, alertTeam: false, summary: "asked for the office address" };
@@ -667,6 +686,8 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
 export async function runBot(input: BotInput): Promise<BotResult> {
   const { phone, leadId, msg, text } = input;
   const state = mergeState(phone, input.noteTitles ? stateFromNotes(input.noteTitles) : null);
+  if (emailedWithin(input.noteTitles)) alreadyAsked.add(phone);
+  else alreadyAsked.delete(phone);
   const buttonId: string | undefined = msg?.interactive?.button_reply?.id;
 
   // 1) Language buttons (or the words "Hindi" / "English").
