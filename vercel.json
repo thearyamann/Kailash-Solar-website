@@ -3,7 +3,7 @@
   "crons": [{ "path": "/api/cron/ads-signals", "schedule": "30 13 * * *" }],
   "schedules": {
     "whatsapp-engage": {
-      "schedule": "*/15 9-19 * * *",
+      "schedule": "*/15 8-22 * * *",
       "timezone": "Asia/Kolkata",
       "path": "/api/cron/engage",
       "requestMethod": "GET"

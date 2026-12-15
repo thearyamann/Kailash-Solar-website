@@ -872,13 +872,12 @@ const REFER_IMAGE = `${SITE}/marketing/refer-and-earn.jpg`;
 
 // Subsidy facts (pmsuryaghar.gov.in, 14 Dec 2026): new applications stop at the 1 crore limit and reopen in small
 // batches of slots; the scheme ends 31 March 2027. Keep this wording true if the portal changes.
-const NUDGE: Record<Lang, { more: string; visit: string; price: string; emi: string; friendName: string; friendPhone: (f: string) => string; offer: string; h8: string; h16: string; last: string }> = {
+const NUDGE: Record<Lang, { more: string; visit: string; price: string; emi: string; friendName: string; friendPhone: (f: string) => string; offer: string; h16: string; last: string }> = {
   en: {
     more: "⏳ *Please don't wait too long!*\n\nSubsidy forms open only for a short time, then they close. If you delay, you could lose *₹1,08,000*.\n\nBook now, so your form goes in on time 👇",
-    visit: "🏠 *Your FREE visit booking is not complete!*\n\nJust type your *area / colony or PIN code*. Our team will call you and fix the time.",
+    visit: "🏠 *Your FREE site visit is not booked yet!*\n\nTo book your *FREE site visit and call*, just tap *✅ Yes, book visit* below 👇",
     price: "☀️ You asked about the solar price. 😊\n\nWe will tell you the exact price for your home at a *FREE visit*.\n\nSubsidy forms open only for a short time. If you delay, you could lose *₹1,08,000* 👇",
     emi: "💰 You asked about *₹0 down payment*. 😊\n\nAt a *FREE visit*, our team will tell you the monthly EMI for your home.\n\nShall we book it now? 👇",
-    h8: "💡 *Is your electricity bill too high?*\n\nThe longer you wait, the more bills you pay. With solar, your bill can become much lower.\n\nFind out how much you can save, at a *FREE visit* 👇",
     h16: "🏠 *Don't be late for the subsidy!*\n\nWhen the subsidy form opens, we can fill it straight away for homes whose visit is already done.\n\nDon't miss *₹1,08,000*. Book your *FREE visit* today 👇",
     last: "🙏 *This is our last reminder.*\n\nIf you want solar, book your *FREE visit* now. Then you won't be late for the *₹1,08,000* subsidy.\n\nIt takes just one tap 👇",
     friendName: "🎁 Your referral is almost done!\nJust type your friend's *name*. You get *₹3,000* when they install solar.",
@@ -888,10 +887,9 @@ const NUDGE: Record<Lang, { more: string; visit: string; price: string; emi: str
   },
   hi: {
     more: "⏳ *ज़्यादा इंतज़ार न करें!*\n\nसब्सिडी के फॉर्म थोड़े समय के लिए ही खुलते हैं, फिर बंद हो जाते हैं। देर की तो *₹1,08,000* का घाटा हो सकता है।\n\nअपना फॉर्म समय पर भरवाने के लिए अभी बुक करें 👇",
-    visit: "🏠 *आपकी फ्री विज़िट की बुकिंग अधूरी है!*\n\nबस अपना *एरिया / कॉलोनी या पिन कोड* लिख दें। हमारी टीम आपको call करके समय तय कर लेगी।",
+    visit: "🏠 *आपकी फ्री साइट विज़िट अभी बुक नहीं हुई है!*\n\n*फ्री साइट विज़िट और कॉल* बुक करने के लिए नीचे *✅ हाँ, बुक करें* दबाएं 👇",
     price: "☀️ आपने सोलर की कीमत पूछी थी। 😊\n\nआपके घर की सही कीमत हम *फ्री विज़िट* पर बताएंगे।\n\nसब्सिडी के फॉर्म थोड़े समय के लिए ही खुलते हैं। देर की तो *₹1,08,000* का घाटा हो सकता है 👇",
     emi: "💰 आपने *₹0 डाउन पेमेंट* के बारे में पूछा था। 😊\n\n*फ्री विज़िट* पर हमारी टीम बताएगी कि आपके घर की EMI कितनी बनेगी।\n\nअभी बुक करें? 👇",
-    h8: "💡 *बिजली का बिल ज़्यादा आ रहा है?*\n\nजितनी देर करेंगे, उतने ज़्यादा बिल भरने पड़ेंगे। सोलर से आपका बिल बहुत कम हो सकता है।\n\n*फ्री विज़िट* पर जानें कि आपका कितना बचेगा 👇",
     h16: "🏠 *सब्सिडी में पीछे न रह जाएं!*\n\nसब्सिडी का फॉर्म खुलते ही हम उन घरों का फॉर्म तुरंत भर सकते हैं, जिनकी विज़िट हो चुकी है।\n\n*₹1,08,000* का मौका न छोड़ें। आज ही *फ्री विज़िट* बुक करें 👇",
     last: "🙏 *यह हमारा आख़िरी reminder है।*\n\nसोलर लगवाना है तो अभी *फ्री विज़िट* बुक कर लें, ताकि *₹1,08,000* की सब्सिडी में देर न हो।\n\nबस एक बटन दबाना है 👇",
     friendName: "🎁 आपका referral बस पूरा होने वाला है!\nअपने दोस्त का *नाम* लिख दें। उनके घर सोलर लगने पर आपको *₹3,000* मिलेंगे।",
@@ -900,17 +898,16 @@ const NUDGE: Record<Lang, { more: string; visit: string; price: string; emi: str
       "🎁 *Refer करें और ₹3,000 पाएं!*\n\nअपने दोस्त, रिश्तेदार या पड़ोसी को Kailash Solar refer करें। उनका सोलर install होते ही आपको *₹3,000* मिलेंगे।",
   },
   hg: {
-    more: "⏳ *Zyada wait na karein!*\n\nSubsidy ke form thode time ke liye hi khulte hain, phir band ho jaate hain. Der ki toh *₹1,08,000* ka ghaata ho sakta hai.\n\nApna form time par bharwane ke liye abhi book karein 👇",
-    visit: "🏠 *Aapki FREE visit ki booking adhoori hai!*\n\nBas apna *area / colony ya PIN code* likh dein. Hamari team aapko call karke time fix kar legi.",
-    price: "☀️ Aapne solar ki price poochi thi. 😊\n\nAapke ghar ki sahi price hum *FREE visit* par batayenge.\n\nSubsidy ke form thode time ke liye hi khulte hain. Der ki toh *₹1,08,000* ka ghaata ho sakta hai 👇",
+    more: "⏳ *Zyada wait na karein!*\n\nSubsidy ke form thode time ke liye hi khulte hain, phir band ho jaate hain. Der ki toh *₹1,08,000* ka loss ho sakta hai.\n\nApna form time par bharwane ke liye abhi book karein 👇",
+    visit: "🏠 *Aapki FREE site visit abhi book nahi hui hai!*\n\n*FREE site visit aur call* book karne ke liye neeche *✅ Haan, book karein* dabayein 👇",
+    price: "☀️ Aapne solar ki price poochi thi. 😊\n\nAapke ghar ki sahi price hum *FREE visit* par batayenge.\n\nSubsidy ke form thode time ke liye hi khulte hain. Der ki toh *₹1,08,000* ka loss ho sakta hai 👇",
     emi: "💰 Aapne *₹0 down payment* ke baare mein poocha tha. 😊\n\n*FREE visit* par hamari team batayegi ki aapke ghar ki EMI kitni banegi.\n\nAbhi book karein? 👇",
-    h8: "💡 *Bijli ka bill zyada aa raha hai?*\n\nJitni der karenge, utne zyada bill bharne padenge. Solar se aapka bill bahut kam ho sakta hai.\n\n*FREE visit* par jaanein ki aapka kitna bachega 👇",
-    h16: "🏠 *Subsidy mein peeche na reh jayein!*\n\nSubsidy ka form khulte hi hum un gharon ka form turant bhar sakte hain, jinki visit ho chuki hai.\n\n*₹1,08,000* ka mauka na chhodein. Aaj hi *FREE visit* book karein 👇",
-    last: "🙏 *Yeh hamara aakhri reminder hai.*\n\nSolar lagwana hai toh abhi *FREE visit* book kar lein, taaki *₹1,08,000* ki subsidy mein der na ho.\n\nBas ek button dabana hai 👇",
+    h16: "🏠 *Subsidy mein peeche na reh jayein!*\n\nSubsidy ka form khulte hi hum un gharon ka form jaldi bhar sakte hain, jinki visit ho chuki hai.\n\n*₹1,08,000* miss na karein. Aaj hi *FREE visit* book karein 👇",
+    last: "🙏 *Yeh hamara last reminder hai.*\n\nSolar lagwana hai toh abhi *FREE visit* book kar lein, taaki *₹1,08,000* ki subsidy mein der na ho.\n\nBas ek button dabana hai 👇",
     friendName: "🎁 Aapka referral bas poora hone wala hai!\nApne dost ka *naam* likh dein. Unke ghar solar lagne par aapko *₹3,000* milenge.",
     friendPhone: (f) => `🎁 Aapka referral bas poora hone wala hai!\n*${f}* ji ka *mobile number* likh dein. Unke ghar solar lagne par aapko *₹3,000* milenge.`,
     offer:
-      "🎁 *Refer karein aur ₹3,000 paayein!*\n\nApne dost, rishtedaar ya padosi ko Kailash Solar refer karein. Unka solar install hote hi aapko *₹3,000* milenge.",
+      "🎁 *Refer karein aur ₹3,000 paayein!*\n\nApne dost, relative ya padosi ko Kailash Solar refer karein. Unka solar install hote hi aapko *₹3,000* milenge.",
   },
 };
 
@@ -919,15 +916,14 @@ export async function sendNudge(phone: string, lang: Lang, nudge: Nudge) {
   const t = NUDGE[lang];
   const b = B[lang];
   if (nudge.kind === "offer") return sendWhatsappButtons(phone, t.offer, [b.refer, b.visit, b.menu], REFER_IMAGE);
-  if (nudge.kind === "8h") return sendWhatsappButtons(phone, t.h8, [b.visit, b.emi, b.call]);
   if (nudge.kind === "16h") return sendWhatsappButtons(phone, t.h16, [b.visit, b.price, b.call]);
   if (nudge.kind === "last") return sendWhatsappButtons(phone, t.last, [b.visit, b.call, b.menu]);
   if (nudge.referral) {
     const { step, friend } = nudge.referral;
     return sendWhatsappText(phone, step === "ask phone" && friend ? t.friendPhone(friend) : t.friendName);
   }
-  // Visit booking left half-way: they only have to type their area, so no buttons that lead away.
-  if (nudge.topic === "visit") return sendWhatsappText(phone, t.visit);
+  // Asked to confirm a visit but never tapped: one tap books it.
+  if (nudge.topic === "visit") return sendWhatsappButtons(phone, t.visit, [b.visitYes, b.call, b.menu]);
   if (nudge.topic === "price") return sendWhatsappButtons(phone, t.price, [b.visit, b.emi, b.call]);
   if (nudge.topic === "emi") return sendWhatsappButtons(phone, t.emi, [b.visit, b.price, b.call]);
   return sendWhatsappButtons(phone, t.more, [b.visit, b.price, b.call]);

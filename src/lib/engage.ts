@@ -2,9 +2,10 @@
  * Free automatic follow-ups on WhatsApp (owner's request, 14 Dec 2026).
  *
  * After a customer writes to us, WhatsApp allows normal messages for 24 hours (free up to 1,000 a month per number).
- * If they stay quiet we send up to four different messages (owner's timing, 14 Dec 2026):
- *   "first"  2 hours (1 hour if they look interested): continue where they stopped, or don't miss the subsidy
- *   "8h"     8 hours: electricity bill savings
+ * If they stay quiet we send up to three different messages (owner's timing, 14 Dec 2026):
+ *   "first"  2 hours (1 hour if they look interested): continue where they stopped (a visit not yet confirmed with
+ *            the tap, a referral half-way, a price / EMI question), or don't miss the subsidy
+ *   (no 8-hour message: owner removed it, 15 Dec 2026)
  *   "16h"    16 hours: be ready for the subsidy form
  *   "offer"  20 hours: the ₹3,000 Refer & Earn offer with its image, once per customer, ever; "last" if they had it
  * If the night skipped some, only the latest one is sent, never several together.
@@ -36,7 +37,6 @@ const FIRST_AFTER = 2 * HOUR;
 const FIRST_AFTER_INTERESTED = 1 * HOUR;
 const ENGAGED_MESSAGES = 3;
 const INTEREST_INTENTS: Intent[] = ["price", "emi", "refer", "visit", "interested", "call", "warranty", "netmeter", "battery"];
-const SECOND_AFTER = 8 * HOUR;
 const THIRD_AFTER = 16 * HOUR;
 const OFFER_AFTER = 20 * HOUR;
 /** Safety margin before WhatsApp closes the 24-hour window. */
@@ -44,8 +44,8 @@ const WINDOW_END = 23.5 * HOUR;
 const GAP_BETWEEN = 3.5 * HOUR;
 const MAX_PER_DAY = 4;
 /** India time, 24h clock. The timer itself also only runs in these hours. */
-const DAY_START = 9;
-const DAY_END = 20;
+const DAY_START = 8;
+const DAY_END = 23; // owner, 15 Dec 2026: evenings and nights are when most people use their phone
 
 /** Requests where the customer was told "our team will call you": the team takes over, the bot stays quiet. */
 // Only these reach the team (email); after them the automatic follow-ups stay quiet.
@@ -90,11 +90,10 @@ export function planNudge(recent: TimedNote[], allTitles: string[], status: stri
   if (hour < DAY_START || hour >= DAY_END) return null;
   if (allTitles.some((t) => /^WhatsApp: Opted out/i.test(t))) return null;
   if (NO_FOLLOWUP_STATUSES.includes((status || "").trim().toLowerCase())) return null;
-  // The team is handling a request, so stay quiet – except a visit booking left half-way (no area / PIN yet).
-  const teamNotes = recent.filter((n) => /^Bot – team @/.test(n.title)).sort((a, b) => b.at - a.at);
-  const visitUnfinished =
-    teamNotes.length > 0 && teamNotes.every((n) => / \| visit(_yes)?$/.test(n.title)) && Boolean(stateFromNotes(allTitles, now).askArea);
-  if (teamNotes.length && !visitUnfinished) return null;
+  // The team is handling a confirmed request (visit or call, after the customer's tap), so stay quiet.
+  if (recent.some((n) => /^Bot – team @/.test(n.title))) return null;
+  // We asked "Shall we book a FREE visit?" and they have not tapped "Yes, book visit" yet.
+  const visitUnfinished = Boolean(stateFromNotes(allTitles, now).askArea);
   if (recent.some((n) => /^Website (Site Visit Booked|Lead:)/i.test(n.title) && n.at > last)) return null;
 
   const sent = allTitles.flatMap((t) => {
@@ -107,7 +106,6 @@ export function planNudge(recent: TimedNote[], allTitles: string[], status: stri
   if (today.length >= MAX_PER_DAY || today.some((s) => now - s.at < GAP_BETWEEN)) return null;
 
   const quiet = now - last;
-  if (visitUnfinished) return today.some((s) => s.kind === "first") ? null : { kind: "first", topic: "visit" };
   const step = allTitles.map(parseStep).filter((s) => s !== null).sort((a, b) => b!.at - a!.at)[0] || null;
   const referred = step?.kind === "done";
   if (referred && step!.at >= last - 5 * MIN) return null; // just finished a referral and was thanked
@@ -117,7 +115,7 @@ export function planNudge(recent: TimedNote[], allTitles: string[], status: stri
 
   // The last one goes out late in the window; earlier (in the evening) if the window would close before the morning.
   const nextMorning = now + (24 - hour + DAY_START + 0.5) * HOUR;
-  const lastChance = hour >= 18.5 && nextMorning - last > WINDOW_END && quiet >= 6 * HOUR;
+  const lastChance = hour >= DAY_END - 1.5 && nextMorning - last > WINDOW_END && quiet >= 6 * HOUR;
   if ((quiet >= OFFER_AFTER || lastChance) && done < 4) {
     return { kind: referred || sent.some((s) => s.kind === "offer") ? "last" : "offer" };
   }
@@ -126,19 +124,20 @@ export function planNudge(recent: TimedNote[], allTitles: string[], status: stri
   const newest = recent.filter((n) => /^WhatsApp: "/.test(n.title)).sort((a, b) => b.at - a.at)[0];
   const said = (newest && saidIn(newest.title)) || "";
   const lastIntent = detectIntent({ type: "text" }, said);
-  if (/^\[reaction/.test(said) || lastIntent === "thanks") return null;
+  if ((/^\[reaction/.test(said) || lastIntent === "thanks") && !visitUnfinished) return null;
 
   // What they were in the middle of, if anything.
   const unfinished: Nudge | null =
     step && (step.kind === "ask name" || step.kind === "ask phone") && now - step.at < 24 * HOUR
       ? { kind: "first", referral: { step: step.kind, friend: step.friend } }
-      : lastIntent === "price" || lastIntent === "emi"
+      : visitUnfinished
+        ? { kind: "first", topic: "visit" }
+        : lastIntent === "price" || lastIntent === "emi"
         ? { kind: "first", topic: lastIntent }
         : null;
 
   if (quiet >= THIRD_AFTER) return done < 3 ? { kind: "16h" } : null;
-  // Wrote in the evening, nothing sent at night: in the morning still continue where they stopped.
-  if (quiet >= SECOND_AFTER) return done === 0 && unfinished ? unfinished : done < 2 ? { kind: "8h" } : null;
+  // No 8-hour message (owner, 15 Dec 2026). Wrote in the evening, nothing sent at night: the 2-hour one goes in the morning.
   if (done >= 1 || quiet < (looksInterested(recent) ? FIRST_AFTER_INTERESTED : FIRST_AFTER)) return null;
   return unfinished || { kind: "first" };
 }

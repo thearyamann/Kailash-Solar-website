@@ -20,7 +20,7 @@ const MAX_PER_RUN = 25;
 const isTestPhone = (phone: string) => TEST_PHONES.includes(createHash("sha256").update(phone).digest("hex"));
 
 /**
- * Every 15 minutes, 9 AM – 8 PM India time (vercel.json "schedules"): free follow-ups to customers who went quiet
+ * Every 15 minutes, 8 AM – 11 PM India time (vercel.json "schedules"): free follow-ups to customers who went quiet
  * inside WhatsApp's 24-hour window. Rules: src/lib/engage.ts. Needs Authorization: Bearer CRON_SECRET.
  */
 export async function GET(request: NextRequest) {
