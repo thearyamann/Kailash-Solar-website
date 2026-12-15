@@ -4,7 +4,7 @@ import { addNoteToZohoLead, addTagsToZohoLead, createZohoLead, fetchLeadNoteTitl
 import { failedConfirmationName, sendLeadConfirmationBackup, sendTeamLeadAlert, showTyping, teamWhatsappNumber } from "@/lib/whatsapp";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendTeamReminderList } from "@/lib/team-reminders";
-import { chooseReferralLanguage, continueReferral, LANG_BUTTON_IDS, startReferral } from "@/lib/referral-flow";
+import { chooseReferralLanguage, CONFIRM_BUTTON_IDS, confirmReferral, continueReferral, LANG_BUTTON_IDS, startReferral, waitingForReferralConfirm } from "@/lib/referral-flow";
 import { detectIntent, runBot, type BotResult } from "@/lib/whatsapp-bot";
 import { claimEmail, EMAIL_INTENTS, emailedWithin, emailNoteTitle, sendLeadEmail, whatsappTask } from "@/lib/lead-email";
 import { TEAM_INTENTS, teamNoteTitle } from "@/lib/engage";
@@ -135,9 +135,19 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
       if (leadId) {
         noteTitles = await fetchLeadNoteTitles(leadId);
 
+        // Yes / No under a referred friend's details.
+        if (buttonId === CONFIRM_BUTTON_IDS.yes || buttonId === CONFIRM_BUTTON_IDS.no) {
+          try {
+            if (await confirmReferral(fromPhone, buttonId, profileName, { id: leadId, noteTitles })) return;
+          } catch (err) {
+            console.error("[Referral] confirm failed:", err);
+          }
+        }
+
         // Customer is in the middle of the referral chat (typing the friend's name or number). Only plain text that
         // isn't a clear request ("price?", "menu", "stop" …) is treated as a referral answer.
-        if (msg.type === "text" && intent === "unknown" && !isOptOut) {
+        // (While the Yes / No buttons are waiting, any typed reply gets the "please tap" reminder.)
+        if (msg.type === "text" && !isOptOut && (intent === "unknown" || waitingForReferralConfirm(noteTitles))) {
           try {
             if (await continueReferral(fromPhone, text, profileName, { id: leadId, noteTitles })) return;
           } catch (err) {
