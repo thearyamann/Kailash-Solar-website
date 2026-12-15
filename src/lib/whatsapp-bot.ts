@@ -40,6 +40,11 @@ export type Intent =
   | "location"
   | "optout"
   | "change_lang"
+  | "warranty"
+  | "netmeter"
+  | "service"
+  | "battery"
+  | "support"
   | "unknown";
 
 export const BOT_LANG_IDS = { en: "bot_lang_en", hi: "bot_lang_hi" } as const;
@@ -63,13 +68,23 @@ const RX = {
   greeting:
     /^\s*(hi+|hii+|hello+|helo|hlo|hey+|namaste|namaskar|ram\s*ram|radhe\s*radhe|jai\s*shree\s*ram|good\s*(morning|afternoon|evening)|नमस्ते|नमस्कार|हेलो|हाय|राम\s*राम|menu|start|मेन्यू)(?=$|[\s,.!?🙏])/i,
   menu: /^\s*(menu|main\s*menu|(all\s*)?options?|मेन्यू|मेनू)\s*$/i,
-  refer: /refer|रेफर/i,
+  refer: /refer|reference|रेफर|रेफ़र|(dost|friend|padosi|padoshi|rishtedar|neighbou?r)\b.*\b(ka|ki|ke|number|no\.?|lagwana|chahiye|interested)\b|(दोस्त|पड़ोसी|रिश्तेदार).*(नंबर|लगवाना|चाहिए)/i,
   emi: /\bemi\b|loan|financ|down\s*-?\s*payment|kist|installment|instalment|किस्त|लोन|ईएमआई|डाउन\s*पेमेंट/i,
   price:
     /price|cost|rate|kharch|paisa|paise|rupay|rupee|budget|quotation|quote|subsid|kimat|keemat|daam|kitn[ae]\s*(ka|ki|ke|me|mein|m|lag|pad|aay|aa|rs|rupay|paise|kharch)|कीमत|दाम|खर्च|पैसे|रुपये|सब्सिडी|रेट|कितने\s*(का|में|रुपये|पैसे)|कितना\s*(खर्च|लगेगा|पड़ेगा|आएगा)/i,
-  visit: /visit|survey|site|book|appointment|aa\s*ja|aaiye|ghar\s*aa|inspection|विज़िट|विजिट|सर्वे|बुक/i,
+  visit:
+    /visit|survey|site|book|appointment|aa\s*ja|aaiye|ghar\s*aa|inspection|aake|aa\s*ke|aakar|aa\s*kar|aaoge|aaogey|aaenge|aayenge|aa\s*jao|kab\s*(aa|aay)|(aadmi|engineer|banda|bande|kisi\s*ko|team|technician|insaan)\s*(ko\s*)?(bhej|bhij)|dekh\s*(lo|lijiye|jao|jaiye|ke\s*jao)|(chhat|chat|roof|ghar)\s*(ko\s*)?(dekh|check|naap)|milne\s*aa|विज़िट|विजिट|सर्वे|बुक|आकर|आके|आओगे|आइए|आ\s*जाओ|कब\s*आ|(आदमी|इंजीनियर|किसी\s*को|टीम|बंदा).*भेज|देख\s*(लो|लीजिए|जाओ)|छत\s*(देख|चेक|नाप)|मिलने\s*आ/i,
   office: /address|office|location|where|kaha|kahan|shop|showroom|पता|ऑफिस|कहाँ|कहां|दफ्तर/i,
-  call: /call|phone|number|contact|baat|talk|speak|कॉल|फोन|फ़ोन|नंबर|बात/i,
+  call: /call|phone|number|contact|baat|talk|speak|sampark|samprk|ring\s*kar|milna|mil\s*sakt|mulakat|madad|help|baat\s*kar|jaldi\s*(batao|btao|bataiye|bataye|reply|jawab)|कॉल|फोन|फ़ोन|नंबर|बात|संपर्क|मिलना|मदद|कॉन्टैक्ट|कांटेक्ट|कॉन्टेक्ट|जल्दी\s*(बताओ|बताइए|बताएं|जवाब)/i,
+  // Existing customer with a problem: a broken part, or the words complaint / repair.
+  support:
+    /complain|complaint|shikayat|repair|fault|kharab|kharaab|not\s*working|kaam\s*nahi|kam\s*nahi|kaam\s*nhi|nahi\s*chal|nhi\s*chal|not\s*connect|disconnect|no\s*generation|generation\s*(kam|low|nahi|nhi)|(inverter|panel|plant|system|app|wifi|wi-fi|meter)\b.*\b(not|nahi|nhi|band|problem|issue|error|off)\b|शिकायत|खराब|ख़राब|रिपेयर|समस्या|काम\s*नहीं|नहीं\s*चल|(इन्वर्टर|पैनल|प्लांट|सिस्टम|ऐप|वाईफाई|मीटर).*(बंद|नहीं|दिक्कत|प्रॉब्लम)/i,
+  warranty: /warrant|guarant|garant|gaurant|वारंटी|गारंटी/i,
+  netmeter: /net\s*-?\s*meter|meter\s*(kab|kaise|kitne|lag|chahiye)|bidirection|\bmeter\b|नेट\s*मीटर|मीटर/i,
+  service: /\bamc\b|maint[ae]n|servic|cleaning|safai|saaf|सर्विस|मेंटेनेंस|मेंटेनेन्स|सफाई|साफ/i,
+  battery: /batter|backup|back\s*up|power\s*cut|light\s*(jaati|jati|chali|kat)|bijli\s*(jaati|jati|chali|kat)|बैटरी|बैकअप|बिजली\s*(जाती|चली|कट)|लाइट\s*(जाती|चली|कट)/i,
+  // Monthly bill amounts ("bill 4000 aata hai") get the price & subsidy answer.
+  bill: /\bbill\b|बिल/i,
   interestedButton: /interest|yes|haan|ha+n|हाँ|हां|book/i,
   // Typed instead of tapped: the whole message is a "yes" ("yes", "haan ji", "जी हाँ") …
   yesOnly:
@@ -143,12 +158,18 @@ export function detectIntent(msg: any, text: string): Intent {
   if (RX.menu.test(t)) return "menu";
   if (RX.thanks.test(t)) return "thanks";
   if (RX.yesOnly.test(t)) return "interested";
+  if (RX.support.test(t)) return "support";
   if (RX.refer.test(t)) return "refer";
+  if (RX.warranty.test(t)) return "warranty";
+  if (RX.netmeter.test(t)) return "netmeter";
+  if (RX.battery.test(t)) return "battery";
   if (RX.emi.test(t)) return "emi";
   if (RX.price.test(t)) return "price";
   if (RX.visit.test(t)) return "visit";
+  if (RX.service.test(t)) return "service";
   if (RX.office.test(t)) return "office";
   if (RX.call.test(t)) return "call";
+  if (RX.bill.test(t)) return "price";
   if (RX.interestedText.test(t) && !RX.negative.test(t)) return "interested";
   // "Free hai?", "muft bijli" → the subsidy answer ("free site visit" was caught by visit above).
   if (RX.free.test(t)) return "price";
@@ -253,7 +274,7 @@ const T = {
       "Welcome to *Kailash Solar* – Meerut's No. 1 Solar Company. ☀️\n\n✅ Total government subsidy: *₹1,08,000* (only till *March 2027*)\n🎁 Refer a friend and get *₹3,000*\n\nHow can we help you? Tap a button below 👇",
     menuAgain: "What would you like to know? Tap *📋 Open menu* below 👇",
     unknown: (when: string) =>
-      `Sorry, I didn't understand that. 🙏\nPlease tap *📋 Open menu* below and choose what you need 👇\n\nWe have also sent your message to our team. They will call you ${when}.`,
+      `Sorry, I didn't understand that. 🙏\nPlease tap *📋 Open menu* below and choose what you need 👇\n\nTo talk to our team, choose *Talk to our team* in the menu or call 📞 ${PHONE}`,
     visit:
       `🏠 *Book your FREE site visit*\n\nOur engineer visits your home, checks your roof and bill, and tells you the exact price – free of cost.\n\n` +
       `👉 Book in 30 seconds: ${SITE}/book-visit\n\nOr simply reply here with your *area / colony or PIN code* and our team will call you to fix a time.`,
@@ -267,14 +288,25 @@ const T = {
       `In most homes the monthly EMI is less than the current electricity bill.\n\nOur team explains every EMI option at your free site visit.`,
     call: (when: string) =>
       `📞 Call us: *${PHONE}*\nTap to call: ${SITE}/call\n🕘 Mon–Sat, 9 AM – 6 PM\n\nWe have also asked our team to call you ${when}.`,
+    warranty:
+      `🛡️ *Warranty*\n\nOur Tier-1 solar panels (like Waaree / Adani) come with up to *30 years performance warranty*.\n` +
+      `The exact warranty for panels, inverter and other parts is written in your quotation.\n\nOur engineer explains everything at your *free site visit*.`,
+    netmeter:
+      `⚡ *Net metering*\n\nYes! Kailash Solar does the complete net metering work with PVVNL for you.\nOnly the one-time meter fee is paid to PVVNL.\n\n` +
+      `Extra units made by your solar go to the grid and reduce your bill.`,
+    service: `🔧 *Service after installation*\n\nYes! We give *free AMC support* after installation.\nOur own team is in Meerut, so help is just one call away: 📞 ${PHONE}`,
+    battery:
+      `🔋 *Battery backup*\n\nYes, we also install solar with battery backup, so you get power even during power cuts.\n` +
+      `Our engineer suggests the right option for your home at the *free site visit*.`,
+    support: (when: string) => `🙏 Sorry for the trouble.\nPlease call our service team: 📞 ${PHONE}\nOr tap *Talk to our team* below and we will call you ${when}.`,
     office:
       `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
       `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, 9 AM – 6 PM (Sunday closed)\n📞 ${PHONE}`,
     interested: (when: string) =>
-      `Thank you for your interest! 🙏\nOur team will call you ${when}.\n\n👉 Want to book your *FREE site visit* right now? ${SITE}/book-visit`,
+      `Thank you for your interest! 🙏\n\n👉 Book your *FREE site visit*: ${SITE}/book-visit\nOr tap *Talk to our team* below and we will call you ${when}.`,
     thanks: "You're welcome! 🙏 Need anything else? Tap below 👇",
     voice: `🎤 Sorry, we can't listen to voice notes here.\nPlease *type* your question, or call us: 📞 ${PHONE}`,
-    media: (when: string) => `✅ Thank you, we received it.\nOur team will check it and call you ${when}.`,
+    media: (when: string) => `✅ Thank you, we received it.\nWant our team to call you? Tap *Talk to our team* below and we will call you ${when}.`,
     location: (when: string) =>
       `📍 Thank you for sharing your location!\nOur team will call you ${when} to fix your *free site visit*.`,
     optout: "✅ Done. You will not get offers from us on WhatsApp any more.\nIf you need us later, just send *Hi*.",
@@ -286,7 +318,7 @@ const T = {
       "*कैलाश सोलर* में आपका स्वागत है – मेरठ की नंबर 1 सोलर कंपनी। ☀️\n\n✅ कुल सरकारी सब्सिडी: *₹1,08,000* (सिर्फ़ *मार्च 2027* तक)\n🎁 दोस्त को refer करें और *₹3,000* पाएं\n\nहम आपकी क्या मदद करें? नीचे बटन दबाएं 👇",
     menuAgain: "आप क्या जानना चाहते हैं? नीचे *📋 मेन्यू खोलें* दबाएं 👇",
     unknown: (when: string) =>
-      `माफ़ कीजिए, हम यह समझ नहीं पाए। 🙏\nकृपया नीचे *📋 मेन्यू खोलें* दबाकर चुनें 👇\n\nआपका मैसेज हमने अपनी टीम को भी भेज दिया है। वो आपको ${when} call करेगी।`,
+      `माफ़ कीजिए, हम यह समझ नहीं पाए। 🙏\nकृपया नीचे *📋 मेन्यू खोलें* दबाकर चुनें 👇\n\nटीम से बात करने के लिए मेन्यू में *टीम से बात करें* चुनें या call करें 📞 ${PHONE}`,
     visit:
       `🏠 *फ्री साइट विज़िट बुक करें*\n\nहमारे इंजीनियर आपके घर आकर छत और बिजली का बिल देखेंगे और सही कीमत बताएंगे – बिल्कुल फ्री।\n\n` +
       `👉 30 सेकंड में बुक करें: ${SITE}/book-visit\n\nया यहीं अपना *एरिया / कॉलोनी या पिन कोड* लिख दें, हमारी टीम आपको call करके समय तय करेगी।`,
@@ -300,14 +332,25 @@ const T = {
       `ज़्यादातर घरों में महीने की EMI अभी के बिजली के बिल से कम होती है।\n\nहमारी टीम फ्री साइट विज़िट पर EMI के सारे विकल्प समझाएगी।`,
     call: (when: string) =>
       `📞 हमें call करें: *${PHONE}*\nCall के लिए दबाएं: ${SITE}/call\n🕘 सोमवार–शनिवार, सुबह 9 – शाम 6\n\nहमने अपनी टीम को भी बता दिया है, वो आपको ${when} call करेगी।`,
+    warranty:
+      `🛡️ *वारंटी*\n\nहमारे Tier-1 सोलर पैनल (जैसे Waaree / Adani) पर *30 साल तक की परफॉर्मेंस वारंटी* मिलती है।\n` +
+      `पैनल, इन्वर्टर और बाकी सामान की पूरी वारंटी आपके कोटेशन में लिखी होती है।\n\nहमारे इंजीनियर *फ्री साइट विज़िट* पर सब समझा देंगे।`,
+    netmeter:
+      `⚡ *नेट मीटरिंग*\n\nजी हाँ! नेट मीटरिंग का पूरा काम PVVNL के साथ कैलाश सोलर खुद करता है।\nसिर्फ़ मीटर की एक बार की फीस PVVNL को देनी होती है।\n\n` +
+      `आपके सोलर से बनी ज़्यादा बिजली ग्रिड में जाती है और आपका बिल कम होता है।`,
+    service: `🔧 *इंस्टॉलेशन के बाद सर्विस*\n\nजी हाँ! इंस्टॉलेशन के बाद हम *फ्री AMC सपोर्ट* देते हैं।\nहमारी अपनी टीम मेरठ में है, मदद बस एक call दूर है: 📞 ${PHONE}`,
+    battery:
+      `🔋 *बैटरी बैकअप*\n\nजी हाँ, हम बैटरी बैकअप वाला सोलर भी लगाते हैं, जिससे बिजली जाने पर भी लाइट रहती है।\n` +
+      `आपके घर के लिए सही विकल्प हमारे इंजीनियर *फ्री साइट विज़िट* पर बताएंगे।`,
+    support: (when: string) => `🙏 परेशानी के लिए माफ़ कीजिए।\nहमारी सर्विस टीम को call करें: 📞 ${PHONE}\nया नीचे *टीम से बात करें* दबाएं, हम आपको ${when} call करेंगे।`,
     office:
       `📍 *कैलाश सोलर*\n62, सेक्टर 3, इंडस्ट्रियल एरिया, शताब्दी नगर, मेरठ, उत्तर प्रदेश – 250103\n` +
       `🗺️ नक्शा: ${MAPS}\n🕘 सोमवार–शनिवार, सुबह 9 – शाम 6 (रविवार बंद)\n📞 ${PHONE}`,
     interested: (when: string) =>
-      `Thank you! 🙏\nहमारी टीम आपको ${when} call करेगी।\n\n👉 अभी *फ्री साइट विज़िट* बुक करना चाहते हैं? ${SITE}/book-visit`,
+      `Thank you! 🙏\n\n👉 *फ्री साइट विज़िट* बुक करें: ${SITE}/book-visit\nया नीचे *टीम से बात करें* दबाएं, हम आपको ${when} call करेंगे।`,
     thanks: "आपका स्वागत है! 🙏 और कुछ जानना है? नीचे दबाएं 👇",
     voice: `🎤 माफ़ कीजिए, हम यहाँ वॉइस मैसेज नहीं सुन सकते।\nकृपया अपना सवाल *लिखकर* भेजें, या हमें call करें: 📞 ${PHONE}`,
-    media: (when: string) => `✅ Thank you, हमें मिल गया है।\nहमारी टीम इसे देखकर आपको ${when} call करेगी।`,
+    media: (when: string) => `✅ Thank you, हमें मिल गया है।\nटीम से call चाहिए? नीचे *टीम से बात करें* दबाएं, हम आपको ${when} call करेंगे।`,
     location: (when: string) =>
       `📍 Thank you! आपकी लोकेशन मिल गई है।\nहमारी टीम आपको ${when} call करके *फ्री साइट विज़िट* का समय तय करेगी।`,
     optout: "✅ ठीक है। अब आपको WhatsApp पर हमारे ऑफ़र नहीं भेजे जाएंगे।\nबाद में ज़रूरत हो तो बस *Hi* भेज दें।",
@@ -319,7 +362,7 @@ const T = {
       "*Kailash Solar* mein aapka swagat hai – Meerut's No. 1 Solar Company. ☀️\n\n✅ Total sarkari subsidy: *₹1,08,000* (sirf *March 2027* tak)\n🎁 Dost ko refer karein aur *₹3,000* paayein\n\nHum aapki kya madad karein? Neeche button dabayein 👇",
     menuAgain: "Ji bataiye, aap kya jaanna chahte hain? 😊\nNeeche *📋 Menu kholein* dabayein 👇",
     unknown: (when: string) =>
-      `Maaf kijiye, hum yeh samajh nahi paaye. 🙏\nNeeche *📋 Menu kholein* dabakar chunein 👇\n\nAapka message humne apni team ko bhi bhej diya hai. Woh aapko ${when} call karegi.`,
+      `Maaf kijiye, hum yeh samajh nahi paaye. 🙏\nNeeche *📋 Menu kholein* dabakar chunein 👇\n\nTeam se baat karne ke liye menu mein *Team se baat karein* chunein ya call karein 📞 ${PHONE}`,
     visit:
       `🏠 *FREE site visit book karein*\n\nHamare engineer aapke ghar aakar chhat aur bijli ka bill dekhenge, aur sahi price batayenge – bilkul free.\n\n` +
       `👉 30 second mein book karein: ${SITE}/book-visit\n\nYa yahin apna *area / colony ya PIN code* likh dein, hamari team call karke time fix kar legi.`,
@@ -333,14 +376,25 @@ const T = {
       `Zyadatar gharon mein monthly EMI abhi ke bijli ke bill se kam hoti hai.\n\nHamari team free site visit par saare EMI options samjhayegi.`,
     call: (when: string) =>
       `📞 Humein call karein: *${PHONE}*\nCall ke liye dabayein: ${SITE}/call\n🕘 Mon–Sat, subah 9 – shaam 6\n\nHumne apni team ko bhi bata diya hai, woh aapko ${when} call karegi.`,
+    warranty:
+      `🛡️ *Warranty*\n\nHamare Tier-1 solar panels (jaise Waaree / Adani) par *30 saal tak ki performance warranty* milti hai.\n` +
+      `Panel, inverter aur baaki saamaan ki poori warranty aapke quotation mein likhi hoti hai.\n\nHamare engineer *free site visit* par sab samjha denge.`,
+    netmeter:
+      `⚡ *Net metering*\n\nJi haan! Net metering ka poora kaam PVVNL ke saath Kailash Solar khud karta hai.\nSirf meter ki ek baar ki fees PVVNL ko deni hoti hai.\n\n` +
+      `Aapke solar se bani extra bijli grid mein jaati hai aur aapka bill kam hota hai.`,
+    service: `🔧 *Installation ke baad service*\n\nJi haan! Installation ke baad hum *free AMC support* dete hain.\nHamari apni team Meerut mein hai, madad bas ek call door hai: 📞 ${PHONE}`,
+    battery:
+      `🔋 *Battery backup*\n\nJi haan, hum battery backup wala solar bhi lagate hain, jisse bijli jaane par bhi light rehti hai.\n` +
+      `Aapke ghar ke liye sahi option hamare engineer *free site visit* par batayenge.`,
+    support: (when: string) => `🙏 Pareshani ke liye maaf kijiye.\nHamari service team ko call karein: 📞 ${PHONE}\nYa neeche *Team se baat karein* dabayein, hum aapko ${when} call karenge.`,
     office:
       `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
       `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, subah 9 – shaam 6 (Sunday band)\n📞 ${PHONE}`,
     interested: (when: string) =>
-      `Thank you! 🙏\nHamari team aapko ${when} call karegi.\n\n👉 Abhi *FREE site visit* book karna chahte hain? ${SITE}/book-visit`,
+      `Thank you! 🙏\n\n👉 *FREE site visit* book karein: ${SITE}/book-visit\nYa neeche *Team se baat karein* dabayein, hum aapko ${when} call karenge.`,
     thanks: "Aapka swagat hai! 🙏 Aur kuch jaanna hai? Neeche dabayein 👇",
     voice: `🎤 Maaf kijiye, hum yahan voice message nahi sun sakte.\nApna sawaal *likhkar* bhejein, ya humein call karein: 📞 ${PHONE}`,
-    media: (when: string) => `✅ Thank you, humein mil gaya hai.\nHamari team ise dekhkar aapko ${when} call karegi.`,
+    media: (when: string) => `✅ Thank you, humein mil gaya hai.\nTeam se call chahiye? Neeche *Team se baat karein* dabayein, hum aapko ${when} call karenge.`,
     location: (when: string) =>
       `📍 Thank you! Aapki location mil gayi hai.\nHamari team aapko ${when} call karke *free site visit* ka time fix karegi.`,
     optout: "✅ Theek hai. Ab aapko WhatsApp par hamare offers nahi bheje jayenge.\nBaad mein zaroorat ho toh bas *Hi* bhej dein.",
@@ -521,7 +575,7 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       await sendWhatsappButtons(phone, t.office, [b.visit, b.call, b.menu]);
       return { ...base, alertTeam: false, summary: "asked for the office address" };
     case "interested":
-      await sendWhatsappButtons(phone, t.interested(when), [b.price, b.emi, b.menu]);
+      await sendWhatsappButtons(phone, t.interested(when), [b.visit, b.call, b.menu]);
       return { ...base, alertTeam: true, summary: msg?.type === "text" ? "is INTERESTED (typed it)" : "tapped INTERESTED" };
     case "thanks":
       if (msg?.type === "reaction") return { ...base, alertTeam: false, summary: "reacted" };
@@ -531,7 +585,7 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       await sendWhatsappButtons(phone, t.voice, [b.call, b.visit, b.menu]);
       return { ...base, alertTeam: true, summary: "sent a VOICE note (please call them)" };
     case "media":
-      await sendWhatsappButtons(phone, t.media(when), [b.visit, b.price, b.menu]);
+      await sendWhatsappButtons(phone, t.media(when), [b.call, b.visit, b.menu]);
       return { ...base, alertTeam: true, summary: `sent a ${msg?.type || "file"} (please check and call)` };
     case "location": {
       const loc = msg?.location;
@@ -544,6 +598,21 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       ]);
       return { ...base, alertTeam: true, summary: `shared LOCATION ${where}`.trim() };
     }
+    case "warranty":
+      await sendWhatsappButtons(phone, t.warranty, [b.visit, b.price, b.menu]);
+      return { ...base, alertTeam: false, summary: "asked about warranty" };
+    case "netmeter":
+      await sendWhatsappButtons(phone, t.netmeter, [b.visit, b.price, b.menu]);
+      return { ...base, alertTeam: false, summary: "asked about net metering" };
+    case "service":
+      await sendWhatsappButtons(phone, t.service, [b.visit, b.call, b.menu]);
+      return { ...base, alertTeam: false, summary: "asked about service / AMC" };
+    case "battery":
+      await sendWhatsappButtons(phone, t.battery, [b.visit, b.price, b.menu]);
+      return { ...base, alertTeam: false, summary: "asked about battery backup" };
+    case "support":
+      await sendWhatsappButtons(phone, t.support(when), [b.call, b.menu]);
+      return { ...base, alertTeam: true, summary: `has a PROBLEM with their solar: ${text.slice(0, 80)}` };
     case "optout":
       await sendWhatsappText(phone, t.optout);
       return { ...base, alertTeam: false, summary: "opted out" };

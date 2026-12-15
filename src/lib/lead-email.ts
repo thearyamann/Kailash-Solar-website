@@ -47,8 +47,8 @@ export interface LeadEmail {
   leadId?: string;
 }
 
-/** WhatsApp requests that reach the team by email: the bot told the customer "our team will call you". */
-export const EMAIL_INTENTS: Intent[] = ["call", "visit", "area", "location", "interested", "media", "unknown"];
+// Owner (15 Dec 2026): email ONLY when they want contact, a site visit, or refer someone (referral email: referral-flow.ts).
+export const EMAIL_INTENTS: Intent[] = ["call", "visit", "area", "location"];
 
 /** What the customer wants, in their words' meaning (no instructions for the team). */
 export function whatsappTask(intent: Intent): { what: string } {
@@ -63,6 +63,8 @@ export function whatsappTask(intent: Intent): { what: string } {
       return { what: "is interested in solar and wants a call" };
     case "media":
       return { what: "sent a photo or file and wants a call" };
+    case "support":
+      return { what: "has a problem with their solar system" };
     case "unknown":
       return { what: "has a question" };
     default:

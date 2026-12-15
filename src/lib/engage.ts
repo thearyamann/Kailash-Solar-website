@@ -35,7 +35,7 @@ const FIRST_AFTER = 2 * HOUR;
 /** Sooner for people who look interested (see looksInterested). */
 const FIRST_AFTER_INTERESTED = 1 * HOUR;
 const ENGAGED_MESSAGES = 3;
-const INTEREST_INTENTS: Intent[] = ["price", "emi", "refer", "visit", "interested", "call"];
+const INTEREST_INTENTS: Intent[] = ["price", "emi", "refer", "visit", "interested", "call", "warranty", "netmeter", "battery"];
 const SECOND_AFTER = 8 * HOUR;
 const THIRD_AFTER = 16 * HOUR;
 const OFFER_AFTER = 20 * HOUR;
@@ -48,7 +48,8 @@ const DAY_START = 9;
 const DAY_END = 20;
 
 /** Requests where the customer was told "our team will call you": the team takes over, the bot stays quiet. */
-export const TEAM_INTENTS: Intent[] = ["visit", "area", "call", "interested", "voice", "media", "location", "unknown"];
+// Only these reach the team (email); after them the automatic follow-ups stay quiet.
+export const TEAM_INTENTS: Intent[] = ["visit", "area", "call", "location"];
 
 export const teamNoteTitle = (intent: Intent) => `Bot – team @${new Date().toISOString()} | ${intent}`;
 export const nudgeNoteTitle = (kind: NudgeKind) => `Bot – nudge @${new Date().toISOString()} | ${kind}`;
