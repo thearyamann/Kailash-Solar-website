@@ -122,6 +122,8 @@ export function looksLikeArea(text: string): boolean {
   if (RX.pin.test(t)) return true;
   if (NOT_AREA.test(t)) return false;
   if (AREA_WORDS.test(t)) return true;
+  // "kal batata hu", "ok ji" … are normal chat, not a place name.
+  if (isHinglish(t) || RX.thanks.test(t) || RX.greeting.test(t)) return false;
   return t.split(/\s+/).length <= 3 && /[a-zऀ-ॿ]/i.test(t);
 }
 
@@ -317,6 +319,8 @@ const T = {
       `Thank you for your patience! 🙏\n\n✅ Your *free site visit* request is already registered with us.\nOur team will call you ${when} to fix a time that suits you.\n\nWant to talk now? Call us: 📞 *${PHONE}*`,
     alreadyCall: (when: string) =>
       `Thank you for your patience! 🙏\n\n✅ Your *call request* is already registered with us.\nOur team will call you ${when}.\n\nWant to talk now? Call us: 📞 *${PHONE}*`,
+    areaCheck: (area: string) => `Thank you! 🙏\nIs *${area}* your area for the *free site visit*?\nTap *✅ Yes, book visit* to confirm 👇`,
+    locationCheck: `📍 Thank you for sharing your location!\nWould you like a *free site visit* here? Tap *✅ Yes, book visit* to confirm 👇`,
     office:
       `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
       `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, 9 AM – 6 PM (Sunday closed)\n📞 ${PHONE}`,
@@ -371,6 +375,8 @@ const T = {
       `आपके धैर्य के लिए धन्यवाद! 🙏\n\n✅ आपकी *फ्री साइट विज़िट* की रिक्वेस्ट हमारे पास पहले से रजिस्टर है।\nहमारी टीम आपको ${when} call करके आपकी सुविधा का समय तय करेगी।\n\nअभी बात करनी है? हमें call करें: 📞 *${PHONE}*`,
     alreadyCall: (when: string) =>
       `आपके धैर्य के लिए धन्यवाद! 🙏\n\n✅ आपकी *call की रिक्वेस्ट* हमारे पास पहले से रजिस्टर है।\nहमारी टीम आपको ${when} call करेगी।\n\nअभी बात करनी है? हमें call करें: 📞 *${PHONE}*`,
+    areaCheck: (area: string) => `Thank you! 🙏\nक्या *${area}* आपकी *फ्री साइट विज़िट* का एरिया है?\nपक्का करने के लिए *✅ हाँ, बुक करें* दबाएं 👇`,
+    locationCheck: `📍 लोकेशन भेजने के लिए Thank you!\nक्या आप यहाँ *फ्री साइट विज़िट* चाहते हैं? पक्का करने के लिए *✅ हाँ, बुक करें* दबाएं 👇`,
     office:
       `📍 *कैलाश सोलर*\n62, सेक्टर 3, इंडस्ट्रियल एरिया, शताब्दी नगर, मेरठ, उत्तर प्रदेश – 250103\n` +
       `🗺️ नक्शा: ${MAPS}\n🕘 सोमवार–शनिवार, सुबह 9 – शाम 6 (रविवार बंद)\n📞 ${PHONE}`,
@@ -425,6 +431,8 @@ const T = {
       `Aapke dhairya ke liye shukriya! 🙏\n\n✅ Aapki *free site visit* ki request hamare paas pehle se registered hai.\nHamari team aapko ${when} call karke aapki suvidha ka time fix karegi.\n\nAbhi baat karni hai? Humein call karein: 📞 *${PHONE}*`,
     alreadyCall: (when: string) =>
       `Aapke dhairya ke liye shukriya! 🙏\n\n✅ Aapki *call ki request* hamare paas pehle se registered hai.\nHamari team aapko ${when} call karegi.\n\nAbhi baat karni hai? Humein call karein: 📞 *${PHONE}*`,
+    areaCheck: (area: string) => `Thank you! 🙏\nKya *${area}* aapki *free site visit* ka area hai?\nPakka karne ke liye *✅ Haan, book karein* dabayein 👇`,
+    locationCheck: `📍 Location bhejne ke liye Thank you!\nKya aap yahan *free site visit* chahte hain? Pakka karne ke liye *✅ Haan, book karein* dabayein 👇`,
     office:
       `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
       `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, subah 9 – shaam 6 (Sunday band)\n📞 ${PHONE}`,
@@ -574,6 +582,8 @@ async function sendMenu(phone: string, lang: Lang, body: string) {
 
 /** Phones whose request already reached the team, and what it was (set by runBot for this message). */
 const alreadyAsked = new Map<string, "visit" | "call">();
+/** Phones we have asked for their area / PIN (set by runBot for this message). */
+const askingArea = new Set<string>();
 
 async function alreadyRegistered(phone: string, t: any, b: Record<string, Btn>, when: string, base: { intent: Intent; lang: Lang }): Promise<BotResult> {
   const kind = alreadyAsked.get(phone) || "call";
@@ -632,13 +642,24 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       return { ...base, alertTeam: true, summary: "CONFIRMED a FREE site visit" };
     case "area": {
       const pin = text.match(RX.pin)?.[0];
+      const saveArea = leadId
+        ? addNoteToZohoLead(leadId, `WhatsApp: visit area "${text.slice(0, 40)}"`, `Area / PIN for site visit (${istNowString()}): ${text}`).catch(() => false)
+        : null;
+      // Already confirmed (e.g. tapped "Yes, book visit"): just save the area – no second email.
+      if (alreadyAsked.has(phone)) {
+        await Promise.all([sendWhatsappButtons(phone, t.areaSaved(when), [b.price, b.emi, b.menu]), remember(phone, leadId, "lang", lang), saveArea]);
+        return { ...base, alertTeam: false, summary: `area for the booked visit: ${text.slice(0, 80)}` };
+      }
+      // Only a PIN or a clear area word confirms the visit; a short unclear reply is checked with a tap first.
+      if (!pin && !AREA_WORDS.test(text)) {
+        await Promise.all([sendWhatsappButtons(phone, t.areaCheck(text.trim().slice(0, 40)), [b.visitYes, b.price, b.menu]), saveArea]);
+        return { ...base, alertTeam: false, summary: `maybe area "${text.slice(0, 40)}" – asked to confirm` };
+      }
       await Promise.all([
         sendWhatsappButtons(phone, t.areaSaved(when), [b.price, b.emi, b.menu]),
         remember(phone, leadId, "lang", lang), // closes the "ask area" step
         leadId && pin ? updateZohoLead(leadId, { Zip_Code: pin }).catch(() => false) : null,
-        leadId
-          ? addNoteToZohoLead(leadId, `WhatsApp: visit area "${text.slice(0, 40)}"`, `Area / PIN for site visit (${istNowString()}): ${text}`).catch(() => false)
-          : null,
+        saveArea,
       ]);
       return { ...base, alertTeam: true, summary: `site visit – area/PIN: ${text.slice(0, 80)}` };
     }
@@ -670,12 +691,15 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       const loc = msg?.location;
       const where = loc ? `${loc.name || loc.address || ""} https://maps.google.com/?q=${loc.latitude},${loc.longitude}`.trim() : "";
       await Promise.all([
-        // Saved for the team, but only a tap on "Book free visit" confirms the visit (owner's rule).
-        sendWhatsappButtons(phone, t.location(when), [b.price, b.emi, b.menu]),
+        // Confirms the visit only when we had asked for their area; otherwise one tap confirms it.
+        askingArea.has(phone)
+          ? sendWhatsappButtons(phone, t.location(when), [b.price, b.emi, b.menu])
+          : sendWhatsappButtons(phone, t.locationCheck, [b.visitYes, b.price, b.menu]),
         leadId && where
           ? addNoteToZohoLead(leadId, "WhatsApp: shared location", `Location (${istNowString()}): ${where}`).catch(() => false)
           : null,
       ]);
+      if (!askingArea.has(phone)) return { ...base, alertTeam: false, summary: `shared LOCATION ${where} – asked to confirm`.trim() };
       return { ...base, alertTeam: true, summary: `shared LOCATION ${where} (visit confirmed)`.trim() };
     }
     case "warranty":
@@ -729,6 +753,8 @@ export async function runBot(input: BotInput): Promise<BotResult> {
   const registered = registeredRequest(input.noteTitles);
   if (registered) alreadyAsked.set(phone, registered);
   else alreadyAsked.delete(phone);
+  if (state.askArea) askingArea.add(phone);
+  else askingArea.delete(phone);
   const buttonId: string | undefined = msg?.interactive?.button_reply?.id;
 
   // 1) Language buttons (or the words "Hindi" / "English").
