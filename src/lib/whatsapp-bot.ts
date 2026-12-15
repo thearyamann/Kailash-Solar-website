@@ -184,6 +184,14 @@ export function detectIntent(msg: any, text: string): Intent {
   return "unknown";
 }
 
+/** A typed "yes, book it" ("haan", "yes please", "ok book karo", "हाँ बुक करें") – not a no, not another question. */
+export function saysYesBook(text: string, intent: Intent): boolean {
+  const t = (text || "").trim();
+  if (!t || RX.negative.test(t) || t.length > 60) return false;
+  if (!["interested", "visit", "thanks", "unknown", "greeting", "call"].includes(intent)) return false;
+  return /(yes|yeah|yep|sure|ok|okay|confirm|bilkul|haa*n|\bha\b|\bji\b|book|please|plz|kar\s*(do|de|dijiye|dein|o)|karo|karein|हाँ|हां|जी|बिल्कुल|बुक|कर\s*(दो|दें|दीजिए)|करो|करें)/i.test(t);
+}
+
 /** Language words typed instead of tapping the buttons. */
 export function langFromWords(text: string): Lang | null {
   if (RX.langHi.test(text)) return "hi";
@@ -312,7 +320,7 @@ const T = {
     callConfirm: `📞 Do you want our team to call you?\nTap *Talk to our team* below to confirm 👇\n\nOr call us now: *${PHONE}*`,
     visitConfirm:
       `🏠 *Would you like a FREE site visit?*\n\nOur engineer visits your home, checks your roof and bill, and tells you the exact price – free of cost.\n\n` +
-      `To confirm, simply reply with your *area / colony or PIN code* 👇\nOr tap *✅ Yes, book visit* below.`,
+      `To confirm, tap *✅ Yes, book visit* below 👇`,
     visitBooked: (when: string) =>
       `✅ Thank you! Your *free site visit* request is confirmed.\nOur team will call you ${when} to fix the time.\n\nYou can also reply with your *area / colony or PIN code* 👇`,
     alreadyVisit: (when: string) =>
@@ -324,8 +332,10 @@ const T = {
     office:
       `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
       `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, 9 AM – 6 PM (Sunday closed)\n📞 ${PHONE}`,
+    noProblem: `No problem! 🙏\nWhenever you need us, just tap a button below or call us: 📞 ${PHONE}`,
+    tapToBook: `🙏 Thank you!\nTo book your *FREE site visit and call*, please tap *✅ Yes, book visit* below 👇`,
     interested: (when: string) =>
-      `Thank you for your interest! 🙏\n\n👉 Book your *FREE site visit*: ${SITE}/book-visit\nOr tap *Talk to our team* below and we will call you ${when}.`,
+      `Thank you for your interest! 🙏\n\n🏠 Shall we book a *FREE site visit and a call* for you?\nOur team will call you ${when} to fix a time, and our engineer will check your roof and bill – free of cost.\n\nTo confirm, tap *✅ Yes, book visit* below 👇`,
     thanks: "You're welcome! 🙏 Need anything else? Tap below 👇",
     voice: `🎤 Sorry, we can't listen to voice notes here.\nPlease *type* your question, or call us: 📞 ${PHONE}`,
     media: (when: string) => `✅ Thank you, we received it.\nWant our team to call you? Tap *Talk to our team* below and we will call you ${when}.`,
@@ -365,23 +375,25 @@ const T = {
       `🔋 *बैटरी बैकअप*\n\nजी हाँ, हम बैटरी बैकअप वाला सोलर भी लगाते हैं, जिससे बिजली जाने पर भी लाइट रहती है।\n` +
       `आपके घर के लिए सही विकल्प हमारे इंजीनियर *फ्री साइट विज़िट* पर बताएंगे।`,
     support: (when: string) => `🙏 परेशानी के लिए माफ़ कीजिए।\nहमारी सर्विस टीम को call करें: 📞 ${PHONE}\nया नीचे *टीम से बात करें* दबाएं, हम आपको ${when} call करेंगे।`,
-    callConfirm: `📞 क्या आप चाहते हैं कि हमारी टीम आपको call करे?\nपक्का करने के लिए नीचे *टीम से बात करें* दबाएं 👇\n\nया अभी call करें: *${PHONE}*`,
+    callConfirm: `📞 क्या आप चाहते हैं कि हमारी टीम आपको call करे?\nकन्फर्म करने के लिए नीचे *टीम से बात करें* दबाएं 👇\n\nया अभी call करें: *${PHONE}*`,
     visitConfirm:
       `🏠 *क्या आप फ्री साइट विज़िट चाहते हैं?*\n\nहमारे इंजीनियर आपके घर आकर छत और बिजली का बिल देखेंगे और सही कीमत बताएंगे – बिल्कुल फ्री।\n\n` +
-      `पक्का करने के लिए बस अपना *एरिया / कॉलोनी या पिन कोड* लिख दें 👇\nया नीचे *✅ हाँ, बुक करें* दबाएं।`,
+      `कन्फर्म करने के लिए नीचे *✅ हाँ, बुक करें* दबाएं 👇`,
     visitBooked: (when: string) =>
       `✅ Thank you! आपकी *फ्री साइट विज़िट* की रिक्वेस्ट पक्की हो गई है।\nहमारी टीम आपको ${when} call करके समय तय करेगी।\n\nआप अपना *एरिया / कॉलोनी या पिन कोड* भी लिख सकते हैं 👇`,
     alreadyVisit: (when: string) =>
       `आपके धैर्य के लिए धन्यवाद! 🙏\n\n✅ आपकी *फ्री साइट विज़िट* की रिक्वेस्ट हमारे पास पहले से रजिस्टर है।\nहमारी टीम आपको ${when} call करके आपकी सुविधा का समय तय करेगी।\n\nअभी बात करनी है? हमें call करें: 📞 *${PHONE}*`,
     alreadyCall: (when: string) =>
       `आपके धैर्य के लिए धन्यवाद! 🙏\n\n✅ आपकी *call की रिक्वेस्ट* हमारे पास पहले से रजिस्टर है।\nहमारी टीम आपको ${when} call करेगी।\n\nअभी बात करनी है? हमें call करें: 📞 *${PHONE}*`,
-    areaCheck: (area: string) => `Thank you! 🙏\nक्या *${area}* आपकी *फ्री साइट विज़िट* का एरिया है?\nपक्का करने के लिए *✅ हाँ, बुक करें* दबाएं 👇`,
-    locationCheck: `📍 लोकेशन भेजने के लिए Thank you!\nक्या आप यहाँ *फ्री साइट विज़िट* चाहते हैं? पक्का करने के लिए *✅ हाँ, बुक करें* दबाएं 👇`,
+    areaCheck: (area: string) => `Thank you! 🙏\nक्या *${area}* आपकी *फ्री साइट विज़िट* का एरिया है?\nकन्फर्म करने के लिए *✅ हाँ, बुक करें* दबाएं 👇`,
+    locationCheck: `📍 लोकेशन भेजने के लिए Thank you!\nक्या आप यहाँ *फ्री साइट विज़िट* चाहते हैं? कन्फर्म करने के लिए *✅ हाँ, बुक करें* दबाएं 👇`,
     office:
       `📍 *कैलाश सोलर*\n62, सेक्टर 3, इंडस्ट्रियल एरिया, शताब्दी नगर, मेरठ, उत्तर प्रदेश – 250103\n` +
       `🗺️ नक्शा: ${MAPS}\n🕘 सोमवार–शनिवार, सुबह 9 – शाम 6 (रविवार बंद)\n📞 ${PHONE}`,
+    noProblem: `कोई बात नहीं! 🙏\nजब भी ज़रूरत हो, नीचे बटन दबाएं या हमें call करें: 📞 ${PHONE}`,
+    tapToBook: `🙏 Thank you!\n*फ्री साइट विज़िट और कॉल* बुक करने के लिए नीचे *✅ हाँ, बुक करें* दबाएं 👇`,
     interested: (when: string) =>
-      `Thank you! 🙏\n\n👉 *फ्री साइट विज़िट* बुक करें: ${SITE}/book-visit\nया नीचे *टीम से बात करें* दबाएं, हम आपको ${when} call करेंगे।`,
+      `Thank you! 🙏\n\n🏠 क्या हम आपके लिए *फ्री साइट विज़िट और कॉल* बुक कर दें?\nहमारी टीम आपको ${when} कॉल करके समय तय करेगी, और इंजीनियर आपकी छत और बिल फ्री में चेक करेंगे।\n\nकन्फर्म करने के लिए नीचे *✅ हाँ, बुक करें* दबाएं 👇`,
     thanks: "आपका स्वागत है! 🙏 और कुछ जानना है? नीचे दबाएं 👇",
     voice: `🎤 माफ़ कीजिए, हम यहाँ वॉइस मैसेज नहीं सुन सकते।\nकृपया अपना सवाल *लिखकर* भेजें, या हमें call करें: 📞 ${PHONE}`,
     media: (when: string) => `✅ Thank you, हमें मिल गया है।\nटीम से call चाहिए? नीचे *टीम से बात करें* दबाएं, हम आपको ${when} call करेंगे।`,
@@ -396,7 +408,7 @@ const T = {
       "*Kailash Solar* mein aapka swagat hai – Meerut's No. 1 Solar Company. ☀️\n\n✅ Total sarkari subsidy: *₹1,08,000* (sirf *March 2027* tak)\n🎁 Dost ko refer karein aur *₹3,000* paayein\n\nHum aapki kya madad karein? Neeche button dabayein 👇",
     menuAgain: "Ji bataiye, aap kya jaanna chahte hain? 😊\nNeeche *📋 Menu kholein* dabayein 👇",
     unknown: (when: string) =>
-      `Maaf kijiye, hum yeh samajh nahi paaye. 🙏\nNeeche *📋 Menu kholein* dabakar chunein 👇\n\nTeam se baat karne ke liye menu mein *Team se baat karein* chunein ya call karein 📞 ${PHONE}`,
+      `Sorry, hum yeh samajh nahi paaye. 🙏\nNeeche *📋 Menu kholein* dabakar chunein 👇\n\nTeam se baat karne ke liye menu mein *Team se baat karein* chunein ya call karein 📞 ${PHONE}`,
     visit:
       `🏠 *FREE site visit book karein*\n\nHamare engineer aapke ghar aakar chhat aur bijli ka bill dekhenge, aur sahi price batayenge – bilkul free.\n\n` +
       `👉 30 second mein book karein: ${SITE}/book-visit\n\nYa yahin apna *area / colony ya PIN code* likh dein, hamari team call karke time fix kar legi.`,
@@ -420,26 +432,28 @@ const T = {
     battery:
       `🔋 *Battery backup*\n\nJi haan, hum battery backup wala solar bhi lagate hain, jisse bijli jaane par bhi light rehti hai.\n` +
       `Aapke ghar ke liye sahi option hamare engineer *free site visit* par batayenge.`,
-    support: (when: string) => `🙏 Pareshani ke liye maaf kijiye.\nHamari service team ko call karein: 📞 ${PHONE}\nYa neeche *Team se baat karein* dabayein, hum aapko ${when} call karenge.`,
-    callConfirm: `📞 Kya aap chahte hain ki hamari team aapko call kare?\nPakka karne ke liye neeche *Team se baat karein* dabayein 👇\n\nYa abhi call karein: *${PHONE}*`,
+    support: (when: string) => `🙏 Problem ke liye sorry.\nHamari service team ko call karein: 📞 ${PHONE}\nYa neeche *Team se baat karein* dabayein, hum aapko ${when} call karenge.`,
+    callConfirm: `📞 Kya aap chahte hain ki hamari team aapko call kare?\nConfirm karne ke liye neeche *Team se baat karein* dabayein 👇\n\nYa abhi call karein: *${PHONE}*`,
     visitConfirm:
       `🏠 *Kya aap FREE site visit chahte hain?*\n\nHamare engineer aapke ghar aakar chhat aur bijli ka bill dekhenge, aur sahi price batayenge – bilkul free.\n\n` +
-      `Pakka karne ke liye bas apna *area / colony ya PIN code* likh dein 👇\nYa neeche *✅ Haan, book karein* dabayein.`,
+      `Confirm karne ke liye neeche *✅ Haan, book karein* dabayein 👇`,
     visitBooked: (when: string) =>
-      `✅ Thank you! Aapki *free site visit* ki request pakki ho gayi hai.\nHamari team aapko ${when} call karke time fix karegi.\n\nAap apna *area / colony ya PIN code* bhi likh sakte hain 👇`,
+      `✅ Thank you! Aapki *free site visit* ki request confirm ho gayi hai.\nHamari team aapko ${when} call karke time fix karegi.\n\nAap apna *area / colony ya PIN code* bhi bhej sakte hain 👇`,
     alreadyVisit: (when: string) =>
-      `Aapke dhairya ke liye shukriya! 🙏\n\n✅ Aapki *free site visit* ki request hamare paas pehle se registered hai.\nHamari team aapko ${when} call karke aapki suvidha ka time fix karegi.\n\nAbhi baat karni hai? Humein call karein: 📞 *${PHONE}*`,
+      `Thank you for your patience! 🙏\n\n✅ Aapki *free site visit* ki request hamare paas pehle se registered hai.\nHamari team aapko ${when} call karke aapke hisaab se time fix karegi.\n\nAbhi baat karni hai? Humein call karein: 📞 *${PHONE}*`,
     alreadyCall: (when: string) =>
-      `Aapke dhairya ke liye shukriya! 🙏\n\n✅ Aapki *call ki request* hamare paas pehle se registered hai.\nHamari team aapko ${when} call karegi.\n\nAbhi baat karni hai? Humein call karein: 📞 *${PHONE}*`,
-    areaCheck: (area: string) => `Thank you! 🙏\nKya *${area}* aapki *free site visit* ka area hai?\nPakka karne ke liye *✅ Haan, book karein* dabayein 👇`,
-    locationCheck: `📍 Location bhejne ke liye Thank you!\nKya aap yahan *free site visit* chahte hain? Pakka karne ke liye *✅ Haan, book karein* dabayein 👇`,
+      `Thank you for your patience! 🙏\n\n✅ Aapki *call ki request* hamare paas pehle se registered hai.\nHamari team aapko ${when} call karegi.\n\nAbhi baat karni hai? Humein call karein: 📞 *${PHONE}*`,
+    areaCheck: (area: string) => `Thank you! 🙏\nKya *${area}* aapki *free site visit* ka area hai?\nConfirm karne ke liye *✅ Haan, book karein* dabayein 👇`,
+    locationCheck: `📍 Location bhejne ke liye Thank you!\nKya aap yahan *free site visit* chahte hain? Confirm karne ke liye *✅ Haan, book karein* dabayein 👇`,
     office:
       `📍 *Kailash Solar*\n62, Sec 3, Industrial Area, Shatabdi Nagar, Meerut, Uttar Pradesh – 250103\n` +
       `🗺️ Map: ${MAPS}\n🕘 Mon–Sat, subah 9 – shaam 6 (Sunday band)\n📞 ${PHONE}`,
+    noProblem: `No problem! 🙏\nJab bhi zaroorat ho, neeche button dabayein ya humein call karein: 📞 ${PHONE}`,
+    tapToBook: `🙏 Thank you!\n*FREE site visit aur call* book karne ke liye neeche *✅ Haan, book karein* button dabayein 👇`,
     interested: (when: string) =>
-      `Thank you! 🙏\n\n👉 *FREE site visit* book karein: ${SITE}/book-visit\nYa neeche *Team se baat karein* dabayein, hum aapko ${when} call karenge.`,
-    thanks: "Aapka swagat hai! 🙏 Aur kuch jaanna hai? Neeche dabayein 👇",
-    voice: `🎤 Maaf kijiye, hum yahan voice message nahi sun sakte.\nApna sawaal *likhkar* bhejein, ya humein call karein: 📞 ${PHONE}`,
+      `Thank you! 🙏\n\n🏠 Kya hum aapke liye *FREE site visit aur call* book kar dein?\nHumari team aapko ${when} call karke time fix karegi, aur engineer aapki chhat aur bill free mein check karenge.\n\nConfirm karne ke liye neeche *✅ Haan, book karein* dabayein 👇`,
+    thanks: "Welcome! 🙏 Aur kuch jaanna hai? Neeche dabayein 👇",
+    voice: `🎤 Sorry, hum yahan voice message nahi sun sakte.\nApna sawaal *likhkar* bhejein, ya humein call karein: 📞 ${PHONE}`,
     media: (when: string) => `✅ Thank you, humein mil gaya hai.\nTeam se call chahiye? Neeche *Team se baat karein* dabayein, hum aapko ${when} call karenge.`,
     location: (when: string) =>
       `📍 Thank you! Aapki location mil gayi hai.\nHamari team aapko ${when} call karke *free site visit* ka time fix karegi.`,
@@ -650,18 +664,13 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
         await Promise.all([sendWhatsappButtons(phone, t.areaSaved(when), [b.price, b.emi, b.menu]), remember(phone, leadId, "lang", lang), saveArea]);
         return { ...base, alertTeam: false, summary: `area for the booked visit: ${text.slice(0, 80)}` };
       }
-      // Only a PIN or a clear area word confirms the visit; a short unclear reply is checked with a tap first.
-      if (!pin && !AREA_WORDS.test(text)) {
-        await Promise.all([sendWhatsappButtons(phone, t.areaCheck(text.trim().slice(0, 40)), [b.visitYes, b.price, b.menu]), saveArea]);
-        return { ...base, alertTeam: false, summary: `maybe area "${text.slice(0, 40)}" – asked to confirm` };
-      }
+      // Owner's rule (15 Dec 2026): an area / PIN is saved, but only the "Yes, book visit" tap confirms the visit.
       await Promise.all([
-        sendWhatsappButtons(phone, t.areaSaved(when), [b.price, b.emi, b.menu]),
-        remember(phone, leadId, "lang", lang), // closes the "ask area" step
+        sendWhatsappButtons(phone, t.areaCheck(text.trim().slice(0, 40)), [b.visitYes, b.call, b.menu]),
         leadId && pin ? updateZohoLead(leadId, { Zip_Code: pin }).catch(() => false) : null,
         saveArea,
       ]);
-      return { ...base, alertTeam: true, summary: `site visit – area/PIN: ${text.slice(0, 80)}` };
+      return { ...base, alertTeam: false, summary: `area "${text.slice(0, 40)}" – asked to tap to confirm` };
     }
     case "price":
       await sendWhatsappButtons(phone, t.price, [b.visit, b.emi, b.menu]);
@@ -674,8 +683,11 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       return { ...base, alertTeam: false, summary: "asked for the office address" };
     case "interested":
       if (alreadyAsked.has(phone)) return alreadyRegistered(phone, t, b, when, base);
-      await sendWhatsappButtons(phone, t.interested(when), [b.visit, b.call, b.menu]);
-      return { ...base, alertTeam: true, summary: msg?.type === "text" ? "is INTERESTED (typed it)" : "tapped INTERESTED" };
+      // Owner's rule (15 Dec 2026): "Yes, I'm Interested" only asks to confirm a free visit + call. The team is
+      // emailed when they confirm (tap "Yes, book visit", type "haan book karo", or send their area / PIN).
+      await sendWhatsappButtons(phone, t.interested(when), [b.visitYes, b.call, b.menu]);
+      await remember(phone, leadId, "ask area", lang);
+      return { ...base, alertTeam: false, summary: msg?.type === "text" ? "is INTERESTED (typed it) – asked to confirm a visit" : "tapped INTERESTED – asked to confirm a visit" };
     case "thanks":
       if (msg?.type === "reaction") return { ...base, alertTeam: false, summary: "reacted" };
       await sendWhatsappButtons(phone, t.thanks, [b.visit, b.refer, b.menu]);
@@ -691,16 +703,13 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       const loc = msg?.location;
       const where = loc ? `${loc.name || loc.address || ""} https://maps.google.com/?q=${loc.latitude},${loc.longitude}`.trim() : "";
       await Promise.all([
-        // Confirms the visit only when we had asked for their area; otherwise one tap confirms it.
-        askingArea.has(phone)
-          ? sendWhatsappButtons(phone, t.location(when), [b.price, b.emi, b.menu])
-          : sendWhatsappButtons(phone, t.locationCheck, [b.visitYes, b.price, b.menu]),
+        // Owner's rule (15 Dec 2026): a location never books by itself – one tap confirms it.
+        sendWhatsappButtons(phone, t.locationCheck, [b.visitYes, b.call, b.menu]),
         leadId && where
           ? addNoteToZohoLead(leadId, "WhatsApp: shared location", `Location (${istNowString()}): ${where}`).catch(() => false)
           : null,
       ]);
-      if (!askingArea.has(phone)) return { ...base, alertTeam: false, summary: `shared LOCATION ${where} – asked to confirm`.trim() };
-      return { ...base, alertTeam: true, summary: `shared LOCATION ${where} (visit confirmed)`.trim() };
+      return { ...base, alertTeam: false, summary: `shared LOCATION ${where} – asked to tap to confirm`.trim() };
     }
     case "warranty":
       await sendWhatsappButtons(phone, t.warranty, [b.visit, b.price, b.menu]);
@@ -776,6 +785,22 @@ export async function runBot(input: BotInput): Promise<BotResult> {
   }
 
   let intent = detectIntent(msg, text);
+
+  // We asked "Shall we book a free visit?" and they typed "ok", "thanks", "haan book karo" … instead of tapping.
+  // Owner's rule (15 Dec 2026): only a button tap confirms. Ask again, with the button.
+  if (state.askArea && !alreadyAsked.has(phone) && msg?.type === "text" && RX.negative.test(text) && ["unknown", "interested", "visit", "thanks"].includes(intent)) {
+    const lang: Lang = state.lang || (hasDevanagari(text) ? "hi" : "hg");
+    const b = B[lang];
+    await remember(phone, leadId, "lang", lang); // closes the visit question
+    await sendWhatsappButtons(phone, T[lang].noProblem, [b.price, b.refer, b.menu]);
+    return { intent, lang, alertTeam: false, summary: `said no to the visit ("${text.slice(0, 30)}")` };
+  }
+  if (state.askArea && !alreadyAsked.has(phone) && msg?.type === "text" && saysYesBook(text, intent)) {
+    const lang: Lang = state.lang || (hasDevanagari(text) ? "hi" : "hg");
+    const b = B[lang];
+    await sendWhatsappButtons(phone, T[lang].tapToBook, [b.visitYes, b.call, b.menu]);
+    return { intent, lang, alertTeam: false, summary: `typed "${text.slice(0, 30)}" – asked to tap to confirm the visit` };
+  }
 
   // 2) Opt-out always works, in any language state.
   if (intent === "optout") return answer(phone, state.lang || (hasDevanagari(text) ? "hi" : isHinglish(text) ? "hg" : "en"), "optout", leadId, text, msg);
