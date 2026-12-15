@@ -118,6 +118,8 @@ export async function fetchLeadNoteTitles(leadId: string): Promise<string[]> {
   }
 }
 
+const RECENT_FIELDS = "Phone,Mobile,Full_Name,Last_Name,City,Zip_Code,Street,Lead_Source,Lead_Status,Rating,Tag,Created_Time";
+
 export async function findZohoLeadByPhone(phone: string): Promise<any | null> {
   try {
     // Normalize phone number (last 10 digits)
@@ -126,7 +128,15 @@ export async function findZohoLeadByPhone(phone: string): Promise<any | null> {
     const data = await zohoRequest(`Leads/search?phone=${cleanPhone}`);
     const matches: any[] = data?.data || [];
     // Prefer an exact last-10-digit match over a partial one
-    return matches.find((l) => (l.Phone || l.Mobile || "").replace(/\D/g, "").endsWith(cleanPhone)) || matches[0] || null;
+    const found = matches.find((l) => (l.Phone || l.Mobile || "").replace(/\D/g, "").endsWith(cleanPhone)) || matches[0];
+    if (found) return found;
+    // Zoho's search needs a few minutes to see a brand-new lead. Someone who fills the website form and taps
+    // a WhatsApp button a minute later would otherwise be saved (and emailed) twice, so check the newest leads too.
+    const recent = await zohoRequest(
+      `Leads?fields=${RECENT_FIELDS}&per_page=100&sort_by=Created_Time&sort_order=desc`
+    ).catch(() => null);
+    const rows: any[] = recent?.data || [];
+    return rows.find((l) => [l.Phone, l.Mobile].some((v) => String(v || "").replace(/\D/g, "").endsWith(cleanPhone))) || null;
   } catch (err) {
     console.error("[Zoho Search Error]", err);
     return null;
