@@ -28,7 +28,7 @@ const StickyCTA = () => {
     }
 
     const message = encodeURIComponent("Hi, I'm interested in solar installation. Please share more details.");
-    window.open(`https://wa.me/918999999654?text=${message}`, "_blank");
+    window.open(`https://wa.me/17117099679?text=${message}`, "_blank");
   };
 
   return (

@@ -184,7 +184,7 @@ const ContactSection = () => {
 
   const openWhatsApp = () => {
     const message = encodeURIComponent("Hi, I'm interested in solar installation for my business. Please share more details.");
-    window.open(`https://wa.me/918999999654?text=${message}`, '_blank', 'noopener,noreferrer');
+    window.open(`https://wa.me/17117099679?text=${message}`, '_blank', 'noopener,noreferrer');
   };
 
   return (
