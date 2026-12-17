@@ -118,13 +118,17 @@ function open_(l){
   $("d").showModal()}
 function toast(x,undo){clearTimeout(timer);$("tx").textContent=x;$("tu").style.display=undo?"":"none";$("tu").onclick=undo;$("t").style.display="flex";timer=setTimeout(()=>$("t").style.display="none",undo?7000:5000)}
 async function save(l,s,isUndo){
-  if(l.busy)return;const was=l.s;l.busy=1;l.s=s;draw();toast("Saving…");
+  if(l.busy)return;clearTimeout(l.go);const was=l.s;l.busy=1;l.s=s;draw();toast("Saving…");
   try{const r=await fetch("/zohoupdate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:l.id,status:s})});if(r.status===401){location.reload();return}if(!r.ok)throw 0;const j=await r.json();
     L.forEach(x=>{if(j.ids.includes(x.id))x.s=s});draw();
+    clearTimeout(l.go);if(!isUndo&&(j.message==="free"||j.message==="paid"))l.go=setTimeout(()=>send(l,j.main),8000);
     toast(l.n+": "+(isUndo?"changed back":name(s)+" ✓"+(j.message==="free"?" Free WhatsApp message will go.":j.message==="paid"?" Paid WhatsApp message will go (about ₹1).":j.message==="nophone"?" No WhatsApp message: the phone number is not correct.":j.message==="waiting"?" No WhatsApp message: Meta has not approved it.":"")),isUndo?null:()=>save(l,was,1))}
   catch(e){l.s=was;draw();toast("Not saved. Check your internet and try again.")}
   l.busy=0}
 $("q").oninput=()=>{max=40;draw()};$("dx").onclick=()=>$("d").close();$("d").onclick=e=>{if(e.target===$("d"))$("d").close()};
+async function send(l,id){
+  try{const r=await fetch("/zohoupdate",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({send:id})});
+    const j=await r.json();if(j.sent)toast(l.n+": WhatsApp message sent ✓")}catch(e){}}
 async function load(){
   state="loading";draw();
   try{for(let p=1;p<=10;p++){

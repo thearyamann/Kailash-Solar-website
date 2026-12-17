@@ -3,7 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { lastInboundAt, notSentTitle, nudgeNoteTitle, planNudge, planPaid, TAP_VALID, windowOpen, type TimedNote } from "@/lib/engage";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { hasWhatsappCredentials, teamWhatsappNumber } from "@/lib/whatsapp";
-import { paidReady, rememberLang, sendNudge, sendPaid, stateFromNotes } from "@/lib/whatsapp-bot";
+import { paidReady, rememberLang, sendNudge, stateFromNotes } from "@/lib/whatsapp-bot";
+import { sendPaidNoted } from "@/lib/status-send";
 import { addNoteToZohoLead, fetchLeadNoteTitles, fetchRecentLeadNotes, getZohoLead, hasZohoCredentials } from "@/lib/zoho";
 
 export const dynamic = "force-dynamic";
@@ -57,14 +58,11 @@ export async function GET(request: NextRequest) {
       if (paid) {
         // Not approved by Meta (yet): try again on the next runs, as long as the tap is less than a day old.
         if (!(await paidReady(paid))) continue;
-        const iso = new Date().toISOString();
-        if (!(await addNoteToZohoLead(leadId, nudgeNoteTitle(paid, iso), `PAID WhatsApp message (${paid}) on ${istNowString()}: the free 24 hours were closed.`))) continue;
-        const sent = await sendPaid(phone, paid, `paid|${leadId}|${paid}|${iso}`);
+        const sent = await sendPaidNoted(leadId, phone, paid);
         if (sent.ok) result.paid++;
         else {
           result.failed++;
           console.error(`[Engage] paid ${paid} to +${phone} failed: ${sent.error}`);
-          await addNoteToZohoLead(leadId, notSentTitle(paid, iso), `WhatsApp refused the message: ${sent.error}`).catch(() => false);
         }
         continue;
       }

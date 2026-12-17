@@ -235,6 +235,31 @@ function statusNudge(recent: TimedNote[], allTitles: string[], status: string | 
   return { kind };
 }
 
+/**
+ * The first message of a status, right after the tap on /zohoupdate (once the few seconds for Undo are over) instead of
+ * at the next run of the timer. Free inside the 24 hours, else paid. null = nothing to send now; the timer then follows
+ * its own rules (night, limits …).
+ */
+export function planRightAfterTap(recent: TimedNote[], allTitles: string[], status: string | null | undefined, now = Date.now()): { kind: StatusKind; paid: boolean } | null {
+  const s = (status || "").trim();
+  const steps = STATUS_STEPS[s];
+  const marked = steps ? tappedAt(allTitles, s) : null;
+  const hour = istHour(now);
+  if (!steps || marked === null || now - marked > HOUR || hour < DAY_START || hour >= DAY_END) return null;
+  if (allTitles.some((t) => /^WhatsApp: Opted out/i.test(t) || (t.match(FAILED)?.[2] === steps[0] && now - Date.parse(t.match(FAILED)![1]) < PAID_RETRY))) return null;
+  const titles = withoutFailed(allTitles);
+  if (gotStatusMessage(titles, steps)) return null;
+  const today = titles.filter((t) => now - Date.parse(t.match(/^Bot – nudge @(\S+)/)?.[1] || "") < 24 * HOUR).length;
+  const last = lastInboundAt(recent);
+  const kind = steps[0] as StatusKind;
+  if (last === null || now - last >= 24 * HOUR) return { kind, paid: true };
+  if (now - last >= WINDOW_END || today >= MAX_PER_DAY) return null;
+  const newest = recent.filter((n) => /^WhatsApp: "/.test(n.title)).sort((a, b) => b.at - a.at)[0];
+  if (detectIntent({ type: "text" }, (newest && saidIn(newest.title)) || "") === "support") return null;
+  if (recent.some((n) => /^Bot – team @/.test(n.title) && n.at > marked)) return null;
+  return { kind, paid: false };
+}
+
 function nextNudge(recent: TimedNote[], allTitles: string[], status: string | null | undefined, now: number): Nudge | null {
   const last = lastInboundAt(recent);
   if (last === null || !windowOpen(last, now)) return null;

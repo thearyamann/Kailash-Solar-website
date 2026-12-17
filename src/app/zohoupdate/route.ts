@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { addNoteToZohoLead, fetchZohoLeadsPage, fetchLeadNotesFull, findZohoLeadsByPhone, getZohoLead, hasZohoCredentials, updateZohoLead } from "@/lib/zoho";
 import { lastInboundAt, messageAfterTap, paidKindFor, teamUpdateTitle } from "@/lib/engage";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
+import { sendRightAfterTap } from "@/lib/status-send";
 import { paidReady } from "@/lib/whatsapp-bot";
 import { ALL_STATUSES, renderLoginPage, renderUpdatePage, toRow, UPDATE_FIELDS } from "@/lib/zoho-update";
 
@@ -102,6 +103,9 @@ export async function POST(req: NextRequest) {
   if (!hasZohoCredentials()) return new NextResponse("Zoho not configured", { status: 503 });
 
   const body = await req.json().catch(() => null);
+  // { send: id }: the Undo time is over, so the message may go now (the timer is only the backup).
+  const send = String(body?.send || "");
+  if (/^\d+$/.test(send)) return NextResponse.json({ sent: await sendRightAfterTap(send).catch(() => null) });
   const id = String(body?.id || "");
   const status = String(body?.status || "");
   if (!/^\d+$/.test(id) || !ALL_STATUSES.includes(status)) return new NextResponse("Bad request", { status: 400 });
@@ -129,5 +133,5 @@ export async function POST(req: NextRequest) {
   const all = notes.flat();
   let message: string | null = phone ? messageAfterTap(all, status) : STATUS_WITH_MESSAGE.includes(status) ? "nophone" : null;
   if (message === "paid" && !(await paidReadyFor(status))) message = "waiting";
-  return NextResponse.json({ ok: true, message, ids });
+  return NextResponse.json({ ok: true, message, ids, main: ids[main] });
 }
