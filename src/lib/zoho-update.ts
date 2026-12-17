@@ -72,7 +72,6 @@ main.in{padding-top:14px;padding-bottom:96px}
 .r>*{flex:1;height:50px;border-radius:14px;display:grid;place-items:center;font-weight:700;font-size:16px;text-decoration:none;border:1px solid #133B76}
 .r a{color:#133B76;background:#fff}.r button{background:#133B76;color:#fff}
 .k{height:158px;animation:k 1.1s ease-in-out infinite alternate}@keyframes k{to{opacity:.45}}@media(prefers-reduced-motion:reduce){.k{animation:none}}
-.bad{margin-top:10px;padding:10px 12px;border-radius:10px;background:#FFF1E8;color:#9A3412;font-weight:600;font-size:15px}
 .more{width:100%;height:48px;border-radius:14px;border:1px solid #D5E0F0;background:#fff;font-weight:600;color:#133B76}
 .empty{text-align:center;color:#5B6B85;padding:48px 16px}
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;background:#fff;border-radius:22px 22px 0 0;color:inherit}
@@ -105,8 +104,7 @@ function draw(){
     c.append(el("div","nm",l.n),el("div","mt",[l.p.slice(0,5)+" "+l.p.slice(5),l.d].filter(Boolean).join(" · ")));
     if(l.b)c.append(el("div","mt","Bill "+l.b));
     if(l.s!=="New")c.append(el("span","st",name(l.s)));
-    if(M[l.id]==="failed")c.append(el("div","bad","WhatsApp message not delivered. Please call."));
-    else if(M[l.id]==="sent")c.append(el("div","mt","WhatsApp message sent ✓"));
+    if(M[l.id]==="sent")c.append(el("div","mt","WhatsApp message sent ✓"));
     if(l.p.length===10){const a=el("a","","Call");a.href="tel:+91"+l.p;w.append(a)}
     b.onclick=()=>open_(l);w.append(b);c.append(w);
     return c});

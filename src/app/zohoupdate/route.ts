@@ -78,14 +78,14 @@ async function login(req: NextRequest): Promise<NextResponse> {
 
 export async function GET(req: NextRequest) {
   if (!passwords().length) return new NextResponse("Not found", { status: 404 });
-  // ?sent=1: who got the WhatsApp message of their status in the last week, and who did not (the team should call).
+  // ?sent=1: who got the WhatsApp message of their status in the last week. Failures are not shown (owner, 17 Dec 2026).
   if (loggedIn(req) && new URL(req.url).searchParams.get("sent")) {
     const by = new Map<string, string[]>();
     for (const n of await fetchRecentLeadNotes(new Date(Date.now() - 7 * 86_400_000)).catch(() => [])) by.set(n.leadId, [...(by.get(n.leadId) || []), n.title]);
     const state: Record<string, string> = {};
     by.forEach((titles, id) => {
       const s = deliveryState(titles);
-      if (s) state[id] = s;
+      if (s === "sent") state[id] = s;
     });
     return NextResponse.json(state, { headers: { "Cache-Control": "no-store" } });
   }
