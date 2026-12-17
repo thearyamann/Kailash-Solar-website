@@ -8,6 +8,7 @@ export const UPDATE_FIELDS = ["Full_Name", "Phone", "Mobile", "Lead_Status", "Ra
 
 /** What the team can tap, in order. */
 export const CHOICES = [
+  { status: LEAD_STATUS.VISIT_SCHEDULED, icon: "📅", label: "Visit booked" },
   { status: LEAD_STATUS.VISIT_DONE, icon: "✅", label: "Visit done" },
   { status: LEAD_STATUS.WON, icon: "🏆", label: "Won" },
   { status: LEAD_STATUS.CALL_BACK, icon: "📞", label: "Call later" },
@@ -19,12 +20,13 @@ export const ALL_STATUSES: string[] = Object.values(LEAD_STATUS);
 
 const TABS = [
   { key: "new", label: "To update", statuses: [LEAD_STATUS.NEW, LEAD_STATUS.NOT_REACHABLE] },
+  { key: "booked", label: "Booked", statuses: [LEAD_STATUS.VISIT_SCHEDULED] },
   { key: "later", label: "Call later", statuses: [LEAD_STATUS.CALL_BACK, LEAD_STATUS.QUALIFIED] },
   {
     key: "done",
     label: "Done",
     statuses: [
-      LEAD_STATUS.VISIT_SCHEDULED, LEAD_STATUS.VISIT_DONE, LEAD_STATUS.QUOTATION_SENT, LEAD_STATUS.WON,
+      LEAD_STATUS.VISIT_DONE, LEAD_STATUS.QUOTATION_SENT, LEAD_STATUS.WON,
       LEAD_STATUS.NOT_INTERESTED, LEAD_STATUS.NOT_QUALIFIED, LEAD_STATUS.JUNK,
     ],
   },
@@ -58,9 +60,9 @@ h1{font-size:22px;margin:0;padding:16px 0 12px;color:#133B76}
 input{width:100%;height:48px;border:1px solid #D5E0F0;border-radius:14px;background:#fff;padding:0 16px;font-size:16px;outline:0}
 input:focus{border-color:#133B76}
 nav{display:flex;gap:8px;padding:12px 0}
-nav button{flex:1;height:44px;padding:0 4px;border-radius:14px;border:1px solid #D5E0F0;background:#fff;font-size:14px;font-weight:600}
+nav button{flex:1;min-width:0;height:56px;padding:0 2px;line-height:1.25;white-space:nowrap;border-radius:14px;border:1px solid #D5E0F0;background:#fff;font-size:14px;font-weight:600}
 nav button[aria-pressed=true]{background:#133B76;border-color:#133B76;color:#fff}
-nav b{font-weight:600;opacity:.65;margin-left:4px}
+nav b{display:block;font-weight:600;opacity:.7;min-height:18px}
 main.in{padding-top:14px;padding-bottom:96px}
 .c{background:#fff;border:1px solid #D5E0F0;border-radius:18px;margin-bottom:12px;padding:16px}
 .nm{font-weight:700;font-size:18px;overflow-wrap:anywhere}

@@ -382,6 +382,8 @@ export const MENU_ROWS: Record<Lang, { id: string; title: string; description: s
 
 const T = {
   en: {
+    visitIsBooked: `✅ *Your site visit is already booked!*\n\nOur engineer will contact you soon.\n\n📍 To help our engineer reach you easily, please send your *location* to our WhatsApp number *${PHONE}* 👇`,
+    sendLocation: "Send location",
     visitAgain: "Do you still want us to book a *site visit again*? Tap *✅ Yes, book again* to confirm 👇",
     callAgain: "Do you still want our team to *call you*? Tap *✅ Yes, call me* to confirm 👇",
     visitDone: "✅ Our team has already done your *site visit*.\n\nDo you want *another site visit*? Tap *✅ Yes, book again* to confirm 👇",
@@ -438,6 +440,8 @@ const T = {
     optout: "✅ Done. You will not get offers from us on WhatsApp any more.\nIf you need us later, just send *Hi*.",
   },
   hi: {
+    visitIsBooked: `✅ *आपकी साइट विज़िट पहले से बुक है!*\n\nहमारे इंजीनियर जल्द ही आपसे संपर्क करेंगे।\n\n📍 इंजीनियर आसानी से पहुँच सकें, इसके लिए अपनी *लोकेशन* हमारे WhatsApp नंबर *${PHONE}* पर भेज दें 👇`,
+    sendLocation: "लोकेशन भेजें",
     visitAgain: "क्या आप *साइट विज़िट फिर से* बुक करना चाहते हैं? कन्फर्म करने के लिए *✅ हाँ, फिर बुक करें* दबाएं 👇",
     callAgain: "क्या आप चाहते हैं कि हमारी टीम आपको *कॉल* करे? कन्फर्म करने के लिए *✅ हाँ, कॉल करें* दबाएं 👇",
     visitDone: "✅ हमारी टीम आपकी *साइट विज़िट* कर चुकी है।\n\nक्या आप *एक और साइट विज़िट* चाहते हैं? कन्फर्म करने के लिए *✅ हाँ, फिर बुक करें* दबाएं 👇",
@@ -494,6 +498,8 @@ const T = {
     optout: "✅ ठीक है। अब आपको WhatsApp पर हमारे ऑफ़र नहीं भेजे जाएंगे।\nबाद में ज़रूरत हो तो बस *Hi* भेज दें।",
   },
   hg: {
+    visitIsBooked: `✅ *Aapki site visit pehle se book hai!*\n\nHamare engineer jaldi hi aapse contact karenge.\n\n📍 Engineer easily pahunch sakein, iske liye apni *location* hamare WhatsApp number *${PHONE}* par bhej dein 👇`,
+    sendLocation: "Location bhejein",
     visitAgain: "Kya aap *site visit phir se* book karna chahte hain? Confirm karne ke liye *✅ Haan, book again* dabayein 👇",
     callAgain: "Kya aap chahte hain ki hamari team aapko *call* kare? Confirm karne ke liye *✅ Haan, call karein* dabayein 👇",
     visitDone: "✅ Hamari team aapki *site visit* kar chuki hai.\n\nKya aap *ek aur site visit* chahte hain? Confirm karne ke liye *✅ Haan, book again* dabayein 👇",
@@ -690,6 +696,8 @@ async function sendMenu(phone: string, lang: Lang, body: string) {
 const alreadyAsked = new Map<string, Registered>();
 /** Phones whose site visit is already done, by their Zoho status (set by runBot for this message). */
 const visitDone = new Set<string>();
+/** Phones whose site visit is booked: the team tapped "Visit booked" on /zohoupdate. */
+const visitBookedByTeam = new Set<string>();
 /** `recent`: asked less than a day ago, so it is not asked (or emailed) again yet. */
 type Registered = { kind: "visit" | "call"; recent: boolean };
 const VISIT_DONE_STATUSES: string[] = [LEAD_STATUS.VISIT_DONE, LEAD_STATUS.QUOTATION_SENT, LEAD_STATUS.WON];
@@ -707,6 +715,13 @@ async function alreadyRegistered(phone: string, t: any, b: Record<string, Btn>, 
   const wantsCall = base.intent === "call" || base.intent === "call_again";
   await sendWhatsappButtons(phone, `${body}\n\n${wantsCall ? t.callAgain : t.visitAgain}`, [wantsCall ? b.callAgain : b.visitAgain, b.price, b.menu]);
   return { ...base, alertTeam: false, summary: `asked again (${base.intent}) – ${kind} already registered, asked to confirm again` };
+}
+
+/** The team booked the visit: say so and ask for the location on the main number. No second booking, no email. */
+async function visitIsBooked(phone: string, t: any, base: { intent: Intent; lang: Lang }): Promise<BotResult> {
+  const h = HANDOFF[base.lang];
+  await sendWhatsappLink(phone, t.visitIsBooked, t.sendLocation, `https://wa.me/${MAIN_WHATSAPP}?text=${encodeURIComponent(h.prefill.location)}`, h.footer);
+  return { ...base, alertTeam: false, summary: "visit already booked by the team – asked for the location on the main number" };
 }
 
 /** Zoho says the visit is done: ask before booking another one. */
@@ -783,6 +798,7 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       return { ...base, alertTeam: false, summary: "opened the menu" };
     case "visit":
     case "call":
+      if (intent === "visit" && visitBookedByTeam.has(phone)) return visitIsBooked(phone, t, base);
       // Already booked / asked (website form or an earlier tap): say what is registered; no second booking or email.
       if (alreadyAsked.has(phone)) return alreadyRegistered(phone, t, b, when, base);
       if (intent === "call") return askOrCall(phone, t, b, when, msg, base);
@@ -804,6 +820,7 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       return { ...base, alertTeam: true, summary: "was not interested before – CONFIRMED a FREE site visit" };
     case "visit_again":
     case "call_again":
+      if (intent === "visit_again" && visitBookedByTeam.has(phone)) return visitIsBooked(phone, t, base);
       // "Yes, book again": a second confirmation is emailed, but not within a day of the last request.
       if (alreadyAsked.get(phone)?.recent) return alreadyRegistered(phone, t, b, when, base);
       if (intent === "call_again") {
@@ -813,6 +830,7 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       await sendWhatsappButtons(phone, t.visitBooked(when), [b.price, b.emi, b.menu]);
       return { ...base, alertTeam: true, summary: "asked for a visit before and CONFIRMED AGAIN" };
     case "visit_yes":
+      if (visitBookedByTeam.has(phone)) return visitIsBooked(phone, t, base);
       if (alreadyAsked.has(phone)) return alreadyRegistered(phone, t, b, when, base);
       if (visitDone.has(phone)) return askAnotherVisit(phone, t, b, base);
       await sendWhatsappButtons(phone, t.visitBooked(when), [b.price, b.emi, b.menu]);
@@ -846,6 +864,7 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       await sendWhatsappButtons(phone, t.office, [b.visit, b.call, b.menu]);
       return { ...base, alertTeam: false, summary: "asked for the office address" };
     case "interested":
+      if (visitBookedByTeam.has(phone)) return visitIsBooked(phone, t, base);
       if (alreadyAsked.has(phone)) return alreadyRegistered(phone, t, b, when, base);
       if (visitDone.has(phone)) return askAnotherVisit(phone, t, b, base);
       // Owner's rule (15 Dec 2026): "Yes, I'm Interested" only asks to confirm a free visit + call. The team is
@@ -947,6 +966,8 @@ export async function runBot(input: BotInput): Promise<BotResult> {
   else alreadyAsked.delete(phone);
   if (VISIT_DONE_STATUSES.includes((input.leadStatus || "").trim())) visitDone.add(phone);
   else visitDone.delete(phone);
+  if ((input.leadStatus || "").trim() === LEAD_STATUS.VISIT_SCHEDULED) visitBookedByTeam.add(phone);
+  else visitBookedByTeam.delete(phone);
   if (state.askArea) askingArea.add(phone);
   else askingArea.delete(phone);
   const buttonId: string | undefined = msg?.interactive?.button_reply?.id;
