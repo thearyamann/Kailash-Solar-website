@@ -246,14 +246,17 @@ function statusNudge(recent: TimedNote[], allTitles: string[], status: string | 
     return m && Number.isFinite(at) ? [{ at, kind: m[2] as NudgeKind }] : [];
   });
   const hour = istHour(now);
+  // The first message after the team's tap always goes: the limit and the pause are for automatic reminders only.
+  const first = !steps.some((k) => sent.some((x) => x.kind === k));
   const blocked =
-    !windowOpen(last, now) ||
+    // Tapped after their last message: no need to wait. They wrote after the tap: not in the middle of a chat.
+    (first && marked > last ? now - last >= WINDOW_END : !windowOpen(last, now)) ||
     now - marked < AFTER_TAP ||
     hour < DAY_START ||
     hour >= DAY_END ||
     allTitles.some((t) => /^WhatsApp: Opted out/i.test(t)) ||
-    sent.filter((x) => now - x.at < 24 * HOUR).length >= MAX_PER_DAY ||
-    sent.some((x) => now - x.at < GAP_BETWEEN);
+    (!first &&
+      (sent.filter((x) => now - x.at < 24 * HOUR).length >= MAX_PER_DAY || sent.some((x) => now - x.at < GAP_BETWEEN)));
   const newest = recent.filter((n) => /^WhatsApp: "/.test(n.title)).sort((a, b) => b.at - a.at)[0];
   const said = (newest && saidIn(newest.title)) || "";
   const problem = detectIntent({ type: "text" }, said) === "support";
@@ -293,7 +296,6 @@ export function planRightAfterTap(recent: TimedNote[], allTitles: string[], stat
   if (allTitles.some((t) => /^WhatsApp: Opted out/i.test(t))) return null;
   const titles = withoutFailed(allTitles);
   if (gotStatusMessage(titles, steps)) return null;
-  const today = titles.filter((t) => now - Date.parse(t.match(/^Bot – nudge @(\S+)/)?.[1] || "") < 24 * HOUR).length;
   const last = lastInboundAt(recent);
   const kind = steps[0] as StatusKind;
   if (last === null || now - last >= 24 * HOUR) {
@@ -301,7 +303,7 @@ export function planRightAfterTap(recent: TimedNote[], allTitles: string[], stat
     const waiting = allTitles.some((t) => t.match(FAILED)?.[2] === kind && now - Date.parse(t.match(FAILED)![1]) < PAID_RETRY);
     return waiting || gotBackup(allTitles, kind) ? null : { kind, paid: true };
   }
-  if (now - last >= WINDOW_END || today >= MAX_PER_DAY) return null;
+  if (now - last >= WINDOW_END) return null;
   const newest = recent.filter((n) => /^WhatsApp: "/.test(n.title)).sort((a, b) => b.at - a.at)[0];
   if (detectIntent({ type: "text" }, (newest && saidIn(newest.title)) || "") === "support") return null;
   if (recent.some((n) => /^Bot – team @/.test(n.title) && n.at > marked)) return null;
