@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { addNoteToZohoLead, fetchAllZohoLeads, getZohoLead, hasZohoCredentials, updateZohoLead } from "@/lib/zoho";
+import { addNoteToZohoLead, fetchAllZohoLeads, fetchLeadNotesFull, getZohoLead, hasZohoCredentials, updateZohoLead } from "@/lib/zoho";
+import { messageAfterTap, teamUpdateTitle } from "@/lib/engage";
 import { istNowString, readEnv } from "@/lib/env";
 import { ALL_STATUSES, renderUpdatePage, UPDATE_FIELDS } from "@/lib/zoho-update";
 
@@ -54,6 +55,8 @@ export async function POST(req: NextRequest) {
   const lead = await getZohoLead(id);
   if (!lead) return new NextResponse("Not found", { status: 404 });
   if (!(await updateZohoLead(id, { Lead_Status: status }))) return new NextResponse("Zoho did not save it", { status: 502 });
-  await addNoteToZohoLead(id, `Team update: ${status}`, `Changed from "${lead.Lead_Status || "-"}" to "${status}" on the team page (${istNowString()}).`);
-  return NextResponse.json({ ok: true });
+  const noted = await addNoteToZohoLead(id, teamUpdateTitle(status), `Changed from "${lead.Lead_Status || "-"}" to "${status}" on the team page (${istNowString()}).`);
+  // That note starts the WhatsApp messages. Tell the team whether this customer can get one for free now.
+  const notes = noted ? await fetchLeadNotesFull(id).catch(() => []) : [];
+  return NextResponse.json({ ok: true, message: messageAfterTap(notes, status) });
 }

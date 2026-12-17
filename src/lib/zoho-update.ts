@@ -111,8 +111,8 @@ function open_(l){
 function toast(x,undo){clearTimeout(timer);$("tx").textContent=x;$("tu").style.display=undo?"":"none";$("tu").onclick=undo;$("t").style.display="flex";timer=setTimeout(()=>$("t").style.display="none",undo?7000:5000)}
 async function save(l,s,isUndo){
   if(l.busy)return;const was=l.s;l.busy=1;l.s=s;draw();toast("Saving…");
-  try{const r=await fetch("/zohoupdate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:l.id,status:s})});if(!r.ok)throw 0;
-    toast(l.n+": "+(isUndo?"changed back":name(s)+" ✓"),isUndo?null:()=>save(l,was,1))}
+  try{const r=await fetch("/zohoupdate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:l.id,status:s})});if(!r.ok)throw 0;const j=await r.json();
+    toast(l.n+": "+(isUndo?"changed back":name(s)+" ✓"+(j.message?" WhatsApp message will go.":"")),isUndo?null:()=>save(l,was,1))}
   catch(e){l.s=was;draw();toast("Not saved. Check your internet and try again.")}
   l.busy=0}
 $("q").oninput=()=>{max=40;draw()};$("dx").onclick=()=>$("d").close();$("d").onclick=e=>{if(e.target===$("d"))$("d").close()};
