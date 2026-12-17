@@ -1059,6 +1059,15 @@ export async function runBot(input: BotInput): Promise<BotResult> {
 // ---------------------------------------------------------------------------------------------
 
 const REFER_IMAGE = `${SITE}/marketing/refer-and-earn.jpg`;
+/** Pictures for the follow-ups (JPG: WhatsApp doesn't accept WebP). */
+const IMG = {
+  waitLoss: `${SITE}/marketing/wa/wait-loss.jpg`,
+  zeroDown: `${SITE}/marketing/wa/zero-down.jpg`,
+  afterVisit: `${SITE}/marketing/wa/after-visit.jpg`,
+  family: `${SITE}/marketing/wa/family.jpg`,
+  teamVan: `${SITE}/marketing/wa/team-van.jpg`,
+  van: `${SITE}/marketing/wa/van.jpg`,
+};
 
 // Subsidy facts (pmsuryaghar.gov.in, 14 Dec 2026): new applications stop at the 1 crore limit and reopen in small
 // batches of slots; the scheme ends 31 March 2027. Keep this wording true if the portal changes.
@@ -1122,31 +1131,40 @@ const NUDGE: Record<Lang, { more: string; visit: string; price: string; emi: str
   },
 };
 
-/** Sends one free follow-up (normal message, never a paid template). */
+/**
+ * Sends one free follow-up (normal message, never a paid template). Each one has a picture (owner, 17 Dec 2026);
+ * if WhatsApp refuses it, the same message goes out without the picture.
+ */
 export async function sendNudge(phone: string, lang: Lang, nudge: Nudge) {
+  const sent = await sendNudgeWith(phone, lang, nudge, true);
+  return sent.ok ? sent : sendNudgeWith(phone, lang, nudge, false);
+}
+
+async function sendNudgeWith(phone: string, lang: Lang, nudge: Nudge, withImage: boolean) {
+  const send = (body: string, buttons: Btn[], image: string) => sendWhatsappButtons(phone, body, buttons, withImage ? image : undefined);
   const t = NUDGE[lang];
   const b = B[lang];
-  if (nudge.kind === "offer") return sendWhatsappButtons(phone, t.offer, [b.refer, nudge.customer ? b.call : b.visit, b.menu], REFER_IMAGE);
+  if (nudge.kind === "offer") return send(t.offer, [b.refer, nudge.customer ? b.call : b.visit, b.menu], REFER_IMAGE);
   // After the team's status (visit done / not interested / won).
   const goCall = { id: "bot_go_call", title: b.callAgain.title };
   const goVisit = { id: "bot_go_visit", title: b.visitYes.title };
-  if (nudge.kind === "won") return sendWhatsappButtons(phone, t.won, [b.refer, b.call, b.menu], REFER_IMAGE);
-  if (nudge.kind === "visit1") return sendWhatsappButtons(phone, t.visit1, [goCall, b.emi, b.price]);
-  if (nudge.kind === "visit2" || nudge.kind === "visit3") return sendWhatsappButtons(phone, t[nudge.kind], [goCall, b.emi]);
-  if (nudge.kind === "ni1") return sendWhatsappButtons(phone, t.ni1, [goVisit, b.emi, b.price]);
-  if (nudge.kind === "ni2") return sendWhatsappButtons(phone, t.ni2, [goVisit, b.price]);
-  if (nudge.kind === "evening") return sendWhatsappButtons(phone, t.evening, [b.visitYes, b.price, b.call]);
-  if (nudge.kind === "16h") return sendWhatsappButtons(phone, t.h16, [b.visit, b.price, b.call]);
-  if (nudge.kind === "last") return sendWhatsappButtons(phone, t.last, [b.visit, b.call, b.menu]);
+  if (nudge.kind === "won") return send(t.won, [b.refer, b.call, b.menu], REFER_IMAGE);
+  if (nudge.kind === "visit1") return send(t.visit1, [goCall, b.emi, b.price], IMG.afterVisit);
+  if (nudge.kind === "visit2" || nudge.kind === "visit3") return send(t[nudge.kind], [goCall, b.emi], nudge.kind === "visit2" ? IMG.waitLoss : IMG.zeroDown);
+  if (nudge.kind === "ni1") return send(t.ni1, [goVisit, b.emi, b.price], IMG.zeroDown);
+  if (nudge.kind === "ni2") return send(t.ni2, [goVisit, b.price], IMG.waitLoss);
+  if (nudge.kind === "evening") return send(t.evening, [b.visitYes, b.price, b.call], IMG.family);
+  if (nudge.kind === "16h") return send(t.h16, [b.visit, b.price, b.call], IMG.teamVan);
+  if (nudge.kind === "last") return send(t.last, [b.visit, b.call, b.menu], IMG.van);
   if (nudge.referral) {
     const { step, friend } = nudge.referral;
-    return sendWhatsappText(phone, step === "ask phone" && friend ? t.friendPhone(friend) : t.friendName);
+    return send(step === "ask phone" && friend ? t.friendPhone(friend) : t.friendName, [b.menu], REFER_IMAGE);
   }
   // Asked to confirm a visit but never tapped: one tap books it.
-  if (nudge.topic === "visit") return sendWhatsappButtons(phone, t.visit, [b.visitYes, b.call, b.menu]);
-  if (nudge.topic === "price") return sendWhatsappButtons(phone, t.price, [b.visit, b.emi, b.call]);
-  if (nudge.topic === "emi") return sendWhatsappButtons(phone, t.emi, [b.visit, b.price, b.call]);
-  return sendWhatsappButtons(phone, t.more, [b.visit, b.price, b.call]);
+  if (nudge.topic === "visit") return send(t.visit, [b.visitYes, b.call, b.menu], IMG.afterVisit);
+  if (nudge.topic === "price") return send(t.price, [b.visit, b.emi, b.call], IMG.waitLoss);
+  if (nudge.topic === "emi") return send(t.emi, [b.visit, b.price, b.call], IMG.zeroDown);
+  return send(t.more, [b.visit, b.price, b.call], IMG.waitLoss);
 }
 
 /** The customer never picked a language: continue in Hinglish and remember it, so buttons don't ask again. */
