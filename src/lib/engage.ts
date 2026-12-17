@@ -21,7 +21,8 @@
  *   "Bot – team @<ISO> | <intent>"         a request was passed to the team
  *   "Bot – nudge @<ISO> | first|8h|evening|16h|offer|last"      one of these follow-ups was sent
  */
-import { NO_FOLLOWUP_STATUSES } from "@/lib/lead-status";
+import { LEAD_STATUS, NO_FOLLOWUP_STATUSES } from "@/lib/lead-status";
+import { emailedWithin } from "@/lib/lead-email";
 import { parseStep } from "@/lib/referral-flow";
 import { detectIntent, stateFromNotes, type Intent } from "@/lib/whatsapp-bot";
 
@@ -29,7 +30,7 @@ export type NudgeKind = "first" | "8h" | "evening" | "16h" | "offer" | "last";
 const RANK: Record<NudgeKind, number> = { first: 1, "8h": 2, evening: 2, "16h": 3, offer: 4, last: 4 };
 /** What they were in the middle of, so the follow-up continues exactly there (owner's rule). */
 export type Topic = "visit" | "price" | "emi";
-export type Nudge = { kind: NudgeKind; topic?: Topic; referral?: { step: "ask name" | "ask phone"; friend?: string } };
+export type Nudge = { kind: NudgeKind; topic?: Topic; customer?: boolean; referral?: { step: "ask name" | "ask phone"; friend?: string } };
 export type TimedNote = { title: string; at: number };
 
 const MIN = 60_000;
@@ -89,6 +90,19 @@ const istHour = (t: number) => ((t + 5.5 * HOUR) % (24 * HOUR)) / HOUR;
  * @param allTitles every note title on the lead
  */
 export function planNudge(recent: TimedNote[], allTitles: string[], status: string | null | undefined, now = Date.now()): Nudge | null {
+  // Our customers (status "Won") get no sales messages, only the referral offer, once.
+  const isCustomer = (status || "").trim() === LEAD_STATUS.WON;
+  const nudge = nextNudge(recent, allTitles, isCustomer ? null : status, now);
+  if (isCustomer) return nudge?.kind === "offer" ? { kind: "offer", customer: true } : null;
+  // The team spoke to them and marked "Call later": the request is no longer waiting, so normal follow-ups go on.
+  if ((status || "").trim() === LEAD_STATUS.CALL_BACK) return nudge;
+  // Already booked or asked for a call (website form or a tap): never "book now" again while the team has the request.
+  // Only a half-finished referral is still continued.
+  const requested = emailedWithin(allTitles, now) || recent.some((n) => /^Website (Site Visit Booked|Lead:)/i.test(n.title));
+  return nudge && requested && !nudge.referral ? null : nudge;
+}
+
+function nextNudge(recent: TimedNote[], allTitles: string[], status: string | null | undefined, now: number): Nudge | null {
   const last = lastInboundAt(recent);
   if (last === null || !windowOpen(last, now)) return null;
   const hour = istHour(now);

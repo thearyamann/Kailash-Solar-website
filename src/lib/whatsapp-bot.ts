@@ -76,7 +76,9 @@ const RX = {
     /^\s*((ok+|okay|okk+|k|thanks?|thank\s*you|thanku|thx|ty|sir|ji|dhanyava?a?d|shukriya|th[ie]+k\s*hai|done|nice|good|great|👍+|🙏+|धन्यवाद|शुक्रिया|ठीक\s*है|ओके|जी)[\s,.!🙏👍]*)+$/i,
   greeting:
     /^\s*(hi+|hii+|hello+|helo|hlo|hey+|namaste|namaskar|ram\s*ram|radhe\s*radhe|jai\s*shree\s*ram|good\s*(morning|afternoon|evening)|नमस्ते|नमस्कार|हेलो|हाय|राम\s*राम|menu|start|मेन्यू)(?=$|[\s,.!?🙏])/i,
-  menu: /^\s*(menu|main\s*menu|(all\s*)?options?|मेन्यू|मेनू)\s*$/i,
+  menu: /^\s*(?:📋)?\s*(menu|main\s*menu|(all\s*|saare\s*|sabhi\s*)?options?|(सभी\s*)?विकल्प|मेन्यू|मेनू)\s*[.!]*\s*$/i,
+  /** The "All options" button of our templates and campaigns, in any language mix. */
+  menuButton: /\boptions?\b|\bmenu\b|विकल्प|मेन्यू/i,
   refer: /refer|reference|रेफर|रेफ़र|(dost|friend|padosi|padoshi|rishtedar|neighbou?r)\b.*\b(ka|ki|ke|number|no\.?|lagwana|chahiye|interested)\b|(दोस्त|पड़ोसी|रिश्तेदार).*(नंबर|लगवाना|चाहिए)/i,
   emi: /\bemi\b|loan|financ|down\s*-?\s*payment|kist|installment|instalment|किस्त|लोन|ईएमआई|डाउन\s*पेमेंट/i,
   price:
@@ -166,6 +168,7 @@ export function detectIntent(msg: any, text: string): Intent {
   const t = (text || "").trim();
   // Campaign template buttons ("Yes, I'm Interested", "Book …").
   if (type === "button" || type === "interactive") {
+    if (RX.menuButton.test(t)) return "menu";
     if (RX.refer.test(t)) return "refer";
     if (!/interest/i.test(t) && RX.visit.test(t)) return "visit"; // "Book free site visit"
     if (!/interest/i.test(t) && RX.call.test(t)) return "call"; // "Talk to us"
@@ -924,6 +927,8 @@ export async function runBot(input: BotInput): Promise<BotResult> {
   const state = mergeState(phone, input.noteTitles ? stateFromNotes(input.noteTitles) : null);
   const registered = registeredRequest(input.noteTitles);
   if (registered) alreadyAsked.set(phone, registered);
+  // The team marked "Visit booked" on /zohoupdate: the visit is registered, however long ago they asked.
+  else if ((input.leadStatus || "").trim() === LEAD_STATUS.VISIT_SCHEDULED) alreadyAsked.set(phone, { kind: "visit", recent: false });
   else alreadyAsked.delete(phone);
   if (VISIT_DONE_STATUSES.includes((input.leadStatus || "").trim())) visitDone.add(phone);
   else visitDone.delete(phone);
@@ -1089,7 +1094,7 @@ const NUDGE: Record<Lang, { more: string; visit: string; price: string; emi: str
 export async function sendNudge(phone: string, lang: Lang, nudge: Nudge) {
   const t = NUDGE[lang];
   const b = B[lang];
-  if (nudge.kind === "offer") return sendWhatsappButtons(phone, t.offer, [b.refer, b.visit, b.menu], REFER_IMAGE);
+  if (nudge.kind === "offer") return sendWhatsappButtons(phone, t.offer, [b.refer, nudge.customer ? b.call : b.visit, b.menu], REFER_IMAGE);
   if (nudge.kind === "evening") return sendWhatsappButtons(phone, t.evening, [b.visitYes, b.price, b.call]);
   if (nudge.kind === "16h") return sendWhatsappButtons(phone, t.h16, [b.visit, b.price, b.call]);
   if (nudge.kind === "last") return sendWhatsappButtons(phone, t.last, [b.visit, b.call, b.menu]);
