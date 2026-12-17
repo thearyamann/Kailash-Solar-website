@@ -1043,12 +1043,13 @@ const REFER_IMAGE = `${SITE}/marketing/refer-and-earn.jpg`;
 
 // Subsidy facts (pmsuryaghar.gov.in, 14 Dec 2026): new applications stop at the 1 crore limit and reopen in small
 // batches of slots; the scheme ends 31 March 2027. Keep this wording true if the portal changes.
-const NUDGE: Record<Lang, { more: string; visit: string; price: string; emi: string; friendName: string; friendPhone: (f: string) => string; offer: string; h16: string; last: string }> = {
+const NUDGE: Record<Lang, { more: string; visit: string; price: string; emi: string; friendName: string; friendPhone: (f: string) => string; offer: string; h16: string; evening: string; last: string }> = {
   en: {
     more: "⏳ *Please don't wait too long!*\n\nSubsidy forms open only for a short time, then they close. If you delay, you could lose *₹1,08,000*.\n\nBook now, so your form goes in on time 👇",
     visit: "🏠 *Your FREE site visit is not booked yet!*\n\nTo book your *FREE site visit and call*, just tap *✅ Yes, book visit* below 👇",
     price: "☀️ You asked about the solar price. 😊\n\nWe will tell you the exact price for your home at a *FREE visit*.\n\nSubsidy forms open only for a short time. If you delay, you could lose *₹1,08,000* 👇",
     emi: "💰 You asked about *₹0 down payment*. 😊\n\nAt a *FREE visit*, our team will tell you the monthly EMI for your home.\n\nShall we book it now? 👇",
+    evening: "🏠 *Thinking about solar for your home?*\n\nTalk to your family this evening. Our engineer will check your roof and electricity bill for *FREE* and tell you the exact price.\n\nTo book, tap *✅ Yes, book visit* below 👇",
     h16: "🏠 *Don't be late for the subsidy!*\n\nWhen the subsidy form opens, we can fill it straight away for homes whose visit is already done.\n\nDon't miss *₹1,08,000*. Book your *FREE visit* today 👇",
     last: "🙏 *This is our last reminder.*\n\nIf you want solar, book your *FREE visit* now. Then you won't be late for the *₹1,08,000* subsidy.\n\nIt takes just one tap 👇",
     friendName: "🎁 Your referral is almost done!\nJust type your friend's *name*. You get *₹3,000* when they install solar.",
@@ -1061,6 +1062,7 @@ const NUDGE: Record<Lang, { more: string; visit: string; price: string; emi: str
     visit: "🏠 *आपकी फ्री साइट विज़िट अभी बुक नहीं हुई है!*\n\n*फ्री साइट विज़िट और कॉल* बुक करने के लिए नीचे *✅ हाँ, बुक करें* दबाएं 👇",
     price: "☀️ आपने सोलर की कीमत पूछी थी। 😊\n\nआपके घर की सही कीमत हम *फ्री विज़िट* पर बताएंगे।\n\nसब्सिडी के फॉर्म थोड़े समय के लिए ही खुलते हैं। देर की तो *₹1,08,000* का घाटा हो सकता है 👇",
     emi: "💰 आपने *₹0 डाउन पेमेंट* के बारे में पूछा था। 😊\n\n*फ्री विज़िट* पर हमारी टीम बताएगी कि आपके घर की EMI कितनी बनेगी।\n\nअभी बुक करें? 👇",
+    evening: "🏠 *घर के लिए सोलर सोच रहे हैं?*\n\nआज शाम घर पर सबसे बात कर लें। हमारे इंजीनियर आपकी छत और बिजली का बिल *फ्री* में चेक करके सही कीमत बताएंगे।\n\nबुक करने के लिए नीचे *✅ हाँ, बुक करें* दबाएं 👇",
     h16: "🏠 *सब्सिडी में पीछे न रह जाएं!*\n\nसब्सिडी का फॉर्म खुलते ही हम उन घरों का फॉर्म तुरंत भर सकते हैं, जिनकी विज़िट हो चुकी है।\n\n*₹1,08,000* का मौका न छोड़ें। आज ही *फ्री विज़िट* बुक करें 👇",
     last: "🙏 *यह हमारा आख़िरी reminder है।*\n\nसोलर लगवाना है तो अभी *फ्री विज़िट* बुक कर लें, ताकि *₹1,08,000* की सब्सिडी में देर न हो।\n\nबस एक बटन दबाना है 👇",
     friendName: "🎁 आपका referral बस पूरा होने वाला है!\nअपने दोस्त का *नाम* लिख दें। उनके घर सोलर लगने पर आपको *₹3,000* मिलेंगे।",
@@ -1073,6 +1075,7 @@ const NUDGE: Record<Lang, { more: string; visit: string; price: string; emi: str
     visit: "🏠 *Aapki FREE site visit abhi book nahi hui hai!*\n\n*FREE site visit aur call* book karne ke liye neeche *✅ Haan, book karein* dabayein 👇",
     price: "☀️ Aapne solar ki price poochi thi. 😊\n\nAapke ghar ki sahi price hum *FREE visit* par batayenge.\n\nSubsidy ke form thode time ke liye hi khulte hain. Der ki toh *₹1,08,000* ka loss ho sakta hai 👇",
     emi: "💰 Aapne *₹0 down payment* ke baare mein poocha tha. 😊\n\n*FREE visit* par hamari team batayegi ki aapke ghar ki EMI kitni banegi.\n\nAbhi book karein? 👇",
+    evening: "🏠 *Ghar ke liye solar soch rahe hain?*\n\nAaj shaam family se baat kar lein. Hamare engineer aapki chhat aur bijli ka bill *FREE* mein check karke sahi price batayenge.\n\nBook karne ke liye neeche *✅ Haan, book karein* dabayein 👇",
     h16: "🏠 *Subsidy mein peeche na reh jayein!*\n\nSubsidy ka form khulte hi hum un gharon ka form jaldi bhar sakte hain, jinki visit ho chuki hai.\n\n*₹1,08,000* miss na karein. Aaj hi *FREE visit* book karein 👇",
     last: "🙏 *Yeh hamara last reminder hai.*\n\nSolar lagwana hai toh abhi *FREE visit* book kar lein, taaki *₹1,08,000* ki subsidy mein der na ho.\n\nBas ek button dabana hai 👇",
     friendName: "🎁 Aapka referral bas poora hone wala hai!\nApne dost ka *naam* likh dein. Unke ghar solar lagne par aapko *₹3,000* milenge.",
@@ -1087,6 +1090,7 @@ export async function sendNudge(phone: string, lang: Lang, nudge: Nudge) {
   const t = NUDGE[lang];
   const b = B[lang];
   if (nudge.kind === "offer") return sendWhatsappButtons(phone, t.offer, [b.refer, b.visit, b.menu], REFER_IMAGE);
+  if (nudge.kind === "evening") return sendWhatsappButtons(phone, t.evening, [b.visitYes, b.price, b.call]);
   if (nudge.kind === "16h") return sendWhatsappButtons(phone, t.h16, [b.visit, b.price, b.call]);
   if (nudge.kind === "last") return sendWhatsappButtons(phone, t.last, [b.visit, b.call, b.menu]);
   if (nudge.referral) {
