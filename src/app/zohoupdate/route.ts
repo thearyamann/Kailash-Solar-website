@@ -1,36 +1,40 @@
+import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { addNoteToZohoLead, fetchAllZohoLeads, fetchLeadNotesFull, getZohoLead, hasZohoCredentials, updateZohoLead } from "@/lib/zoho";
+import { addNoteToZohoLead, fetchZohoLeadsPage, fetchLeadNotesFull, getZohoLead, hasZohoCredentials, updateZohoLead } from "@/lib/zoho";
 import { messageAfterTap, teamUpdateTitle } from "@/lib/engage";
 import { istNowString, readEnv } from "@/lib/env";
-import { ALL_STATUSES, renderUpdatePage, UPDATE_FIELDS } from "@/lib/zoho-update";
+import { ALL_STATUSES, renderLoginPage, renderUpdatePage, toRow, UPDATE_FIELDS } from "@/lib/zoho-update";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
 /**
  * Team page: GET /zohoupdate shows the customers, POST { id, status } saves one Zoho status.
- * It shows names and phone numbers, so it always needs the login (any username). The password is
- * ZOHO_UPDATE_PASSWORD if the owner sets one for the team, and DASHBOARD_PASSWORD also works.
+ * It shows names and phone numbers, so it always needs the login. The password is ZOHO_UPDATE_PASSWORD if the
+ * owner sets one for the team, and DASHBOARD_PASSWORD also works. The login page posts the password as a form;
+ * a signed cookie then keeps the phone logged in for 30 days (changing the password logs everyone out).
  */
-function gate(req: NextRequest): NextResponse | null {
-  const passwords = [readEnv("ZOHO_UPDATE_PASSWORD"), readEnv("DASHBOARD_PASSWORD")].filter(Boolean);
-  if (!passwords.length) return new NextResponse("Not found", { status: 404 });
-  const h = req.headers.get("authorization") || "";
-  const decoded = h.startsWith("Basic ") ? Buffer.from(h.slice(6), "base64").toString("utf8") : "";
-  if (!decoded.includes(":") || !passwords.includes(decoded.slice(decoded.indexOf(":") + 1))) {
-    return new NextResponse("Login required", {
-      status: 401,
-      headers: { "WWW-Authenticate": 'Basic realm="Kailash Solar team", charset="UTF-8"' },
-    });
-  }
-  if (!hasZohoCredentials()) return new NextResponse("Zoho not configured", { status: 503 });
-  return null;
+const COOKIE = "ks_team";
+const LOGIN_DAYS = 30;
+const passwords = () => [readEnv("ZOHO_UPDATE_PASSWORD"), readEnv("DASHBOARD_PASSWORD")].filter((p): p is string => Boolean(p));
+
+const hmac = (key: string, text: string) => crypto.createHmac("sha256", key).update(text).digest("hex");
+const same = (a: string, b: string) => crypto.timingSafeEqual(Buffer.from(hmac("cmp", a)), Buffer.from(hmac("cmp", b)));
+
+function loggedIn(req: NextRequest): boolean {
+  const [until, sig] = (req.cookies.get(COOKIE)?.value || "").split(".");
+  if (!until || !sig || !(Number(until) > Date.now())) return false;
+  return passwords().some((p) => same(sig, hmac(p, `zohoupdate:${until}`)));
 }
 
-export async function GET(req: NextRequest) {
-  const blocked = gate(req);
-  if (blocked) return blocked;
-  return new NextResponse(renderUpdatePage(await fetchAllZohoLeads(UPDATE_FIELDS)), {
+// Too many wrong passwords from one place: wait (per server instance, on top of the short delay below).
+const MAX_WRONG = 10;
+const WRONG_WINDOW_MS = 15 * 60_000;
+const wrong = new Map<string, number[]>();
+
+const page = (html: string, status = 200) =>
+  new NextResponse(html, {
+    status,
     headers: {
       "Content-Type": "text/html; charset=utf-8",
       "Cache-Control": "no-store",
@@ -38,14 +42,58 @@ export async function GET(req: NextRequest) {
       "X-Frame-Options": "DENY",
     },
   });
+
+async function login(req: NextRequest): Promise<NextResponse> {
+  const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
+  const recent = (wrong.get(ip) || []).filter((t) => Date.now() - t < WRONG_WINDOW_MS);
+  if (recent.length >= MAX_WRONG) return page(renderLoginPage("Too many wrong tries. Please wait 15 minutes and try again."), 429);
+  const typed = String((await req.formData().catch(() => null))?.get("password") || "").trim();
+  if (!typed) return page(renderLoginPage("Please type the password."), 401);
+  const match = passwords().find((p) => same(typed, p.trim()));
+  if (!match) {
+    if (wrong.size > 5000) wrong.clear();
+    wrong.set(ip, [...(wrong.get(ip) || []).filter((t) => Date.now() - t < WRONG_WINDOW_MS), Date.now()]);
+    await new Promise((r) => setTimeout(r, 700));
+    return page(renderLoginPage("Wrong password. Please try again."), 401);
+  }
+  wrong.delete(ip);
+  const until = Date.now() + LOGIN_DAYS * 86_400_000;
+  const res = new NextResponse(null, { status: 303, headers: { Location: "/zohoupdate", "Cache-Control": "no-store" } });
+  res.cookies.set(COOKIE, `${until}.${hmac(match, `zohoupdate:${until}`)}`, {
+    httpOnly: true,
+    secure: true,
+    sameSite: "strict",
+    path: "/zohoupdate",
+    maxAge: LOGIN_DAYS * 86_400,
+  });
+  return res;
+}
+
+export async function GET(req: NextRequest) {
+  if (!passwords().length) return new NextResponse("Not found", { status: 404 });
+  // The page opens at once and asks for the customers itself, 200 at a time: ?rows=1, ?rows=2 …
+  const rows = Number(new URL(req.url).searchParams.get("rows"));
+  if (!loggedIn(req)) return rows ? new NextResponse("Login required", { status: 401 }) : page(renderLoginPage(), 401);
+  if (!rows) return page(renderUpdatePage());
+  if (!hasZohoCredentials()) return new NextResponse("Zoho not configured", { status: 503 });
+  if (!Number.isInteger(rows) || rows < 1 || rows > 10) return new NextResponse("Bad request", { status: 400 });
+  try {
+    const { leads, more } = await fetchZohoLeadsPage(UPDATE_FIELDS, rows);
+    return NextResponse.json({ rows: leads.map(toRow), more }, { headers: { "Cache-Control": "no-store" } });
+  } catch (err) {
+    console.error("[zohoupdate] customers not loaded:", err);
+    return new NextResponse("Zoho did not answer", { status: 502 });
+  }
 }
 
 export async function POST(req: NextRequest) {
-  const blocked = gate(req);
-  if (blocked) return blocked;
+  if (!passwords().length) return new NextResponse("Not found", { status: 404 });
   // Only our own page may save.
   const origin = req.headers.get("origin");
   if (!origin || new URL(origin).host !== (req.headers.get("host") || new URL(req.url).host)) return new NextResponse("Forbidden", { status: 403 });
+  if (/^application\/x-www-form-urlencoded/.test(req.headers.get("content-type") || "")) return login(req);
+  if (!loggedIn(req)) return new NextResponse("Login required", { status: 401 });
+  if (!hasZohoCredentials()) return new NextResponse("Zoho not configured", { status: 503 });
 
   const body = await req.json().catch(() => null);
   const id = String(body?.id || "");

@@ -208,6 +208,12 @@ export async function addTagsToZohoLead(leadId: string, tagNames: string[]): Pro
   }
 }
 
+/** One page of 200 leads, newest first (Zoho allows 10 pages this way). */
+export async function fetchZohoLeadsPage(fields: string[], page: number): Promise<{ leads: any[]; more: boolean }> {
+  const data = await zohoRequest(`Leads?fields=${fields.join(",")}&per_page=200&sort_by=Created_Time&sort_order=desc&page=${page}`);
+  return { leads: data?.data || [], more: Boolean(data?.info?.more_records) && page < 10 };
+}
+
 /** Fetches every lead (all pages), newest first, with the requested fields. */
 export async function fetchAllZohoLeads(fields: string[]): Promise<any[]> {
   const leads: any[] = [];

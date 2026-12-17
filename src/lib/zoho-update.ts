@@ -33,15 +33,18 @@ const TABS = [
 /** JSON that is safe inside a <script> tag. */
 const json = (v: unknown) => JSON.stringify(v).replace(/</g, "\\u003c");
 
-export function renderUpdatePage(all: any[]): string {
-  const leads = all.map((l) => ({
-    id: String(l.id),
-    n: String(l.Full_Name || "Customer"),
-    p: String(l.Phone || l.Mobile || "").replace(/\D/g, "").slice(-10),
-    s: String(l.Lead_Status || LEAD_STATUS.NEW),
-    b: String(l.Rating || ""),
-    d: l.Created_Time ? new Date(l.Created_Time).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" }) : "",
-  }));
+/** One Zoho lead as the page needs it (short keys: less to download on a phone). */
+export const toRow = (l: any) => ({
+  id: String(l.id),
+  n: String(l.Full_Name || "Customer"),
+  p: String(l.Phone || l.Mobile || "").replace(/\D/g, "").slice(-10),
+  s: String(l.Lead_Status || LEAD_STATUS.NEW),
+  b: String(l.Rating || ""),
+  d: l.Created_Time ? new Date(l.Created_Time).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" }) : "",
+});
+
+/** The page itself, without customers: it opens at once and then loads them. */
+export function renderUpdatePage(): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex">
 <title>Update customers – Kailash Solar</title>
@@ -66,6 +69,7 @@ main.in{padding-top:14px;padding-bottom:96px}
 .r{display:flex;gap:10px;margin-top:14px}
 .r>*{flex:1;height:50px;border-radius:14px;display:grid;place-items:center;font-weight:700;font-size:16px;text-decoration:none;border:1px solid #133B76}
 .r a{color:#133B76;background:#fff}.r button{background:#133B76;color:#fff}
+.k{height:158px;animation:k 1.1s ease-in-out infinite alternate}@keyframes k{to{opacity:.45}}@media(prefers-reduced-motion:reduce){.k{animation:none}}
 .more{width:100%;height:48px;border-radius:14px;border:1px solid #D5E0F0;background:#fff;font-weight:600;color:#133B76}
 .empty{text-align:center;color:#5B6B85;padding:48px 16px}
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;background:#fff;border-radius:22px 22px 0 0;color:inherit}
@@ -84,14 +88,14 @@ dialog::backdrop{background:rgba(19,59,118,.35)}
 <dialog id="d" aria-labelledby="dn"><div class="sh"><h2 id="dn" tabindex="-1" autofocus></h2><p id="dp"></p><div id="do"></div><button class="x" id="dx">Close</button></div></dialog>
 <div id="t" role="status"><span id="tx"></span><button id="tu">Undo</button></div>
 <script>
-const L=${json(leads)},C=${json(CHOICES)},T=${json(TABS)};
+const L=[],C=${json(CHOICES)},T=${json(TABS)};
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const name=s=>(C.find(c=>c.status===s)||{label:s==="New"?"New":s}).label;
-let tab="new",max=40,timer;
+let tab="new",max=40,timer,state="loading";
 const inTab=(l,k)=>T.find(t=>t.key===k).statuses.includes(l.s);
 function draw(){
   const q=$("q").value.trim().toLowerCase(),d=q.replace(/\\D/g,"");
-  $("n").replaceChildren(...T.map(t=>{const b=el("button","",t.label);b.append(el("b","",L.filter(l=>inTab(l,t.key)).length));b.setAttribute("aria-pressed",!q&&tab===t.key);b.onclick=()=>{tab=t.key;max=40;$("q").value="";draw();scrollTo(0,0)};return b}));
+  $("n").replaceChildren(...T.map(t=>{const b=el("button","",t.label);b.append(el("b","",L.length?L.filter(l=>inTab(l,t.key)).length:""));b.setAttribute("aria-pressed",!q&&tab===t.key);b.onclick=()=>{tab=t.key;max=40;$("q").value="";draw();scrollTo(0,0)};return b}));
   const r=L.filter(l=>q?l.n.toLowerCase().includes(q)||(d.length>2&&l.p.includes(d.slice(-10))):inTab(l,tab));
   const out=r.slice(0,max).map(l=>{
     const c=el("div","c"),w=el("div","r"),b=el("button","","Update");
@@ -101,7 +105,9 @@ function draw(){
     if(l.p.length===10){const a=el("a","","Call");a.href="tel:+91"+l.p;w.append(a)}
     b.onclick=()=>open_(l);w.append(b);c.append(w);
     return c});
-  if(!r.length)out.push(el("div","empty",q?"No customer found.":"Nothing here. All done!"));
+  if(!r.length&&state==="loading")for(let i=0;i<4;i++)out.push(el("div","c k"));
+  else if(!r.length&&state==="ok")out.push(el("div","empty",q?"No customer found.":"Nothing here. All done!"));
+  if(state==="error"){const b=el("button","more","Could not load customers. Tap to try again");b.onclick=()=>load();out.unshift(b)}
   if(r.length>max){const b=el("button","more","Show more");b.onclick=()=>{max+=40;draw()};out.push(b)}
   $("m").replaceChildren(...out)}
 function open_(l){
@@ -111,11 +117,37 @@ function open_(l){
 function toast(x,undo){clearTimeout(timer);$("tx").textContent=x;$("tu").style.display=undo?"":"none";$("tu").onclick=undo;$("t").style.display="flex";timer=setTimeout(()=>$("t").style.display="none",undo?7000:5000)}
 async function save(l,s,isUndo){
   if(l.busy)return;const was=l.s;l.busy=1;l.s=s;draw();toast("Saving…");
-  try{const r=await fetch("/zohoupdate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:l.id,status:s})});if(!r.ok)throw 0;const j=await r.json();
+  try{const r=await fetch("/zohoupdate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:l.id,status:s})});if(r.status===401){location.reload();return}if(!r.ok)throw 0;const j=await r.json();
     toast(l.n+": "+(isUndo?"changed back":name(s)+" ✓"+(j.message==="free"?" Free WhatsApp message will go.":j.message==="paid"?" Paid WhatsApp message will go (about ₹1).":"")),isUndo?null:()=>save(l,was,1))}
   catch(e){l.s=was;draw();toast("Not saved. Check your internet and try again.")}
   l.busy=0}
 $("q").oninput=()=>{max=40;draw()};$("dx").onclick=()=>$("d").close();$("d").onclick=e=>{if(e.target===$("d"))$("d").close()};
-draw();
+async function load(){
+  state="loading";draw();
+  try{for(let p=1;p<=10;p++){
+    const r=await fetch("/zohoupdate?rows="+p);if(r.status===401){location.reload();return}if(!r.ok)throw 0;
+    const j=await r.json(),have=new Set(L.map(l=>l.id));L.push(...j.rows.filter(x=>!have.has(x.id)));
+    if(!j.more)break;draw()}
+    state="ok"}catch(e){state="error"}
+  draw()}
+load();
 </script></body></html>`;
+}
+
+/** `error` is one of our own fixed texts. */
+export function renderLoginPage(error = ""): string {
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Log in – Kailash Solar</title>
+<style>
+*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:#EEF3FA;color:#16233B;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif}
+form{width:100%;max-width:380px;background:#fff;border:1px solid #D5E0F0;border-radius:22px;padding:24px 20px}
+h1{margin:0;font-size:24px;color:#133B76}p{margin:6px 0 20px;color:#5B6B85;font-size:16px}label{display:block;font-weight:600;margin-bottom:8px}
+.f{position:relative}input{width:100%;height:54px;border:1px solid #B9C8DF;border-radius:14px;padding:0 76px 0 16px;font:inherit;font-size:17px;color:inherit;background:#fff;outline:0}input:focus{border:2px solid #133B76}
+input[aria-invalid=true]{border:2px solid #C2410C}.e{margin:10px 0 0;padding:12px 14px;border-radius:12px;background:#FFF1E8;color:#9A3412;font-weight:600;font-size:16px}
+button{font:inherit;font-weight:700;cursor:pointer;border:0}.s{position:absolute;right:5px;top:5px;height:44px;padding:0 12px;background:none;color:#133B76;font-size:15px}
+.g{width:100%;height:54px;margin-top:18px;border-radius:14px;background:#133B76;color:#fff;font-size:17px}.g:disabled{opacity:.6}
+</style></head><body><form method="post" action="/zohoupdate" id="l"><h1>Update customers</h1><p>Kailash Solar team</p>
+<label for="p">Password</label><div class="f"><input id="p" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" autofocus${error ? ' aria-invalid="true" aria-describedby="e"' : ""}><button type="button" class="s" id="s">Show</button></div>
+${error ? `<div class="e" id="e" role="alert">${error}</div>` : ""}<button class="g" id="g">Log in</button></form>
+<script>const p=document.getElementById("p"),s=document.getElementById("s"),g=document.getElementById("g");s.onclick=()=>{const h=p.type==="password";p.type=h?"text":"password";s.textContent=h?"Hide":"Show";p.focus()};document.getElementById("l").onsubmit=()=>{g.disabled=true;g.textContent="Checking…"};addEventListener("pageshow",()=>{g.disabled=false;g.textContent="Log in"})</script></body></html>`;
 }
