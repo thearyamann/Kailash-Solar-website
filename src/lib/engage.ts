@@ -132,17 +132,33 @@ const SECOND_AFTER = 8 * HOUR;
 /** The team taps Undo within seconds; waiting a little means a wrong tap sends nothing. */
 const AFTER_TAP = 10 * MIN;
 
-/** For the team page: can this customer get a free message after the tap? */
-export function messageAfterTap(notes: TimedNote[], status: string, now = Date.now()): boolean {
-  const last = lastInboundAt(notes);
+const gotStatusMessage = (titles: string[], steps: NudgeKind[]) =>
+  titles.some((t) => /^Bot – nudge @/.test(t) && steps.some((k) => t.endsWith(`| ${k}`)));
+
+/** For the team page: what the customer gets after this tap. */
+export function messageAfterTap(notes: TimedNote[], status: string, now = Date.now()): "free" | "paid" | null {
   const steps = STATUS_STEPS[status];
-  return Boolean(
-    steps &&
-      last !== null &&
-      now + AFTER_TAP - last < WINDOW_END &&
-      !notes.some((n) => /^WhatsApp: Opted out/i.test(n.title)) &&
-      !notes.some((n) => /^Bot – nudge @/.test(n.title) && steps.some((k) => n.title.endsWith(`| ${k}`)))
-  );
+  const titles = notes.map((n) => n.title);
+  if (!steps || titles.some((t) => /^WhatsApp: Opted out/i.test(t)) || gotStatusMessage(titles, steps)) return null;
+  const last = lastInboundAt(notes);
+  return last !== null && now + AFTER_TAP - last < WINDOW_END ? "free" : "paid";
+}
+
+/**
+ * The 24 hours are closed after a tap on /zohoupdate: the first message of that status goes out once as a paid
+ * marketing template (owner, 17 Dec 2026: same message and picture, no utility message before it).
+ */
+export function planPaid(recent: TimedNote[], allTitles: string[], status: string | null | undefined, now = Date.now()): StatusKind | null {
+  const s = (status || "").trim();
+  const steps = STATUS_STEPS[s];
+  const marked = steps ? tappedAt(allTitles, s) : null;
+  if (!steps || marked === null || now - marked < AFTER_TAP || now - marked >= 24 * HOUR) return null;
+  const hour = istHour(now);
+  if (hour < DAY_START || hour >= DAY_END) return null;
+  const last = lastInboundAt(recent);
+  if (last !== null && now - last < 24 * HOUR) return null; // still open: the free message is used
+  if (allTitles.some((t) => /^WhatsApp: Opted out/i.test(t)) || gotStatusMessage(allTitles, steps)) return null;
+  return steps[0] as StatusKind;
 }
 
 /**

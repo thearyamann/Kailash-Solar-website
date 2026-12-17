@@ -17,7 +17,7 @@
  * Without Zoho, an in-memory map is used (best effort).
  */
 import { addNoteToZohoLead, updateZohoLead } from "@/lib/zoho";
-import { sendWhatsappButtons, sendWhatsappLink, sendWhatsappList, sendWhatsappText } from "@/lib/whatsapp";
+import { isTemplateApproved, sendWhatsappButtons, sendWhatsappLink, sendWhatsappList, sendWhatsappTemplate, sendWhatsappText, type SendResult } from "@/lib/whatsapp";
 import { istNowString } from "@/lib/env";
 import type { Nudge, StatusKind } from "@/lib/engage";
 import { CONFIRM_AGAIN_H, emailedWithin } from "@/lib/lead-email";
@@ -140,7 +140,8 @@ export function looksLikeArea(text: string): boolean {
 
 /** What the customer wants, from the message type, any tapped button/menu id, and the text. */
 export function detectIntent(msg: any, text: string): Intent {
-  const id: string | undefined = msg?.interactive?.button_reply?.id || msg?.interactive?.list_reply?.id;
+  // A template's button carries our id as its payload.
+  const id: string | undefined = msg?.interactive?.button_reply?.id || msg?.interactive?.list_reply?.id || msg?.button?.payload;
   if (id?.startsWith("bot_")) {
     const map: Record<string, Intent> = {
       bot_menu: "menu",
@@ -1165,6 +1166,30 @@ async function sendNudgeWith(phone: string, lang: Lang, nudge: Nudge, withImage:
   if (nudge.topic === "price") return send(t.price, [b.visit, b.emi, b.call], IMG.waitLoss);
   if (nudge.topic === "emi") return send(t.emi, [b.visit, b.price, b.call], IMG.zeroDown);
   return send(t.more, [b.visit, b.price, b.call], IMG.waitLoss);
+}
+
+/**
+ * Paid versions (Meta marketing templates, Hinglish, same text and picture as the free ones) for when the 24 hours
+ * are closed. Template buttons can't have emojis; the payload is the same id as on the free message.
+ */
+const PAID: Partial<Record<StatusKind, { template: string; image: string; buttons: string[] }>> = {
+  visit1: { template: "kailash_visit_done_followup", image: IMG.afterVisit, buttons: ["bot_go_call", "bot_emi", "bot_price"] },
+  ni1: { template: "kailash_not_interested_followup", image: IMG.zeroDown, buttons: ["bot_go_visit", "bot_emi", "bot_price"] },
+  won: { template: "kailash_won_thank_you", image: REFER_IMAGE, buttons: ["bot_refer", "bot_call", "bot_menu"] },
+};
+
+export async function paidReady(kind: StatusKind): Promise<boolean> {
+  const t = PAID[kind];
+  return Boolean(t && (await isTemplateApproved(t.template)));
+}
+
+export async function sendPaid(phone: string, kind: StatusKind): Promise<SendResult> {
+  const t = PAID[kind];
+  if (!t) return { ok: false, error: `no paid template for ${kind}` };
+  return sendWhatsappTemplate(phone, t.template, "en", [
+    { type: "header", parameters: [{ type: "image", image: { link: t.image } }] },
+    ...t.buttons.map((id, i) => ({ type: "button", sub_type: "quick_reply", index: String(i), parameters: [{ type: "payload", payload: id }] })),
+  ]);
 }
 
 /** The customer never picked a language: continue in Hinglish and remember it, so buttons don't ask again. */

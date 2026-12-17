@@ -1,9 +1,9 @@
 import { createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { lastInboundAt, nudgeNoteTitle, planNudge, windowOpen, type TimedNote } from "@/lib/engage";
+import { lastInboundAt, nudgeNoteTitle, planNudge, planPaid, windowOpen, type TimedNote } from "@/lib/engage";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { hasWhatsappCredentials, teamWhatsappNumber } from "@/lib/whatsapp";
-import { rememberLang, sendNudge, stateFromNotes } from "@/lib/whatsapp-bot";
+import { paidReady, rememberLang, sendNudge, sendPaid, stateFromNotes } from "@/lib/whatsapp-bot";
 import { addNoteToZohoLead, fetchLeadNoteTitles, fetchRecentLeadNotes, getZohoLead, hasZohoCredentials } from "@/lib/zoho";
 
 export const dynamic = "force-dynamic";
@@ -34,23 +34,38 @@ export async function GET(request: NextRequest) {
     byLead.set(n.leadId, [...(byLead.get(n.leadId) || []), { title: n.title, at: new Date(n.createdTime).getTime() }]);
   }
 
-  const result = { chats: byLead.size, sent: 0, failed: 0, notTestPhone: 0, kinds: {} as Record<string, number> };
+  const result = { chats: byLead.size, sent: 0, paid: 0, failed: 0, notTestPhone: 0, kinds: {} as Record<string, number> };
   for (const [leadId, recent] of Array.from(byLead)) {
-    if (result.sent + result.failed >= MAX_PER_RUN) break;
+    if (result.sent + result.paid + result.failed >= MAX_PER_RUN) break;
     const last = lastInboundAt(recent);
-    if (last === null || !windowOpen(last, now)) continue;
+    const tapped = recent.some((n) => /^Team update @/.test(n.title)); // a status set on /zohoupdate today
+    if (!tapped && (last === null || !windowOpen(last, now))) continue;
     try {
       const [lead, titles] = await Promise.all([getZohoLead(leadId), fetchLeadNoteTitles(leadId)]);
       // No titles = Zoho didn't answer: we can't see "stop" or earlier follow-ups, so don't send.
       if (!lead || !titles.length) continue;
       const nudge = planNudge(recent, titles, lead.Lead_Status, now);
-      if (!nudge) continue;
+      const paid = nudge ? null : planPaid(recent, titles, lead.Lead_Status, now);
+      if (!nudge && !paid) continue;
       const phone = toWhatsappNumber(lead.Phone || lead.Mobile);
       if (!phone || phone === teamWhatsappNumber()) continue;
       if (!LIVE_FOR_EVERYONE && !isTestPhone(phone)) {
         result.notTestPhone++;
         continue;
       }
+      if (paid) {
+        // Not approved by Meta (yet): try again on the next runs, as long as the tap is less than a day old.
+        if (!(await paidReady(paid))) continue;
+        if (!(await addNoteToZohoLead(leadId, nudgeNoteTitle(paid), `PAID WhatsApp message (${paid}) on ${istNowString()}: the free 24 hours were closed.`))) continue;
+        const sent = await sendPaid(phone, paid);
+        if (sent.ok) result.paid++;
+        else {
+          result.failed++;
+          console.error(`[Engage] paid ${paid} to +${phone} failed: ${sent.error}`);
+        }
+        continue;
+      }
+      if (!nudge) continue;
       // Noted before sending: if anything fails halfway, the customer gets nothing rather than the same message twice.
       const noted = await addNoteToZohoLead(leadId, nudgeNoteTitle(nudge.kind), `Free automatic follow-up (${nudge.kind}) on ${istNowString()}.`);
       if (!noted) continue;
