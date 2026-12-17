@@ -146,9 +146,10 @@ const STATUS_STEPS: Record<string, NudgeKind[]> = {
 const SECOND_AFTER = 8 * HOUR;
 /** The team taps Undo within seconds; waiting a little means a wrong tap sends nothing. */
 const AFTER_TAP = 10 * MIN;
-/** A paid message still goes out up to two days after the tap (night, Meta or Zoho down …). */
-export const TAP_VALID = 48 * HOUR;
-const PAID_RETRY = 6 * HOUR;
+/** A paid message still goes out up to three days after the tap (night, Meta or Zoho down, a retry …). */
+export const TAP_VALID = 72 * HOUR;
+/** Meta (error 131049, marketing limit per person): wait at least 24 hours before sending it again. */
+const PAID_RETRY = 24.5 * HOUR;
 
 /** The first message of a status (also its paid version), or null when the status has none. */
 export const paidKindFor = (status: string): StatusKind | null => (STATUS_STEPS[status]?.[0] as StatusKind) || null;
@@ -246,13 +247,17 @@ export function planRightAfterTap(recent: TimedNote[], allTitles: string[], stat
   const marked = steps ? tappedAt(allTitles, s) : null;
   const hour = istHour(now);
   if (!steps || marked === null || now - marked > HOUR || hour < DAY_START || hour >= DAY_END) return null;
-  if (allTitles.some((t) => /^WhatsApp: Opted out/i.test(t) || (t.match(FAILED)?.[2] === steps[0] && now - Date.parse(t.match(FAILED)![1]) < PAID_RETRY))) return null;
+  if (allTitles.some((t) => /^WhatsApp: Opted out/i.test(t))) return null;
   const titles = withoutFailed(allTitles);
   if (gotStatusMessage(titles, steps)) return null;
   const today = titles.filter((t) => now - Date.parse(t.match(/^Bot – nudge @(\S+)/)?.[1] || "") < 24 * HOUR).length;
   const last = lastInboundAt(recent);
   const kind = steps[0] as StatusKind;
-  if (last === null || now - last >= 24 * HOUR) return { kind, paid: true };
+  if (last === null || now - last >= 24 * HOUR) {
+    // A refused paid message has to wait; a free one (below) is never held back by that.
+    const waiting = allTitles.some((t) => t.match(FAILED)?.[2] === kind && now - Date.parse(t.match(FAILED)![1]) < PAID_RETRY);
+    return waiting ? null : { kind, paid: true };
+  }
   if (now - last >= WINDOW_END || today >= MAX_PER_DAY) return null;
   const newest = recent.filter((n) => /^WhatsApp: "/.test(n.title)).sort((a, b) => b.at - a.at)[0];
   if (detectIntent({ type: "text" }, (newest && saidIn(newest.title)) || "") === "support") return null;
