@@ -143,6 +143,14 @@ export async function findZohoLeadByPhone(phone: string): Promise<any | null> {
   }
 }
 
+/** Every lead with this phone number: the same person is sometimes saved twice (website + WhatsApp). */
+export async function findZohoLeadsByPhone(phone: string): Promise<any[]> {
+  const last10 = phone.replace(/\D/g, "").slice(-10);
+  if (last10.length !== 10) return [];
+  const data = await zohoRequest(`Leads/search?phone=${last10}`);
+  return (data?.data || []).filter((l: any) => [l.Phone, l.Mobile].some((p) => String(p || "").replace(/\D/g, "").endsWith(last10)));
+}
+
 /** One lead by its Zoho ID, or null. */
 export async function getZohoLead(leadId: string): Promise<any | null> {
   try {

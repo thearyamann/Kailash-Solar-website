@@ -1,8 +1,9 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { addNoteToZohoLead, fetchZohoLeadsPage, fetchLeadNotesFull, getZohoLead, hasZohoCredentials, updateZohoLead } from "@/lib/zoho";
-import { messageAfterTap, teamUpdateTitle } from "@/lib/engage";
-import { istNowString, readEnv } from "@/lib/env";
+import { addNoteToZohoLead, fetchZohoLeadsPage, fetchLeadNotesFull, findZohoLeadsByPhone, getZohoLead, hasZohoCredentials, updateZohoLead } from "@/lib/zoho";
+import { lastInboundAt, messageAfterTap, paidKindFor, teamUpdateTitle } from "@/lib/engage";
+import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
+import { paidReady } from "@/lib/whatsapp-bot";
 import { ALL_STATUSES, renderLoginPage, renderUpdatePage, toRow, UPDATE_FIELDS } from "@/lib/zoho-update";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,11 @@ export const maxDuration = 60;
  * owner sets one for the team, and DASHBOARD_PASSWORD also works. The login page posts the password as a form;
  * a signed cookie then keeps the phone logged in for 30 days (changing the password logs everyone out).
  */
+const paidReadyFor = async (status: string) => {
+  const kind = paidKindFor(status);
+  return Boolean(kind && (await paidReady(kind)));
+};
+const STATUS_WITH_MESSAGE = ALL_STATUSES.filter((s) => paidKindFor(s));
 const COOKIE = "ks_team";
 const LOGIN_DAYS = 30;
 const passwords = () => [readEnv("ZOHO_UPDATE_PASSWORD"), readEnv("DASHBOARD_PASSWORD")].filter((p): p is string => Boolean(p));
@@ -102,9 +108,26 @@ export async function POST(req: NextRequest) {
 
   const lead = await getZohoLead(id);
   if (!lead) return new NextResponse("Not found", { status: 404 });
-  if (!(await updateZohoLead(id, { Lead_Status: status }))) return new NextResponse("Zoho did not save it", { status: 502 });
-  const noted = await addNoteToZohoLead(id, teamUpdateTitle(status), `Changed from "${lead.Lead_Status || "-"}" to "${status}" on the team page (${istNowString()}).`);
-  // That note starts the WhatsApp messages. Tell the team whether this customer can get one for free now.
-  const notes = noted ? await fetchLeadNotesFull(id).catch(() => []) : [];
-  return NextResponse.json({ ok: true, message: messageAfterTap(notes, status) });
+  const phone = toWhatsappNumber(lead.Phone || lead.Mobile);
+
+  // The same person saved twice gets the same status everywhere, so the bot and the timer never see an old one.
+  const twins = phone ? (await findZohoLeadsByPhone(phone).catch(() => [])).filter((l) => String(l.id) !== id) : [];
+  const ids = [id, ...twins.map((l) => String(l.id))];
+  const saved = await Promise.all(ids.map((x) => updateZohoLead(x, { Lead_Status: status })));
+  if (!saved[0]) return new NextResponse("Zoho did not save it", { status: 502 });
+
+  // The messages run on one of them only: the one where the customer last wrote (else the one the team tapped).
+  const notes = await Promise.all(ids.map((x) => fetchLeadNotesFull(x).catch(() => [])));
+  const wrote = notes.map((n) => lastInboundAt(n) || 0);
+  const main = Math.max(...wrote) > 0 ? wrote.indexOf(Math.max(...wrote)) : 0;
+  const text = `Changed from "${lead.Lead_Status || "-"}" to "${status}" on the team page (${istNowString()}).`;
+  const title = teamUpdateTitle(status);
+  const noted = (await addNoteToZohoLead(ids[main], title, text)) || (await addNoteToZohoLead(ids[main], title, text));
+  // Without this note no message would go out, so the team must see that it failed and tap again.
+  if (!noted) return new NextResponse("Zoho did not save the note", { status: 502 });
+
+  const all = notes.flat();
+  let message: string | null = phone ? messageAfterTap(all, status) : STATUS_WITH_MESSAGE.includes(status) ? "nophone" : null;
+  if (message === "paid" && !(await paidReadyFor(status))) message = "waiting";
+  return NextResponse.json({ ok: true, message, ids });
 }

@@ -1204,13 +1204,14 @@ export async function paidReady(kind: StatusKind): Promise<boolean> {
   return Boolean(t && (await isTemplateApproved(t.template)));
 }
 
-export async function sendPaid(phone: string, kind: StatusKind): Promise<SendResult> {
+/** `callback` comes back in Meta's delivery status, so a message that was not delivered can be tried again. */
+export async function sendPaid(phone: string, kind: StatusKind, callback?: string): Promise<SendResult> {
   const t = PAID[kind];
   if (!t) return { ok: false, error: `no paid template for ${kind}` };
   return sendWhatsappTemplate(phone, t.template, "en", [
     { type: "header", parameters: [{ type: "image", image: { link: t.image } }] },
     ...t.buttons.map((id, i) => ({ type: "button", sub_type: "quick_reply", index: String(i), parameters: [{ type: "payload", payload: id }] })),
-  ]);
+  ], callback);
 }
 
 /** The customer never picked a language: continue in Hinglish and remember it, so buttons don't ask again. */

@@ -7,7 +7,7 @@ import { sendTeamReminderList } from "@/lib/team-reminders";
 import { chooseReferralLanguage, CONFIRM_BUTTON_IDS, confirmReferral, continueReferral, LANG_BUTTON_IDS, parseStep, startReferral, waitingForReferralConfirm } from "@/lib/referral-flow";
 import { detectIntent, runBot, type BotResult } from "@/lib/whatsapp-bot";
 import { claimEmail, CONFIRM_AGAIN_H, EMAIL_INTENTS, EMAIL_WINDOW_H, emailedWithin, emailNoteTitle, sendLeadEmail, whatsappTask } from "@/lib/lead-email";
-import { TEAM_INTENTS, teamNoteTitle } from "@/lib/engage";
+import { notSentTitle, TEAM_INTENTS, teamNoteTitle } from "@/lib/engage";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -348,6 +348,11 @@ export async function POST(request: NextRequest) {
                 ? " → The team phone must send any WhatsApp message to the Kailash Solar business number at least once every 24 hours to receive free-form alerts."
                 : "")
           );
+          // A paid follow-up that was not delivered (not charged): noted, so the timer tries again later.
+          const [tag, paidLead, paidKind, paidAt] = String(status.biz_opaque_callback_data || "").split("|");
+          if (tag === "paid" && /^\d+$/.test(paidLead || "") && paidKind && paidAt && !alreadySeen(`paid-failed:${status.id}`)) {
+            await addNoteToZohoLead(paidLead, notSentTitle(paidKind, paidAt), `WhatsApp could not deliver it: ${e?.code || ""} ${e?.title || ""}`).catch(() => false);
+          }
           // Meta accepted the main website confirmation but didn't deliver it (e.g. marketing limits): send the backup once.
           const confirmName = failedConfirmationName(status);
           if (confirmName !== null && !alreadySeen(`confirm-backup:${status.id}`)) {

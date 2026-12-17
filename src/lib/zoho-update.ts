@@ -120,7 +120,8 @@ function toast(x,undo){clearTimeout(timer);$("tx").textContent=x;$("tu").style.d
 async function save(l,s,isUndo){
   if(l.busy)return;const was=l.s;l.busy=1;l.s=s;draw();toast("Saving…");
   try{const r=await fetch("/zohoupdate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:l.id,status:s})});if(r.status===401){location.reload();return}if(!r.ok)throw 0;const j=await r.json();
-    toast(l.n+": "+(isUndo?"changed back":name(s)+" ✓"+(j.message==="free"?" Free WhatsApp message will go.":j.message==="paid"?" Paid WhatsApp message will go (about ₹1).":"")),isUndo?null:()=>save(l,was,1))}
+    L.forEach(x=>{if(j.ids.includes(x.id))x.s=s});draw();
+    toast(l.n+": "+(isUndo?"changed back":name(s)+" ✓"+(j.message==="free"?" Free WhatsApp message will go.":j.message==="paid"?" Paid WhatsApp message will go (about ₹1).":j.message==="nophone"?" No WhatsApp message: the phone number is not correct.":j.message==="waiting"?" No WhatsApp message: Meta has not approved it.":"")),isUndo?null:()=>save(l,was,1))}
   catch(e){l.s=was;draw();toast("Not saved. Check your internet and try again.")}
   l.busy=0}
 $("q").oninput=()=>{max=40;draw()};$("dx").onclick=()=>$("d").close();$("d").onclick=e=>{if(e.target===$("d"))$("d").close()};

@@ -60,7 +60,21 @@ const DAY_END = 23; // owner, 15 Dec 2026: evenings and nights are when most peo
 export const TEAM_INTENTS: Intent[] = ["visit_yes", "area", "call", "location", "visit_again", "call_again", "go_visit", "go_call"];
 
 export const teamNoteTitle = (intent: Intent) => `Bot – team @${new Date().toISOString()} | ${intent}`;
-export const nudgeNoteTitle = (kind: NudgeKind) => `Bot – nudge @${new Date().toISOString()} | ${kind}`;
+export const nudgeNoteTitle = (kind: NudgeKind, iso = new Date().toISOString()) => `Bot – nudge @${iso} | ${kind}`;
+/** WhatsApp refused or could not deliver that message (same time as its nudge note), so it may be tried again. */
+export const notSentTitle = (kind: string, iso: string) => `Bot – not sent @${iso} | ${kind}`;
+const MAX_TRIES = 3;
+const FAILED = /^Bot – not sent @(\S+) \| (\S+)$/;
+/** Note titles without the follow-ups that failed. After three failures of one message it counts as sent: stop trying. */
+function withoutFailed(titles: string[]): string[] {
+  const failed = titles.map((t) => t.match(FAILED)).filter((m): m is RegExpMatchArray => Boolean(m));
+  if (!failed.length) return titles;
+  return titles.filter((t) => {
+    const m = t.match(/^Bot – nudge @(\S+) \| (\S+)$/);
+    if (!m || failed.filter((f) => f[2] === m[2]).length >= MAX_TRIES) return true;
+    return !failed.some((f) => f[1] === m[1] && f[2] === m[2]);
+  });
+}
 
 const isInbound = (t: string) => /^WhatsApp: (?!Opted out)/i.test(t) || /^Referral – (ask name|ask phone|done) @/.test(t);
 
@@ -92,6 +106,7 @@ const istHour = (t: number) => ((t + 5.5 * HOUR) % (24 * HOUR)) / HOUR;
  * @param allTitles every note title on the lead
  */
 export function planNudge(recent: TimedNote[], allTitles: string[], status: string | null | undefined, now = Date.now()): Nudge | null {
+  allTitles = withoutFailed(allTitles);
   const byStatus = statusNudge(recent, allTitles, status, now);
   if (byStatus !== undefined) return byStatus;
   // "Call later" tapped: a request from before that tap has been handled, so normal follow-ups go on.
@@ -131,14 +146,19 @@ const STATUS_STEPS: Record<string, NudgeKind[]> = {
 const SECOND_AFTER = 8 * HOUR;
 /** The team taps Undo within seconds; waiting a little means a wrong tap sends nothing. */
 const AFTER_TAP = 10 * MIN;
+/** A paid message still goes out up to two days after the tap (night, Meta or Zoho down …). */
+export const TAP_VALID = 48 * HOUR;
+const PAID_RETRY = 6 * HOUR;
 
+/** The first message of a status (also its paid version), or null when the status has none. */
+export const paidKindFor = (status: string): StatusKind | null => (STATUS_STEPS[status]?.[0] as StatusKind) || null;
 const gotStatusMessage = (titles: string[], steps: NudgeKind[]) =>
   titles.some((t) => /^Bot – nudge @/.test(t) && steps.some((k) => t.endsWith(`| ${k}`)));
 
 /** For the team page: what the customer gets after this tap. */
 export function messageAfterTap(notes: TimedNote[], status: string, now = Date.now()): "free" | "paid" | null {
   const steps = STATUS_STEPS[status];
-  const titles = notes.map((n) => n.title);
+  const titles = withoutFailed(notes.map((n) => n.title));
   if (!steps || titles.some((t) => /^WhatsApp: Opted out/i.test(t)) || gotStatusMessage(titles, steps)) return null;
   const last = lastInboundAt(notes);
   return last !== null && now + AFTER_TAP - last < WINDOW_END ? "free" : "paid";
@@ -152,7 +172,10 @@ export function planPaid(recent: TimedNote[], allTitles: string[], status: strin
   const s = (status || "").trim();
   const steps = STATUS_STEPS[s];
   const marked = steps ? tappedAt(allTitles, s) : null;
-  if (!steps || marked === null || now - marked < AFTER_TAP || now - marked >= 24 * HOUR) return null;
+  if (!steps || marked === null || now - marked < AFTER_TAP || now - marked >= TAP_VALID) return null;
+  // It failed a short while ago (e.g. WhatsApp's marketing limit for this person): wait before the next try.
+  if (allTitles.some((t) => t.match(FAILED)?.[2] === steps[0] && now - Date.parse(t.match(FAILED)![1]) < PAID_RETRY)) return null;
+  allTitles = withoutFailed(allTitles);
   const hour = istHour(now);
   if (hour < DAY_START || hour >= DAY_END) return null;
   const last = lastInboundAt(recent);
