@@ -4,9 +4,9 @@ import { addNoteToZohoLead, addTagsToZohoLead, createZohoLead, fetchLeadNoteTitl
 import { failedConfirmationName, sendLeadConfirmationBackup, sendTeamLeadAlert, showTyping, teamWhatsappNumber } from "@/lib/whatsapp";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendTeamReminderList } from "@/lib/team-reminders";
-import { chooseReferralLanguage, CONFIRM_BUTTON_IDS, confirmReferral, continueReferral, LANG_BUTTON_IDS, startReferral, waitingForReferralConfirm } from "@/lib/referral-flow";
+import { chooseReferralLanguage, CONFIRM_BUTTON_IDS, confirmReferral, continueReferral, LANG_BUTTON_IDS, parseStep, startReferral, waitingForReferralConfirm } from "@/lib/referral-flow";
 import { detectIntent, runBot, type BotResult } from "@/lib/whatsapp-bot";
-import { claimEmail, EMAIL_INTENTS, emailedWithin, emailNoteTitle, sendLeadEmail, whatsappTask } from "@/lib/lead-email";
+import { claimEmail, CONFIRM_AGAIN_H, EMAIL_INTENTS, EMAIL_WINDOW_H, emailedWithin, emailNoteTitle, sendLeadEmail, whatsappTask } from "@/lib/lead-email";
 import { TEAM_INTENTS, teamNoteTitle } from "@/lib/engage";
 
 export const dynamic = "force-dynamic";
@@ -54,6 +54,7 @@ function messageText(msg: any): string {
     msg.interactive?.list_reply?.title ||
     msg.image?.caption ||
     msg.document?.caption ||
+    msg.video?.caption ||
     (msg.type ? `[${msg.type} message]` : "")
   );
 }
@@ -99,6 +100,9 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
     }
     return;
   }
+
+  // WhatsApp's own notices ("customer changed their number") are not messages.
+  if (msg.type === "system") return;
 
   const profileName = contacts.find((c) => c.wa_id === msg.from)?.profile?.name || contacts[0]?.profile?.name || "Customer";
 
@@ -155,6 +159,18 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
           }
         }
 
+        // A shared contact card answers the referral question that is open (the friend's name or number).
+        if (msg.type === "contacts") {
+          try {
+            const step = noteTitles.map(parseStep).filter((s) => s !== null).sort((a, b) => b!.at - a!.at)[0];
+            const card = msg.contacts?.[0];
+            const reply = step?.kind === "ask phone" ? card?.phones?.[0]?.phone || card?.phones?.[0]?.wa_id : step?.kind === "ask name" ? card?.name?.formatted_name : null;
+            if (reply && (await continueReferral(fromPhone, String(reply), profileName, { id: leadId, noteTitles }))) return;
+          } catch (err) {
+            console.error("[Referral] contact card failed:", err);
+          }
+        }
+
         if (isOptOut) {
           background.push(
             addTagsToZohoLead(leadId, ["Opted Out"]),
@@ -207,7 +223,7 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
   let bot: BotResult;
   let botFailed = false;
   try {
-    bot = await runBot({ phone: fromPhone, leadId, msg, text, noteTitles, isNewLead });
+    bot = await runBot({ phone: fromPhone, leadId, msg, text, noteTitles, isNewLead, leadStatus: lead?.Lead_Status });
   } catch (err) {
     console.error("[Bot] reply failed:", err);
     botFailed = true;
@@ -236,10 +252,12 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
 
   // Owner's rule: the team hears only about real requests (call, visit, question …), once per person per day.
   // Chats the bot answers by itself (hi, price, EMI, menu) are saved in Zoho only.
-  // Owner's rule: a WhatsApp chat reaches the team only after a confirming tap (call / visit), when the bot
-  // failed, or when the person came from one of our ads (an ad lead, like a website form).
-  const needsTeam = botFailed || fromAd || (bot.alertTeam && EMAIL_INTENTS.includes(bot.intent));
-  if (needsTeam && !emailedWithin(noteTitles) && claimEmail(fromPhone)) {
+  // Owner's rule (17 Dec 2026): no email without a confirming tap (call / visit), not even for people from our ads.
+  // The only exception is when the bot itself failed, so nobody is lost.
+  const needsTeam = botFailed || (bot.alertTeam && EMAIL_INTENTS.includes(bot.intent));
+  // "Yes, book again" is a new confirmation: emailed again once a day has passed.
+  const emailWindow = bot.intent === "visit_again" || bot.intent === "call_again" ? CONFIRM_AGAIN_H : EMAIL_WINDOW_H;
+  if (needsTeam && !emailedWithin(noteTitles, Date.now(), emailWindow) && claimEmail(fromPhone, Date.now(), emailWindow)) {
     if (leadId) await addNoteToZohoLead(leadId, emailNoteTitle(bot.intent), `Team emailed: ${bot.summary}`).catch(() => false);
     await sendTeamLeadAlert({
       name: lead?.Full_Name || profileName,
@@ -255,13 +273,11 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
     // Same request by email to the lead inboxes (LEAD_EMAIL_TO: sales@ + team Gmail).
     const loc = msg.type === "location" ? msg.location : null;
     await sendLeadEmail({
-      shortSource: fromAd && !(bot.alertTeam && EMAIL_INTENTS.includes(bot.intent)) ? "Meta Ads" : "WhatsApp",
+      shortSource: "WhatsApp",
       firstSource: lead?.Lead_Source && !/whatsapp/i.test(lead.Lead_Source) ? String(lead.Lead_Source) : undefined,
       ...(botFailed
         ? { what: "messaged us (our auto-reply did not work)" }
-        : bot.alertTeam && EMAIL_INTENTS.includes(bot.intent)
-        ? whatsappTask(bot.intent)
-        : { what: "messaged us on WhatsApp from our ad" }),
+        : whatsappTask(bot.intent)),
       name: lead?.Full_Name || profileName,
       phone: fromPhone,
       pincode: lead?.Zip_Code || text.match(/\b2\d{5}\b/)?.[0],

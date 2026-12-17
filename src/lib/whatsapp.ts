@@ -107,6 +107,25 @@ export function sendWhatsappButtons(
   });
 }
 
+/**
+ * Free-form message with one button that opens a link (inside the 24-hour window). WhatsApp does not allow link
+ * buttons and tap buttons in the same message. If Meta refuses it, the link goes out as plain text.
+ */
+export async function sendWhatsappLink(to: string, body: string, buttonLabel: string, url: string, footer?: string): Promise<SendResult> {
+  const sent = await sendWhatsapp(to, {
+    type: "interactive",
+    interactive: {
+      type: "cta_url",
+      body: { text: body.slice(0, 1024) },
+      ...(footer ? { footer: { text: footer.slice(0, 60) } } : {}),
+      action: { name: "cta_url", parameters: { display_text: buttonLabel.slice(0, 20), url } },
+    },
+  });
+  if (sent.ok) return sent;
+  console.warn(`[WhatsApp] link button to +${to} refused (${sent.error}); sending the link as text`);
+  return sendWhatsappText(to, `${body}\n\n${url}`);
+}
+
 /** Free-form list message ("menu"): one button that opens up to 10 rows (inside the 24-hour window). */
 export function sendWhatsappList(
   to: string,

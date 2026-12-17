@@ -49,7 +49,7 @@ const DAY_END = 23; // owner, 15 Dec 2026: evenings and nights are when most peo
 
 /** Requests where the customer was told "our team will call you": the team takes over, the bot stays quiet. */
 // Only these reach the team (email); after them the automatic follow-ups stay quiet.
-export const TEAM_INTENTS: Intent[] = ["visit_yes", "area", "call", "location"];
+export const TEAM_INTENTS: Intent[] = ["visit_yes", "area", "call", "location", "visit_again", "call_again"];
 
 export const teamNoteTitle = (intent: Intent) => `Bot – team @${new Date().toISOString()} | ${intent}`;
 export const nudgeNoteTitle = (kind: NudgeKind) => `Bot – nudge @${new Date().toISOString()} | ${kind}`;
@@ -124,6 +124,8 @@ export function planNudge(recent: TimedNote[], allTitles: string[], status: stri
   const newest = recent.filter((n) => /^WhatsApp: "/.test(n.title)).sort((a, b) => b.at - a.at)[0];
   const said = (newest && saidIn(newest.title)) || "";
   const lastIntent = detectIntent({ type: "text" }, said);
+  // A customer with a broken system must not get sales reminders.
+  if (lastIntent === "support") return null;
   if ((/^\[reaction/.test(said) || lastIntent === "thanks") && !visitUnfinished) return null;
 
   // What they were in the middle of, if anything.

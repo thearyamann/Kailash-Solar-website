@@ -48,7 +48,7 @@ export interface LeadEmail {
 }
 
 // Owner (15 Dec 2026): email ONLY when they want contact, a site visit, or refer someone (referral email: referral-flow.ts).
-export const EMAIL_INTENTS: Intent[] = ["call", "visit_yes", "area", "location"];
+export const EMAIL_INTENTS: Intent[] = ["call", "visit_yes", "area", "location", "visit_again", "call_again"];
 
 /** What the customer wants, in their words' meaning (no instructions for the team). */
 export function whatsappTask(intent: Intent): { what: string } {
@@ -58,8 +58,12 @@ export function whatsappTask(intent: Intent): { what: string } {
     case "area":
     case "location":
       return { what: "wants a free site visit" };
+    case "visit_again":
+      return { what: "asked for a site visit before and has confirmed again" };
     case "call":
       return { what: "wants a call back" };
+    case "call_again":
+      return { what: "asked for a call before and has confirmed again" };
     case "interested":
       return { what: "is interested in solar and wants a call" };
     case "media":
@@ -83,6 +87,8 @@ export const referralTask = (friend: string, referrer: string) => ({ what: `was 
 /** One email per person: Zoho note written after each team email. */
 // 7 days (owner, 15 Dec 2026): a repeated request in this time is answered "already registered", never emailed again.
 export const EMAIL_WINDOW_H = 7 * 24;
+/** Someone who already asked may confirm again after this time; that second confirming tap is emailed. */
+export const CONFIRM_AGAIN_H = 24;
 export const emailNoteTitle = (why: string) => `Team email @${new Date().toISOString()} | ${why}`;
 
 /** True when this lead's notes show a team email in the last EMAIL_WINDOW_H hours. */
@@ -96,10 +102,10 @@ export function emailedWithin(titles: string[] | null | undefined, now = Date.no
 // Same server instance: stops two quick messages (sent seconds apart) from both emailing before Zoho has the note.
 const lastEmailByPhone = new Map<string, number>();
 /** Claims the one email for this phone; false if it was already emailed within the window. */
-export function claimEmail(phone: string, now = Date.now()): boolean {
+export function claimEmail(phone: string, now = Date.now(), hours = EMAIL_WINDOW_H): boolean {
   const key = phone.replace(/\D/g, "").slice(-10);
   const last = lastEmailByPhone.get(key);
-  if (last && now - last < EMAIL_WINDOW_H * 3600_000) return false;
+  if (last && now - last < hours * 3600_000) return false;
   if (lastEmailByPhone.size > 5000) lastEmailByPhone.clear();
   lastEmailByPhone.set(key, now);
   return true;

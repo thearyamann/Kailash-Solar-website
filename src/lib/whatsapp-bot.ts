@@ -17,10 +17,11 @@
  * Without Zoho, an in-memory map is used (best effort).
  */
 import { addNoteToZohoLead, updateZohoLead } from "@/lib/zoho";
-import { sendWhatsappButtons, sendWhatsappList, sendWhatsappText } from "@/lib/whatsapp";
+import { sendWhatsappButtons, sendWhatsappLink, sendWhatsappList, sendWhatsappText } from "@/lib/whatsapp";
 import { istNowString } from "@/lib/env";
 import type { Nudge } from "@/lib/engage";
-import { emailedWithin } from "@/lib/lead-email";
+import { CONFIRM_AGAIN_H, emailedWithin } from "@/lib/lead-email";
+import { LEAD_STATUS } from "@/lib/lead-status";
 
 /** "hg" = Hinglish (Hindi in English letters). Picked automatically, never asked. */
 export type Lang = "en" | "hi" | "hg";
@@ -42,6 +43,10 @@ export type Intent =
   | "optout"
   | "change_lang"
   | "visit_yes"
+  | "visit_again"
+  | "call_again"
+  | "contact_card"
+  | "unsupported"
   | "warranty"
   | "netmeter"
   | "service"
@@ -51,6 +56,8 @@ export type Intent =
 
 export const BOT_LANG_IDS = { en: "bot_lang_en", hi: "bot_lang_hi" } as const;
 const PHONE = "8-999-999-654";
+/** Main number (calls + WhatsApp), used by people. Files, locations and anything the bot can't handle go there. */
+const MAIN_WHATSAPP = "918999999654";
 const SITE = "https://www.kailashsolar.com";
 const MAPS = "https://www.google.com/maps/search/?api=1&query=Kailash+Solar+Shatabdi+Nagar+Meerut";
 const PREFIX = "Bot – ";
@@ -135,6 +142,8 @@ export function detectIntent(msg: any, text: string): Intent {
       bot_menu: "menu",
       bot_visit: "visit",
       bot_visit_yes: "visit_yes",
+      bot_visit_again: "visit_again",
+      bot_call_again: "call_again",
       bot_price: "price",
       bot_emi: "emi",
       bot_refer: "refer",
@@ -150,7 +159,9 @@ export function detectIntent(msg: any, text: string): Intent {
   if (type === "image" || type === "document" || type === "video") return "media";
   if (type === "reaction") return "thanks";
   if (type === "sticker") return "thanks";
-  if (type === "contacts") return "media";
+  if (type === "contacts") return "contact_card";
+  // Polls, orders, view-once photos and any type WhatsApp adds later.
+  if (type && !["text", "button", "interactive"].includes(type)) return "unsupported";
 
   const t = (text || "").trim();
   // Campaign template buttons ("Yes, I'm Interested", "Book …").
@@ -229,6 +240,8 @@ const B: Record<Lang, Record<string, Btn>> = {
     menu: { id: "bot_menu", title: "📋 All options" },
     visit: { id: "bot_visit", title: "Book free visit" },
     visitYes: { id: "bot_visit_yes", title: "✅ Yes, book visit" },
+    visitAgain: { id: "bot_visit_again", title: "✅ Yes, book again" },
+    callAgain: { id: "bot_call_again", title: "✅ Yes, call me" },
     price: { id: "bot_price", title: "Price & subsidy" },
     emi: { id: "bot_emi", title: "₹0 down / EMI" },
     call: { id: "bot_call", title: "Talk to our team" },
@@ -238,6 +251,8 @@ const B: Record<Lang, Record<string, Btn>> = {
     menu: { id: "bot_menu", title: "📋 सभी विकल्प" },
     visit: { id: "bot_visit", title: "फ्री विज़िट बुक करें" },
     visitYes: { id: "bot_visit_yes", title: "✅ हाँ, बुक करें" },
+    visitAgain: { id: "bot_visit_again", title: "✅ हाँ, फिर बुक करें" },
+    callAgain: { id: "bot_call_again", title: "✅ हाँ, कॉल करें" },
     price: { id: "bot_price", title: "कीमत और सब्सिडी" },
     emi: { id: "bot_emi", title: "₹0 डाउन / EMI" },
     call: { id: "bot_call", title: "टीम से बात करें" },
@@ -247,10 +262,83 @@ const B: Record<Lang, Record<string, Btn>> = {
     menu: { id: "bot_menu", title: "📋 All options" },
     visit: { id: "bot_visit", title: "Free visit booking" },
     visitYes: { id: "bot_visit_yes", title: "✅ Haan, book karein" },
+    visitAgain: { id: "bot_visit_again", title: "✅ Haan, book again" },
+    callAgain: { id: "bot_call_again", title: "✅ Haan, call karein" },
     price: { id: "bot_price", title: "Price & subsidy" },
     emi: { id: "bot_emi", title: "₹0 down / EMI" },
     call: { id: "bot_call", title: "Team se baat karein" },
     refer: { id: "bot_refer", title: "🎁 Refer, get ₹3,000" },
+  },
+};
+
+/** Messages that are not words. */
+const CAPTION_INTENTS: Intent[] = ["price", "emi", "warranty", "netmeter", "service", "battery", "office", "visit", "call", "support"];
+const NON_TEXT_INTENTS: Intent[] = ["media", "voice", "location", "contact_card", "unsupported"];
+
+type HandoffKind = "file" | "voice" | "location" | "problem" | "question" | "other";
+const HANDOFF: Record<Lang, { send: string; chat: string; footer: string; body: Record<HandoffKind, (when: string) => string>; prefill: Record<HandoffKind, string> }> = {
+  en: {
+    send: "Send on WhatsApp",
+    chat: "Chat with our team",
+    footer: "Type Menu to see all options",
+    body: {
+      file: (when) => `📄 Thank you! This is an automatic chat, so our team can't check files here.\n\nPlease send your *document, photo or video* to our main WhatsApp number *${PHONE}* for a quick answer. Our team will reply ${when}.\n\nTap the button below 👇`,
+      voice: (when) => `🎤 Sorry, we can't listen to voice messages in this chat.\n\nPlease send your *voice message* to our main WhatsApp number *${PHONE}*. Our team will reply ${when}.\n\nTap the button below 👇`,
+      location: (when) => `📍 Thank you for sharing your location!\n\nPlease also send your *location* to our main WhatsApp number *${PHONE}*, so our team can find your home easily. Our team will reply ${when}.\n\nTap the button below 👇`,
+      problem: (when) => `📷 For a quick solution, send a *photo or video of the problem* to our main WhatsApp number *${PHONE}*. Our team will reply ${when} 👇`,
+      question: (when) => `Sorry, I could not understand that. 🙏\n\nOur team can help you on our main WhatsApp number *${PHONE}*. They will reply ${when}.\n\nTap the button below 👇`,
+      other: (when) => `Sorry, we can't open this message in this chat. 🙏\n\nPlease send it to our main WhatsApp number *${PHONE}*. Our team will reply ${when}.\n\nTap the button below 👇`,
+    },
+    prefill: {
+      file: "Hi Kailash Solar, I want to send a document / photo.",
+      voice: "Hi Kailash Solar, I want to send a voice message.",
+      location: "Hi Kailash Solar, I am sending my location for the site visit.",
+      problem: "Hi Kailash Solar, I have a problem with my solar system.",
+      question: "Hi Kailash Solar, I have a question.",
+      other: "Hi Kailash Solar, I want to talk to your team.",
+    },
+  },
+  hi: {
+    send: "WhatsApp पर भेजें",
+    chat: "टीम से चैट करें",
+    footer: "सभी विकल्प देखने के लिए Menu लिखें",
+    body: {
+      file: (when) => `📄 Thank you! यह ऑटोमैटिक चैट है, इसलिए हमारी टीम यहाँ फाइल नहीं देख सकती।\n\nजल्दी जवाब के लिए अपना *डॉक्यूमेंट, फोटो या वीडियो* हमारे मेन WhatsApp नंबर *${PHONE}* पर भेजें। हमारी टीम ${when} जवाब देगी।\n\nनीचे बटन दबाएं 👇`,
+      voice: (when) => `🎤 Sorry, हम इस चैट में वॉइस मैसेज नहीं सुन सकते।\n\nअपना *वॉइस मैसेज* हमारे मेन WhatsApp नंबर *${PHONE}* पर भेजें। हमारी टीम ${when} जवाब देगी।\n\nनीचे बटन दबाएं 👇`,
+      location: (when) => `📍 लोकेशन भेजने के लिए Thank you!\n\nअपनी *लोकेशन* हमारे मेन WhatsApp नंबर *${PHONE}* पर भी भेज दें, ताकि हमारी टीम आपके घर आसानी से पहुँच सके। हमारी टीम ${when} जवाब देगी।\n\nनीचे बटन दबाएं 👇`,
+      problem: (when) => `📷 जल्दी समाधान के लिए *प्रॉब्लम की फोटो या वीडियो* हमारे मेन WhatsApp नंबर *${PHONE}* पर भेजें। हमारी टीम ${when} जवाब देगी 👇`,
+      question: (when) => `Sorry, हम यह समझ नहीं पाए। 🙏\n\nहमारी टीम मेन WhatsApp नंबर *${PHONE}* पर आपकी मदद करेगी और ${when} जवाब देगी।\n\nनीचे बटन दबाएं 👇`,
+      other: (when) => `Sorry, यह मैसेज इस चैट में नहीं खुल सकता। 🙏\n\nइसे हमारे मेन WhatsApp नंबर *${PHONE}* पर भेजें। हमारी टीम ${when} जवाब देगी।\n\nनीचे बटन दबाएं 👇`,
+    },
+    prefill: {
+      file: "नमस्ते Kailash Solar, मुझे डॉक्यूमेंट / फोटो भेजनी है।",
+      voice: "नमस्ते Kailash Solar, मुझे वॉइस मैसेज भेजना है।",
+      location: "नमस्ते Kailash Solar, मैं साइट विज़िट के लिए अपनी लोकेशन भेज रहा/रही हूँ।",
+      problem: "नमस्ते Kailash Solar, मेरे सोलर सिस्टम में प्रॉब्लम है।",
+      question: "नमस्ते Kailash Solar, मेरा एक सवाल है।",
+      other: "नमस्ते Kailash Solar, मुझे आपकी टीम से बात करनी है।",
+    },
+  },
+  hg: {
+    send: "WhatsApp par bhejein",
+    chat: "Team se chat karein",
+    footer: "Saare options ke liye Menu likhein",
+    body: {
+      file: (when) => `📄 Thank you! Yeh automatic chat hai, isliye hamari team yahan files check nahi kar sakti.\n\nQuick reply ke liye apna *document, photo ya video* hamare main WhatsApp number *${PHONE}* par bhejein. Hamari team ${when} reply karegi.\n\nNeeche button dabayein 👇`,
+      voice: (when) => `🎤 Sorry, hum is chat mein voice message nahi sun sakte.\n\nApna *voice message* hamare main WhatsApp number *${PHONE}* par bhejein. Hamari team ${when} reply karegi.\n\nNeeche button dabayein 👇`,
+      location: (when) => `📍 Location bhejne ke liye Thank you!\n\nApni *location* hamare main WhatsApp number *${PHONE}* par bhi bhej dein, taaki hamari team aapke ghar easily pahunch sake. Hamari team ${when} reply karegi.\n\nNeeche button dabayein 👇`,
+      problem: (when) => `📷 Quick solution ke liye *problem ki photo ya video* hamare main WhatsApp number *${PHONE}* par bhejein. Hamari team ${when} reply karegi 👇`,
+      question: (when) => `Sorry, hum yeh samajh nahi paaye. 🙏\n\nHamari team main WhatsApp number *${PHONE}* par aapki help karegi aur ${when} reply karegi.\n\nNeeche button dabayein 👇`,
+      other: (when) => `Sorry, yeh message is chat mein nahi khul sakta. 🙏\n\nIse hamare main WhatsApp number *${PHONE}* par bhejein. Hamari team ${when} reply karegi.\n\nNeeche button dabayein 👇`,
+    },
+    prefill: {
+      file: "Hi Kailash Solar, mujhe document / photo bhejni hai.",
+      voice: "Hi Kailash Solar, mujhe voice message bhejna hai.",
+      location: "Hi Kailash Solar, site visit ke liye meri location.",
+      problem: "Hi Kailash Solar, mere solar system mein problem hai.",
+      question: "Hi Kailash Solar, mera ek question hai.",
+      other: "Hi Kailash Solar, mujhe aapki team se baat karni hai.",
+    },
   },
 };
 
@@ -286,13 +374,15 @@ export const MENU_ROWS: Record<Lang, { id: string; title: string; description: s
 
 const T = {
   en: {
+    visitAgain: "Do you still want us to book a *site visit again*? Tap *✅ Yes, book again* to confirm 👇",
+    callAgain: "Do you still want our team to *call you*? Tap *✅ Yes, call me* to confirm 👇",
+    visitDone: "✅ Our team has already done your *site visit*.\n\nDo you want *another site visit*? Tap *✅ Yes, book again* to confirm 👇",
+    contactCard: "👤 Thank you, we got the contact.\n\nDo you want to *refer* this person for solar? You get *₹3,000* when they install it. Tap below 👇",
     menuButton: "📋 Open menu",
     menuSection: "How can we help?",
     welcome:
       "Welcome to *Kailash Solar* – Meerut's No. 1 Solar Company. ☀️\n\n✅ Total government subsidy: *₹1,08,000* (only till *March 2027*)\n🎁 Refer a friend and get *₹3,000*\n\nHow can we help you? Tap a button below 👇",
     menuAgain: "What would you like to know? Tap *📋 Open menu* below 👇",
-    unknown: (when: string) =>
-      `Sorry, I didn't understand that. 🙏\nPlease tap *📋 Open menu* below and choose what you need 👇\n\nTo talk to our team, choose *Talk to our team* in the menu or call 📞 ${PHONE}`,
     visit:
       `🏠 *Book your FREE site visit*\n\nOur engineer visits your home, checks your roof and bill, and tells you the exact price – free of cost.\n\n` +
       `👉 Book in 30 seconds: ${SITE}/book-visit\n\nOr simply reply here with your *area / colony or PIN code* and our team will call you to fix a time.`,
@@ -337,20 +427,18 @@ const T = {
     interested: (when: string) =>
       `Thank you for your interest! 🙏\n\n🏠 Shall we book a *FREE site visit and a call* for you?\nOur team will call you ${when} to fix a time, and our engineer will check your roof and bill – free of cost.\n\nTo confirm, tap *✅ Yes, book visit* below 👇`,
     thanks: "You're welcome! 🙏 Need anything else? Tap below 👇",
-    voice: `🎤 Sorry, we can't listen to voice notes here.\nPlease *type* your question, or call us: 📞 ${PHONE}`,
-    media: (when: string) => `✅ Thank you, we received it.\nWant our team to call you? Tap *Talk to our team* below and we will call you ${when}.`,
-    location: (when: string) =>
-      `📍 Thank you for sharing your location!\nOur team will call you ${when} to fix your *free site visit*.`,
     optout: "✅ Done. You will not get offers from us on WhatsApp any more.\nIf you need us later, just send *Hi*.",
   },
   hi: {
+    visitAgain: "क्या आप *साइट विज़िट फिर से* बुक करना चाहते हैं? कन्फर्म करने के लिए *✅ हाँ, फिर बुक करें* दबाएं 👇",
+    callAgain: "क्या आप चाहते हैं कि हमारी टीम आपको *कॉल* करे? कन्फर्म करने के लिए *✅ हाँ, कॉल करें* दबाएं 👇",
+    visitDone: "✅ हमारी टीम आपकी *साइट विज़िट* कर चुकी है।\n\nक्या आप *एक और साइट विज़िट* चाहते हैं? कन्फर्म करने के लिए *✅ हाँ, फिर बुक करें* दबाएं 👇",
+    contactCard: "👤 Thank you, हमें कॉन्टैक्ट मिल गया है।\n\nक्या आप इन्हें सोलर के लिए *refer* करना चाहते हैं? इनके घर सोलर लगने पर आपको *₹3,000* मिलेंगे। नीचे दबाएं 👇",
     menuButton: "📋 मेन्यू खोलें",
     menuSection: "हम कैसे मदद करें?",
     welcome:
       "*कैलाश सोलर* में आपका स्वागत है – मेरठ की नंबर 1 सोलर कंपनी। ☀️\n\n✅ कुल सरकारी सब्सिडी: *₹1,08,000* (सिर्फ़ *मार्च 2027* तक)\n🎁 दोस्त को refer करें और *₹3,000* पाएं\n\nहम आपकी क्या मदद करें? नीचे बटन दबाएं 👇",
     menuAgain: "आप क्या जानना चाहते हैं? नीचे *📋 मेन्यू खोलें* दबाएं 👇",
-    unknown: (when: string) =>
-      `माफ़ कीजिए, हम यह समझ नहीं पाए। 🙏\nकृपया नीचे *📋 मेन्यू खोलें* दबाकर चुनें 👇\n\nटीम से बात करने के लिए मेन्यू में *टीम से बात करें* चुनें या call करें 📞 ${PHONE}`,
     visit:
       `🏠 *फ्री साइट विज़िट बुक करें*\n\nहमारे इंजीनियर आपके घर आकर छत और बिजली का बिल देखेंगे और सही कीमत बताएंगे – बिल्कुल फ्री।\n\n` +
       `👉 30 सेकंड में बुक करें: ${SITE}/book-visit\n\nया यहीं अपना *एरिया / कॉलोनी या पिन कोड* लिख दें, हमारी टीम आपको call करके समय तय करेगी।`,
@@ -380,11 +468,11 @@ const T = {
       `🏠 *क्या आप फ्री साइट विज़िट चाहते हैं?*\n\nहमारे इंजीनियर आपके घर आकर छत और बिजली का बिल देखेंगे और सही कीमत बताएंगे – बिल्कुल फ्री।\n\n` +
       `कन्फर्म करने के लिए नीचे *✅ हाँ, बुक करें* दबाएं 👇`,
     visitBooked: (when: string) =>
-      `✅ Thank you! आपकी *फ्री साइट विज़िट* की रिक्वेस्ट पक्की हो गई है।\nहमारी टीम आपको ${when} call करके समय तय करेगी।\n\nआप अपना *एरिया / कॉलोनी या पिन कोड* भी लिख सकते हैं 👇`,
+      `✅ Thank you! आपकी *फ्री साइट विज़िट* की रिक्वेस्ट कन्फर्म हो गई है।\nहमारी टीम आपको ${when} call करके समय तय करेगी।\n\nआप अपना *एरिया / कॉलोनी या पिन कोड* भी लिख सकते हैं 👇`,
     alreadyVisit: (when: string) =>
-      `आपके धैर्य के लिए धन्यवाद! 🙏\n\n✅ आपकी *फ्री साइट विज़िट* की रिक्वेस्ट हमारे पास पहले से रजिस्टर है।\nहमारी टीम आपको ${when} call करके आपकी सुविधा का समय तय करेगी।\n\nअभी बात करनी है? हमें call करें: 📞 *${PHONE}*`,
+      `Thank you for your patience! 🙏\n\n✅ आपकी *फ्री साइट विज़िट* की रिक्वेस्ट हमारे पास पहले से रजिस्टर है।\nहमारी टीम आपको ${when} call करके आपकी सुविधा का समय तय करेगी।\n\nअभी बात करनी है? हमें call करें: 📞 *${PHONE}*`,
     alreadyCall: (when: string) =>
-      `आपके धैर्य के लिए धन्यवाद! 🙏\n\n✅ आपकी *call की रिक्वेस्ट* हमारे पास पहले से रजिस्टर है।\nहमारी टीम आपको ${when} call करेगी।\n\nअभी बात करनी है? हमें call करें: 📞 *${PHONE}*`,
+      `Thank you for your patience! 🙏\n\n✅ आपकी *call की रिक्वेस्ट* हमारे पास पहले से रजिस्टर है।\nहमारी टीम आपको ${when} call करेगी।\n\nअभी बात करनी है? हमें call करें: 📞 *${PHONE}*`,
     areaCheck: (area: string) => `Thank you! 🙏\nक्या *${area}* आपकी *फ्री साइट विज़िट* का एरिया है?\nकन्फर्म करने के लिए *✅ हाँ, बुक करें* दबाएं 👇`,
     locationCheck: `📍 लोकेशन भेजने के लिए Thank you!\nक्या आप यहाँ *फ्री साइट विज़िट* चाहते हैं? कन्फर्म करने के लिए *✅ हाँ, बुक करें* दबाएं 👇`,
     office:
@@ -395,20 +483,18 @@ const T = {
     interested: (when: string) =>
       `Thank you! 🙏\n\n🏠 क्या हम आपके लिए *फ्री साइट विज़िट और कॉल* बुक कर दें?\nहमारी टीम आपको ${when} कॉल करके समय तय करेगी, और इंजीनियर आपकी छत और बिल फ्री में चेक करेंगे।\n\nकन्फर्म करने के लिए नीचे *✅ हाँ, बुक करें* दबाएं 👇`,
     thanks: "आपका स्वागत है! 🙏 और कुछ जानना है? नीचे दबाएं 👇",
-    voice: `🎤 माफ़ कीजिए, हम यहाँ वॉइस मैसेज नहीं सुन सकते।\nकृपया अपना सवाल *लिखकर* भेजें, या हमें call करें: 📞 ${PHONE}`,
-    media: (when: string) => `✅ Thank you, हमें मिल गया है।\nटीम से call चाहिए? नीचे *टीम से बात करें* दबाएं, हम आपको ${when} call करेंगे।`,
-    location: (when: string) =>
-      `📍 Thank you! आपकी लोकेशन मिल गई है।\nहमारी टीम आपको ${when} call करके *फ्री साइट विज़िट* का समय तय करेगी।`,
     optout: "✅ ठीक है। अब आपको WhatsApp पर हमारे ऑफ़र नहीं भेजे जाएंगे।\nबाद में ज़रूरत हो तो बस *Hi* भेज दें।",
   },
   hg: {
+    visitAgain: "Kya aap *site visit phir se* book karna chahte hain? Confirm karne ke liye *✅ Haan, book again* dabayein 👇",
+    callAgain: "Kya aap chahte hain ki hamari team aapko *call* kare? Confirm karne ke liye *✅ Haan, call karein* dabayein 👇",
+    visitDone: "✅ Hamari team aapki *site visit* kar chuki hai.\n\nKya aap *ek aur site visit* chahte hain? Confirm karne ke liye *✅ Haan, book again* dabayein 👇",
+    contactCard: "👤 Thank you, humein contact mil gaya hai.\n\nKya aap inhe solar ke liye *refer* karna chahte hain? Inke ghar solar lagne par aapko *₹3,000* milenge. Neeche dabayein 👇",
     menuButton: "📋 Menu kholein",
     menuSection: "Hum kaise madad karein?",
     welcome:
       "*Kailash Solar* mein aapka swagat hai – Meerut's No. 1 Solar Company. ☀️\n\n✅ Total sarkari subsidy: *₹1,08,000* (sirf *March 2027* tak)\n🎁 Dost ko refer karein aur *₹3,000* paayein\n\nHum aapki kya madad karein? Neeche button dabayein 👇",
     menuAgain: "Ji bataiye, aap kya jaanna chahte hain? 😊\nNeeche *📋 Menu kholein* dabayein 👇",
-    unknown: (when: string) =>
-      `Sorry, hum yeh samajh nahi paaye. 🙏\nNeeche *📋 Menu kholein* dabakar chunein 👇\n\nTeam se baat karne ke liye menu mein *Team se baat karein* chunein ya call karein 📞 ${PHONE}`,
     visit:
       `🏠 *FREE site visit book karein*\n\nHamare engineer aapke ghar aakar chhat aur bijli ka bill dekhenge, aur sahi price batayenge – bilkul free.\n\n` +
       `👉 30 second mein book karein: ${SITE}/book-visit\n\nYa yahin apna *area / colony ya PIN code* likh dein, hamari team call karke time fix kar legi.`,
@@ -453,10 +539,6 @@ const T = {
     interested: (when: string) =>
       `Thank you! 🙏\n\n🏠 Kya hum aapke liye *FREE site visit aur call* book kar dein?\nHumari team aapko ${when} call karke time fix karegi, aur engineer aapki chhat aur bill free mein check karenge.\n\nConfirm karne ke liye neeche *✅ Haan, book karein* dabayein 👇`,
     thanks: "Welcome! 🙏 Aur kuch jaanna hai? Neeche dabayein 👇",
-    voice: `🎤 Sorry, hum yahan voice message nahi sun sakte.\nApna sawaal *likhkar* bhejein, ya humein call karein: 📞 ${PHONE}`,
-    media: (when: string) => `✅ Thank you, humein mil gaya hai.\nTeam se call chahiye? Neeche *Team se baat karein* dabayein, hum aapko ${when} call karenge.`,
-    location: (when: string) =>
-      `📍 Thank you! Aapki location mil gayi hai.\nHamari team aapko ${when} call karke *free site visit* ka time fix karegi.`,
     optout: "✅ Theek hai. Ab aapko WhatsApp par hamare offers nahi bheje jayenge.\nBaad mein zaroorat ho toh bas *Hi* bhej dein.",
   },
 };
@@ -583,6 +665,8 @@ export type BotInput = {
   /** Lead note titles, if the caller already fetched them (null when there is no lead / no Zoho). */
   noteTitles: string[] | null;
   isNewLead: boolean;
+  /** The lead's status in Zoho ("Site Visit Done" …). */
+  leadStatus?: string | null;
 };
 
 /** Welcome: the two most common actions as big buttons, plus "All options" for the full menu. */
@@ -595,24 +679,74 @@ async function sendMenu(phone: string, lang: Lang, body: string) {
 }
 
 /** Phones whose request already reached the team, and what it was (set by runBot for this message). */
-const alreadyAsked = new Map<string, "visit" | "call">();
+const alreadyAsked = new Map<string, Registered>();
+/** Phones whose site visit is already done, by their Zoho status (set by runBot for this message). */
+const visitDone = new Set<string>();
+/** `recent`: asked less than a day ago, so it is not asked (or emailed) again yet. */
+type Registered = { kind: "visit" | "call"; recent: boolean };
+const VISIT_DONE_STATUSES: string[] = [LEAD_STATUS.VISIT_DONE, LEAD_STATUS.QUOTATION_SENT, LEAD_STATUS.WON];
 /** Phones we have asked for their area / PIN (set by runBot for this message). */
 const askingArea = new Set<string>();
 
 async function alreadyRegistered(phone: string, t: any, b: Record<string, Btn>, when: string, base: { intent: Intent; lang: Lang }): Promise<BotResult> {
-  const kind = alreadyAsked.get(phone) || "call";
-  await sendWhatsappButtons(phone, kind === "visit" ? t.alreadyVisit(when) : t.alreadyCall(when), [b.refer, b.price]);
-  return { ...base, alertTeam: false, summary: `asked again (${base.intent}) – ${kind} already registered` };
+  const { kind, recent } = alreadyAsked.get(phone) || { kind: "call", recent: true };
+  const body = kind === "visit" ? t.alreadyVisit(when) : t.alreadyCall(when);
+  if (recent) {
+    await sendWhatsappButtons(phone, body, [b.refer, b.price, b.menu]);
+    return { ...base, alertTeam: false, summary: `asked again (${base.intent}) – ${kind} already registered` };
+  }
+  // Owner's rule (17 Dec 2026): they may want it again (the visit may already be done). Only the tap is emailed.
+  const wantsCall = base.intent === "call" || base.intent === "call_again";
+  await sendWhatsappButtons(phone, `${body}\n\n${wantsCall ? t.callAgain : t.visitAgain}`, [wantsCall ? b.callAgain : b.visitAgain, b.price, b.menu]);
+  return { ...base, alertTeam: false, summary: `asked again (${base.intent}) – ${kind} already registered, asked to confirm again` };
+}
+
+/** Zoho says the visit is done: ask before booking another one. */
+async function askAnotherVisit(phone: string, t: any, b: Record<string, Btn>, base: { intent: Intent; lang: Lang }): Promise<BotResult> {
+  await sendWhatsappButtons(phone, t.visitDone, [b.visitAgain, b.call, b.menu]);
+  return { ...base, alertTeam: false, summary: "visit already done – asked if they want another one" };
+}
+
+// Several photos sent together get one answer, not one each.
+const HANDOFF_QUIET_MS = 2 * 60_000;
+const handoffs = new Map<string, number>();
+
+/**
+ * Anything the bot can't handle itself (files, voice, location, an unclear question …): one button that opens our
+ * main WhatsApp number with a short message already typed. Saved in Zoho; the team is not emailed.
+ */
+async function toMainNumber(
+  phone: string,
+  leadId: string | null,
+  kind: HandoffKind,
+  base: { intent: Intent; lang: Lang },
+  when: string,
+  summary: string,
+  typed = ""
+): Promise<BotResult> {
+  const result: BotResult = { ...base, alertTeam: false, summary: `${summary} – sent to the main number` };
+  const key = `${phone}:${kind}`;
+  const last = handoffs.get(key) || 0;
+  if (kind === "file" && Date.now() - last < HANDOFF_QUIET_MS) return { ...result, summary: `${summary} – main number already given` };
+  if (handoffs.size > 5000) handoffs.clear();
+  handoffs.set(key, Date.now());
+  const h = HANDOFF[base.lang];
+  const prefill = kind === "question" && typed ? typed.slice(0, 300) : h.prefill[kind];
+  await Promise.all([
+    sendWhatsappLink(phone, h.body[kind](when), kind === "question" || kind === "other" ? h.chat : h.send, `https://wa.me/${MAIN_WHATSAPP}?text=${encodeURIComponent(prefill)}`, h.footer),
+    leadId ? addNoteToZohoLead(leadId, title("main number", kind), `Bot (${istNowString()}): asked them to continue on ${PHONE} (${kind}).`).catch(() => false) : null,
+  ]);
+  return result;
 }
 
 /** What the team was last emailed about for this lead within the window, or null. */
-function registeredRequest(titles: string[] | null): "visit" | "call" | null {
+function registeredRequest(titles: string[] | null): Registered | null {
   if (!emailedWithin(titles)) return null;
   const last = (titles || [])
     .map((t) => t.match(/^Team email @(\S+) \| (.*)$/))
     .filter((m): m is RegExpMatchArray => Boolean(m))
     .sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]))[0];
-  return last && /visit|area|location/.test(last[2]) ? "visit" : "call";
+  return { kind: last && /visit|area|location/.test(last[2]) ? "visit" : "call", recent: emailedWithin(titles, Date.now(), CONFIRM_AGAIN_H) };
 }
 
 async function askOrCall(phone: string, t: any, b: Record<string, Btn>, when: string, msg: any, base: { intent: Intent; lang: Lang }): Promise<BotResult> {
@@ -644,13 +778,25 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       // Already booked / asked (website form or an earlier tap): say what is registered; no second booking or email.
       if (alreadyAsked.has(phone)) return alreadyRegistered(phone, t, b, when, base);
       if (intent === "call") return askOrCall(phone, t, b, when, msg, base);
+      if (visitDone.has(phone)) return askAnotherVisit(phone, t, b, base);
       // Owner's rule (15 Dec 2026): a visit is confirmed only by their area / PIN (or location) or the
       // "Yes, book visit" tap. Until then the team is not emailed – not even after "Book free visit".
       await sendWhatsappButtons(phone, t.visitConfirm, [b.visitYes, b.price, b.menu]);
       await remember(phone, leadId, "ask area", lang);
       return { ...base, alertTeam: false, summary: "asked about a visit – asked for area / confirmation" };
+    case "visit_again":
+    case "call_again":
+      // "Yes, book again": a second confirmation is emailed, but not within a day of the last request.
+      if (alreadyAsked.get(phone)?.recent) return alreadyRegistered(phone, t, b, when, base);
+      if (intent === "call_again") {
+        await sendWhatsappButtons(phone, t.call(when), [b.visit, b.price, b.menu]);
+        return { ...base, alertTeam: true, summary: "asked for a call before and CONFIRMED AGAIN" };
+      }
+      await sendWhatsappButtons(phone, t.visitBooked(when), [b.price, b.emi, b.menu]);
+      return { ...base, alertTeam: true, summary: "asked for a visit before and CONFIRMED AGAIN" };
     case "visit_yes":
       if (alreadyAsked.has(phone)) return alreadyRegistered(phone, t, b, when, base);
+      if (visitDone.has(phone)) return askAnotherVisit(phone, t, b, base);
       await sendWhatsappButtons(phone, t.visitBooked(when), [b.price, b.emi, b.menu]);
       await remember(phone, leadId, "ask area", lang);
       return { ...base, alertTeam: true, summary: "CONFIRMED a FREE site visit" };
@@ -683,6 +829,7 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       return { ...base, alertTeam: false, summary: "asked for the office address" };
     case "interested":
       if (alreadyAsked.has(phone)) return alreadyRegistered(phone, t, b, when, base);
+      if (visitDone.has(phone)) return askAnotherVisit(phone, t, b, base);
       // Owner's rule (15 Dec 2026): "Yes, I'm Interested" only asks to confirm a free visit + call. The team is
       // emailed when they confirm (tap "Yes, book visit", type "haan book karo", or send their area / PIN).
       await sendWhatsappButtons(phone, t.interested(when), [b.visitYes, b.call, b.menu]);
@@ -693,23 +840,37 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       await sendWhatsappButtons(phone, t.thanks, [b.visit, b.refer, b.menu]);
       return { ...base, alertTeam: false, summary: "said thanks / ok" };
     case "voice":
-      await sendWhatsappButtons(phone, t.voice, [b.call, b.visit, b.menu]);
-      return { ...base, alertTeam: true, summary: "sent a VOICE note (please call them)" };
+      return toMainNumber(phone, leadId, "voice", base, when, "sent a VOICE note");
     case "media":
-      await sendWhatsappButtons(phone, t.media(when), [b.call, b.visit, b.menu]);
-      return { ...base, alertTeam: true, summary: `sent a ${msg?.type || "file"} (please check and call)` };
+    {
+      const handed = await toMainNumber(phone, leadId, "file", base, when, `sent a ${["image", "document", "video"].includes(msg?.type) ? msg.type : "file"}`);
+      // A photo with a question under it ("price?") gets that answer too.
+      const asked = /^\[/.test(text) ? "unknown" : detectIntent({ type: "text" }, text);
+      if (CAPTION_INTENTS.includes(asked)) await answer(phone, lang, asked, leadId, text, { type: "text" });
+      return handed;
+    }
+    case "unsupported":
+      return toMainNumber(phone, leadId, "other", base, when, `sent something the bot can't read (${msg?.type || "?"})`);
+    case "contact_card":
+      // Usually a friend's number: offer the referral, which asks for the friend's details step by step.
+      await sendWhatsappButtons(phone, t.contactCard, [b.refer, b.call, b.menu]);
+      return { ...base, alertTeam: false, summary: "shared a contact – asked if they want to refer" };
     case "location": {
-      if (alreadyAsked.has(phone)) return alreadyRegistered(phone, t, b, when, base);
       const loc = msg?.location;
       const where = loc ? `${loc.name || loc.address || ""} https://maps.google.com/?q=${loc.latitude},${loc.longitude}`.trim() : "";
-      await Promise.all([
-        // Owner's rule (15 Dec 2026): a location never books by itself – one tap confirms it.
-        sendWhatsappButtons(phone, t.locationCheck, [b.visitYes, b.call, b.menu]),
+      // Owner's rule (17 Dec 2026): the team takes locations on the main number. It is saved in Zoho here as well.
+      const [handed] = await Promise.all([
+        toMainNumber(phone, leadId, "location", base, when, `shared LOCATION ${where}`.trim()),
         leadId && where
           ? addNoteToZohoLead(leadId, "WhatsApp: shared location", `Location (${istNowString()}): ${where}`).catch(() => false)
           : null,
       ]);
-      return { ...base, alertTeam: false, summary: `shared LOCATION ${where} – asked to tap to confirm`.trim() };
+      // A location never books by itself: without a booking yet, one tap confirms the visit.
+      if (!alreadyAsked.has(phone) && !visitDone.has(phone)) {
+        await sendWhatsappButtons(phone, t.locationCheck, [b.visitYes, b.call, b.menu]);
+        await remember(phone, leadId, "ask area", lang);
+      }
+      return handed;
     }
     case "warranty":
       await sendWhatsappButtons(phone, t.warranty, [b.visit, b.price, b.menu]);
@@ -725,7 +886,8 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       return { ...base, alertTeam: false, summary: "asked about battery backup" };
     case "support":
       await sendWhatsappButtons(phone, t.support(when), [b.call, b.menu]);
-      return { ...base, alertTeam: true, summary: `has a PROBLEM with their solar: ${text.slice(0, 80)}` };
+      await toMainNumber(phone, leadId, "problem", base, when, "");
+      return { ...base, alertTeam: false, summary: `has a PROBLEM with their solar: ${text.slice(0, 80)}` };
     case "optout":
       await sendWhatsappText(phone, t.optout);
       return { ...base, alertTeam: false, summary: "opted out" };
@@ -746,8 +908,9 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
         return { ...base, intent: "unknown", alertTeam: false, summary: "many unclear messages in a row (bot paused, maybe another auto-reply)" };
       }
       fallbacks.set(phone, [...recent, now]);
-      await sendMenu(phone, lang, t.unknown(when));
-      return { ...base, intent: "unknown", alertTeam: true, summary: "asked a QUESTION the bot can't answer – please call" };
+      await toMainNumber(phone, leadId, "question", base, when, "", text);
+      await sendMenu(phone, lang, t.menuAgain);
+      return { ...base, intent: "unknown", alertTeam: false, summary: "asked a QUESTION the bot can't answer – sent to the main number" };
     }
   }
 }
@@ -762,6 +925,8 @@ export async function runBot(input: BotInput): Promise<BotResult> {
   const registered = registeredRequest(input.noteTitles);
   if (registered) alreadyAsked.set(phone, registered);
   else alreadyAsked.delete(phone);
+  if (VISIT_DONE_STATUSES.includes((input.leadStatus || "").trim())) visitDone.add(phone);
+  else visitDone.delete(phone);
   if (state.askArea) askingArea.add(phone);
   else askingArea.delete(phone);
   const buttonId: string | undefined = msg?.interactive?.button_reply?.id;
@@ -804,6 +969,12 @@ export async function runBot(input: BotInput): Promise<BotResult> {
 
   // 2) Opt-out always works, in any language state.
   if (intent === "optout") return answer(phone, state.lang || (hasDevanagari(text) ? "hi" : isHinglish(text) ? "hg" : "en"), "optout", leadId, text, msg);
+
+  // Files, voice notes, locations … are answered straight away, even before a language is chosen: the language
+  // question alone lost people who sent their bill first (17 Dec 2026).
+  if (NON_TEXT_INTENTS.includes(intent) && !state.lang) {
+    return rememberWhile(phone, leadId, "hg", () => answer(phone, "hg", intent, leadId, text, msg));
+  }
 
   // 3) Every "Hi" / "Hello" / "Namaste" starts with the language question (owner's rule), then the welcome buttons.
   if (intent === "greeting" && msg?.type === "text") {
