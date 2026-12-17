@@ -6,7 +6,7 @@ import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendRightAfterTap } from "@/lib/status-send";
 import { paidReady } from "@/lib/whatsapp-bot";
 import { LEAD_STATUS } from "@/lib/lead-status";
-import { ALL_STATUSES, mayMove, renderLoginPage, renderUpdatePage, toRow, UPDATE_FIELDS } from "@/lib/zoho-update";
+import { ALL_STATUSES, MANIFEST, mayMove, renderLoginPage, renderUpdatePage, toRow, UPDATE_FIELDS } from "@/lib/zoho-update";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -79,6 +79,10 @@ async function login(req: NextRequest): Promise<NextResponse> {
 
 export async function GET(req: NextRequest) {
   if (!passwords().length) return new NextResponse("Not found", { status: 404 });
+  // For "Add to Home Screen" (no customer data in it, so no login).
+  if (new URL(req.url).searchParams.get("manifest")) {
+    return NextResponse.json(MANIFEST, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } });
+  }
   // ?sent=1: who got the WhatsApp message of their status in the last week. Failures are not shown (owner, 17 Dec 2026).
   if (loggedIn(req) && new URL(req.url).searchParams.get("sent")) {
     const by = new Map<string, string[]>();

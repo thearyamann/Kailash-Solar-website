@@ -91,6 +91,20 @@ function dayLabel(d: Date): string {
   return d.toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata", day: "numeric", month: "short" });
 }
 
+/** Added to the phone's home screen, the page opens like an app, without the browser's bars. */
+export const MANIFEST = {
+  name: "Kailash Solar – Customers",
+  short_name: "Customers",
+  start_url: "/zohoupdate",
+  scope: "/zohoupdate",
+  display: "standalone",
+  background_color: "#F1F5FB",
+  theme_color: "#133B76",
+  icons: [{ src: "/favicon-192x192.png", sizes: "192x192", type: "image/png", purpose: "any" }],
+};
+const APP_TAGS = `<link rel="manifest" href="/zohoupdate?manifest=1"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Customers"><meta name="apple-mobile-web-app-status-bar-style" content="black">
+`;
+
 const ICON = {
   call: '<path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.5 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.8.7a2 2 0 0 1 1.7 2z"/>',
   visit: '<path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
@@ -105,13 +119,16 @@ const svg = (d: string) => `<svg viewBox="0 0 24 24" width="24" height="24" fill
 export function renderUpdatePage(): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#133B76">
-<title>Customers – Kailash Solar</title>
+${APP_TAGS}<title>Customers – Kailash Solar</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#F1F5FB;color:#16233B;font-family:Inter,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;padding-bottom:calc(84px + env(safe-area-inset-bottom))}
+/* Like an app: the bars stand still and only the list scrolls. With page scrolling, the phone's browser bar moves and leaves a gap under the bottom bar. */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+body{margin:0;display:flex;flex-direction:column;height:100vh;height:100dvh;background:#fff;color:#16233B;font-family:Inter,-apple-system,'Segoe UI',Roboto,Arial,sans-serif;touch-action:manipulation;-webkit-text-size-adjust:100%}
+#s{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;background:#F1F5FB}
 button,input{font:inherit;color:inherit}button{cursor:pointer}button:focus-visible,a:focus-visible{outline:3px solid #7FA8E6;outline-offset:2px}
 .in{max-width:560px;margin:0 auto;padding:0 16px}
-header{position:sticky;top:0;z-index:2;background:#133B76;padding:calc(12px + env(safe-area-inset-top)) 0 12px}
+header{flex:none;background:#133B76;padding:calc(12px + env(safe-area-inset-top)) 0 12px}
 input{display:block;width:100%;height:46px;border:0;border-radius:12px;background:#fff;padding:0 16px;font-size:16px;outline:0}
 input:focus{outline:3px solid #FFC20E}
 .seg{display:flex;background:#DFE8F5;border-radius:12px;padding:4px;margin:16px 0}
@@ -134,17 +151,17 @@ input:focus{outline:3px solid #FFC20E}
 .st{display:inline-block;font-size:13px;font-weight:600;color:#133B76;background:#E6EEFA;border-radius:7px;padding:3px 8px;margin-top:6px}
 .k{height:68px;animation:k 1.1s ease-in-out infinite alternate}@keyframes k{to{opacity:.45}}@media(prefers-reduced-motion:reduce){.k{animation:none}}
 .more{width:100%;height:50px;border-radius:14px;border:1px solid #C5D3E8;background:#fff;font-weight:600;color:#133B76}
+#m{padding-bottom:88px}
 .empty{text-align:center;color:#5B6B85;padding:56px 16px;font-size:17px}
-nav{position:fixed;left:0;right:0;bottom:0;z-index:3;background:#fff;border-top:1px solid #DCE5F2;padding-bottom:env(safe-area-inset-bottom)}
+nav{flex:none;position:relative;z-index:3;background:#fff;border-top:1px solid #DCE5F2;padding-bottom:env(safe-area-inset-bottom)}
 nav .in{display:flex;padding:0 8px}nav button{flex:1;height:66px;border:0;background:none;color:#6B7A93;font-size:13px;font-weight:600;display:grid;place-items:center;align-content:center;gap:3px}
 nav button[aria-current=true]{color:#133B76}nav button[aria-current=true] svg{stroke-width:2.4}
-#t{position:fixed;left:16px;right:16px;bottom:calc(78px + env(safe-area-inset-bottom));max-width:528px;margin:0 auto;background:#16233B;color:#fff;border-radius:14px;padding:6px 6px 6px 16px;min-height:54px;display:none;align-items:center;justify-content:space-between;gap:12px;font-size:15px;line-height:1.3;z-index:4}
-#t button{flex:none;height:42px;padding:0 18px;border:0;border-radius:10px;background:#FFC20E;color:#133B76;font-weight:700}
+#t{position:absolute;left:16px;right:16px;bottom:calc(100% + 12px);max-width:528px;margin:0 auto;background:#16233B;color:#fff;border-radius:14px;padding:6px 6px 6px 16px;min-height:54px;display:none;align-items:center;justify-content:space-between;gap:12px;font-size:15px;line-height:1.3;z-index:4}
+#t button{flex:none;width:auto;display:block;height:42px;font-size:15px;padding:0 18px;border:0;border-radius:10px;background:#FFC20E;color:#133B76;font-weight:700}
 </style></head><body>
 <header><div class="in"><input id="q" type="search" placeholder="Search name or phone" aria-label="Search name or phone" autocomplete="off"></div></header>
-<main class="in"><div class="seg" id="g"></div><div id="m"></div></main>
-<nav aria-label="Lists"><div class="in" id="n"></div></nav>
-<div id="t" role="status"><span id="tx"></span><button id="tu">Undo</button></div>
+<div id="s"><main class="in"><div class="seg" id="g"></div><div id="m"></div></main></div>
+<nav aria-label="Lists"><div id="t" role="status"><span id="tx"></span><button id="tu">Undo</button></div><div class="in" id="n"></div></nav>
 <script>
 let M={};const L=[],N=${json(NEXT)},W=${json(LABEL)},T=${json(TABS)},I=${json({ call: svg(ICON.call), visit: svg(ICON.visit), closed: svg(ICON.closed) })};
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
@@ -172,9 +189,9 @@ function rows(){const q=$("q").value.trim().toLowerCase(),d=q.replace(/\\D/g,"")
   return [q,L.filter(l=>q?l.n.toLowerCase().includes(q)||(d.length>2&&l.p.includes(d.slice(-10))):cur().statuses.includes(l.s))]}
 function draw(){
   const [q,r]=rows();
-  $("n").replaceChildren(...T.map((t,i)=>{const b=el("button");b.innerHTML=I[t.key];b.append(el("span","",t.label));b.setAttribute("aria-current",!q&&i===tab);b.onclick=()=>{tab=i;max=30;$("q").value="";first();draw();scrollTo(0,0)};return b}));
+  $("n").replaceChildren(...T.map((t,i)=>{const b=el("button");b.innerHTML=I[t.key];b.append(el("span","",t.label));b.setAttribute("aria-current",!q&&i===tab);b.onclick=()=>{tab=i;max=30;$("q").value="";first();draw();$("s").scrollTop=0};return b}));
   $("g").style.display=q?"none":"";
-  $("g").replaceChildren(...T[tab].lists.map((x,i)=>{const b=el("button","",x.label);if(L.length)b.append(el("b","",L.filter(l=>x.statuses.includes(l.s)).length));b.setAttribute("aria-pressed",i===sub[tab]);b.onclick=()=>{sub[tab]=i;max=30;first();draw();scrollTo(0,0)};return b}));
+  $("g").replaceChildren(...T[tab].lists.map((x,i)=>{const b=el("button","",x.label);if(L.length)b.append(el("b","",L.filter(l=>x.statuses.includes(l.s)).length));b.setAttribute("aria-pressed",i===sub[tab]);b.onclick=()=>{sub[tab]=i;max=30;first();draw();$("s").scrollTop=0};return b}));
   $("m").style.marginTop=q?"16px":"";
   const out=r.slice(0,max).map(l=>card(l,q));
   if(!r.length&&state==="loading")for(let i=0;i<6;i++)out.push(el("div","c k"));
@@ -216,9 +233,10 @@ load().then(sentList);
 /** `error` is one of our own fixed texts. */
 export function renderLoginPage(error = ""): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Log in – Kailash Solar</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#EEF3FA">
+${APP_TAGS}<title>Log in – Kailash Solar</title>
 <style>
-*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:16px;background:#EEF3FA;color:#16233B;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:16px;background:#EEF3FA;color:#16233B;font-family:Inter,-apple-system,'Segoe UI',Arial,sans-serif}
 form{width:100%;max-width:380px;background:#fff;border:1px solid #D5E0F0;border-radius:22px;padding:24px 20px}
 h1{margin:0;font-size:24px;color:#133B76}p{margin:6px 0 20px;color:#5B6B85;font-size:16px}label{display:block;font-weight:600;margin-bottom:8px}
 .f{position:relative}input{width:100%;height:54px;border:1px solid #B9C8DF;border-radius:14px;padding:0 76px 0 16px;font:inherit;font-size:17px;color:inherit;background:#fff;outline:0}input:focus{border:2px solid #133B76}
