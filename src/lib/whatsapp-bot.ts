@@ -17,7 +17,7 @@
  * Without Zoho, an in-memory map is used (best effort).
  */
 import { addNoteToZohoLead, updateZohoLead } from "@/lib/zoho";
-import { isTemplateApproved, sendWhatsappButtons, sendWhatsappLink, sendWhatsappList, sendWhatsappTemplate, sendWhatsappText, type SendResult } from "@/lib/whatsapp";
+import { greetingName, isTemplateApproved, sendWhatsappButtons, sendWhatsappLink, sendWhatsappList, sendWhatsappTemplate, sendWhatsappText, type SendResult } from "@/lib/whatsapp";
 import { istNowString } from "@/lib/env";
 import type { Nudge, StatusKind } from "@/lib/engage";
 import { CONFIRM_AGAIN_H, emailedWithin } from "@/lib/lead-email";
@@ -47,6 +47,7 @@ export type Intent =
   | "call_again"
   | "go_visit"
   | "go_call"
+  | "reopen"
   | "contact_card"
   | "unsupported"
   | "warranty"
@@ -151,6 +152,7 @@ export function detectIntent(msg: any, text: string): Intent {
       bot_call_again: "call_again",
       bot_go_visit: "go_visit",
       bot_go_call: "go_call",
+      bot_reopen: "reopen",
       bot_price: "price",
       bot_emi: "emi",
       bot_refer: "refer",
@@ -812,6 +814,10 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
     case "go_call":
       await sendWhatsappButtons(phone, t.call(when), [b.emi, b.price, b.menu]);
       return { ...base, alertTeam: true, summary: "visit is done – wants a call about going ahead" };
+    case "reopen":
+      // "Open my enquiry again": one confirming tap books the visit, as everywhere.
+      await sendWhatsappButtons(phone, t.interested(when), [{ id: "bot_go_visit", title: b.visitYes.title }, b.emi, b.price]);
+      return { ...base, alertTeam: false, summary: "opened the enquiry again – asked to confirm a visit" };
     case "go_visit":
       await sendWhatsappButtons(phone, t.visitBooked(when), [b.price, b.emi, b.menu]);
       // Back to "New", so the team sees them under "To update".
@@ -1157,13 +1163,13 @@ const NUDGE: Record<Lang, { more: string; visit: string; price: string; emi: str
  * Sends one free follow-up (normal message, never a paid template). Each one has a picture (owner, 17 Dec 2026);
  * if WhatsApp refuses it, the same message goes out without the picture.
  */
-export async function sendNudge(phone: string, lang: Lang, nudge: Nudge) {
-  const sent = await sendNudgeWith(phone, lang, nudge, true);
-  return sent.ok ? sent : sendNudgeWith(phone, lang, nudge, false);
+export async function sendNudge(phone: string, lang: Lang, nudge: Nudge, callback?: string, withImage = true) {
+  const sent = await sendNudgeWith(phone, lang, nudge, withImage, callback);
+  return sent.ok || !withImage ? sent : sendNudgeWith(phone, lang, nudge, false, callback);
 }
 
-async function sendNudgeWith(phone: string, lang: Lang, nudge: Nudge, withImage: boolean) {
-  const send = (body: string, buttons: Btn[], image: string) => sendWhatsappButtons(phone, body, buttons, withImage ? image : undefined);
+async function sendNudgeWith(phone: string, lang: Lang, nudge: Nudge, withImage: boolean, callback?: string) {
+  const send = (body: string, buttons: Btn[], image: string) => sendWhatsappButtons(phone, body, buttons, withImage ? image : undefined, callback);
   const t = NUDGE[lang];
   const b = B[lang];
   if (nudge.kind === "offer") return send(t.offer, [b.refer, nudge.customer ? b.call : b.visit, b.menu], REFER_IMAGE);
@@ -1198,6 +1204,23 @@ const PAID: Partial<Record<StatusKind, { template: string; image: string; button
   ni1: { template: "kailash_not_interested_followup", image: IMG.zeroDown, buttons: ["bot_go_visit", "bot_emi", "bot_price"] },
   won: { template: "kailash_won_thank_you", image: REFER_IMAGE, buttons: ["bot_refer", "bot_call", "bot_menu"] },
 };
+
+/** Short UTILITY messages (no offer, no promotion): used only when WhatsApp blocks the marketing one. */
+const BACKUP: Partial<Record<StatusKind, { template: string; buttons: string[] }>> = {
+  visit1: { template: "kailash_visit_complete_update", buttons: ["bot_menu", "bot_go_call"] },
+  ni1: { template: "kailash_enquiry_closed_update", buttons: ["bot_reopen", "Theek hai"] },
+  won: { template: "kailash_order_confirmed_update", buttons: ["bot_menu", "bot_call"] },
+};
+
+/** Not sent if Meta has not approved it, or has moved it to marketing (it would be blocked the same way). */
+export async function sendBackup(phone: string, kind: string, name: string, callback: string): Promise<SendResult | null> {
+  const t = BACKUP[kind as StatusKind];
+  if (!t || !(await isTemplateApproved(t.template, "UTILITY"))) return null;
+  return sendWhatsappTemplate(phone, t.template, "en", [
+    { type: "body", parameters: [{ type: "text", text: greetingName(name) }] },
+    ...t.buttons.map((id, i) => ({ type: "button", sub_type: "quick_reply", index: String(i), parameters: [{ type: "payload", payload: id }] })),
+  ], callback);
+}
 
 export async function paidReady(kind: StatusKind): Promise<boolean> {
   const t = PAID[kind];

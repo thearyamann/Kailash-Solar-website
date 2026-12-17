@@ -1,7 +1,7 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { addNoteToZohoLead, fetchZohoLeadsPage, fetchLeadNotesFull, findZohoLeadsByPhone, getZohoLead, hasZohoCredentials, updateZohoLead } from "@/lib/zoho";
-import { lastInboundAt, messageAfterTap, paidKindFor, teamUpdateTitle } from "@/lib/engage";
+import { addNoteToZohoLead, fetchZohoLeadsPage, fetchLeadNotesFull, fetchRecentLeadNotes, findZohoLeadsByPhone, getZohoLead, hasZohoCredentials, updateZohoLead } from "@/lib/zoho";
+import { deliveryState, lastInboundAt, messageAfterTap, paidKindFor, teamUpdateTitle } from "@/lib/engage";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendRightAfterTap } from "@/lib/status-send";
 import { paidReady } from "@/lib/whatsapp-bot";
@@ -78,6 +78,17 @@ async function login(req: NextRequest): Promise<NextResponse> {
 
 export async function GET(req: NextRequest) {
   if (!passwords().length) return new NextResponse("Not found", { status: 404 });
+  // ?sent=1: who got the WhatsApp message of their status in the last week, and who did not (the team should call).
+  if (loggedIn(req) && new URL(req.url).searchParams.get("sent")) {
+    const by = new Map<string, string[]>();
+    for (const n of await fetchRecentLeadNotes(new Date(Date.now() - 7 * 86_400_000)).catch(() => [])) by.set(n.leadId, [...(by.get(n.leadId) || []), n.title]);
+    const state: Record<string, string> = {};
+    by.forEach((titles, id) => {
+      const s = deliveryState(titles);
+      if (s) state[id] = s;
+    });
+    return NextResponse.json(state, { headers: { "Cache-Control": "no-store" } });
+  }
   // The page opens at once and asks for the customers itself, 200 at a time: ?rows=1, ?rows=2 …
   const rows = Number(new URL(req.url).searchParams.get("rows"));
   if (!loggedIn(req)) return rows ? new NextResponse("Login required", { status: 401 }) : page(renderLoginPage(), 401);

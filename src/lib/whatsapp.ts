@@ -94,9 +94,12 @@ export function sendWhatsappButtons(
   to: string,
   body: string,
   buttons: { id: string; title: string }[],
-  imageUrl?: string
+  imageUrl?: string,
+  /** Comes back in Meta's delivery status, so a message that was not delivered can be recognised there. */
+  callbackData?: string
 ): Promise<SendResult> {
   return sendWhatsapp(to, {
+    ...(callbackData ? { biz_opaque_callback_data: callbackData.slice(0, 512) } : {}),
     type: "interactive",
     interactive: {
       type: "button",
@@ -172,17 +175,17 @@ export function sendWhatsappTemplate(
 }
 
 /** True if the template exists in our WhatsApp Business Account and Meta has approved it. */
-export async function isTemplateApproved(name: string): Promise<boolean> {
+export async function isTemplateApproved(name: string, category?: "UTILITY" | "MARKETING"): Promise<boolean> {
   const token = readEnv("META_WHATSAPP_TOKEN");
   const wabaId = readEnv("META_WABA_ID");
   if (!token || !wabaId) return false;
   try {
     const res = await fetch(
-      `https://graph.facebook.com/v21.0/${wabaId}/message_templates?name=${encodeURIComponent(name)}&fields=name,status`,
+      `https://graph.facebook.com/v21.0/${wabaId}/message_templates?name=${encodeURIComponent(name)}&fields=name,status,category`,
       { headers: { Authorization: `Bearer ${token}` }, cache: "no-store" }
     );
     const data = await res.json().catch(() => ({}));
-    return (data?.data || []).some((t: any) => t.name === name && t.status === "APPROVED");
+    return (data?.data || []).some((t: any) => t.name === name && t.status === "APPROVED" && (!category || t.category === category));
   } catch {
     return false;
   }

@@ -1,10 +1,10 @@
 import { createHash } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { lastInboundAt, notSentTitle, nudgeNoteTitle, planNudge, planPaid, TAP_VALID, windowOpen, type TimedNote } from "@/lib/engage";
-import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
+import { lastInboundAt, planNudge, planPaid, TAP_VALID, windowOpen, type TimedNote } from "@/lib/engage";
+import { readEnv, toWhatsappNumber } from "@/lib/env";
 import { hasWhatsappCredentials, teamWhatsappNumber } from "@/lib/whatsapp";
-import { paidReady, rememberLang, sendNudge, stateFromNotes } from "@/lib/whatsapp-bot";
-import { sendPaidNoted } from "@/lib/status-send";
+import { paidReady, rememberLang, stateFromNotes } from "@/lib/whatsapp-bot";
+import { sendFreeNoted, sendPaidNoted } from "@/lib/status-send";
 import { addNoteToZohoLead, fetchLeadNoteTitles, fetchRecentLeadNotes, getZohoLead, hasZohoCredentials } from "@/lib/zoho";
 
 export const dynamic = "force-dynamic";
@@ -67,17 +67,12 @@ export async function GET(request: NextRequest) {
         continue;
       }
       if (!nudge) continue;
-      // Noted before sending: if anything fails halfway, the customer gets nothing rather than the same message twice.
-      const iso = new Date().toISOString();
-      const noted = await addNoteToZohoLead(leadId, nudgeNoteTitle(nudge.kind, iso), `Free automatic follow-up (${nudge.kind}) on ${istNowString()}.`);
-      if (!noted) continue;
       const known = stateFromNotes(titles).lang;
-      const sent = await sendNudge(phone, known || "hg", nudge);
+      const sent = await sendFreeNoted(leadId, phone, titles, nudge);
       if (!known && nudge.topic !== "visit") await rememberLang(phone, leadId, "hg");
       if (!sent.ok) {
         result.failed++;
         console.error(`[Engage] ${nudge.kind} to +${phone} failed: ${sent.error}`);
-        await addNoteToZohoLead(leadId, notSentTitle(nudge.kind, iso), `WhatsApp refused the message: ${sent.error}`).catch(() => false);
       } else {
         result.sent++;
         result.kinds[nudge.kind] = (result.kinds[nudge.kind] || 0) + 1;

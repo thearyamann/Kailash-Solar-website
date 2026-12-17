@@ -63,6 +63,16 @@ export const teamNoteTitle = (intent: Intent) => `Bot – team @${new Date().toI
 export const nudgeNoteTitle = (kind: NudgeKind, iso = new Date().toISOString()) => `Bot – nudge @${iso} | ${kind}`;
 /** WhatsApp refused or could not deliver that message (same time as its nudge note), so it may be tried again. */
 export const notSentTitle = (kind: string, iso: string) => `Bot – not sent @${iso} | ${kind}`;
+/** The short utility message that went out because WhatsApp blocked the marketing one (owner, 17 Dec 2026). */
+export const backupTitle = (kind: string, iso: string) => `Bot – backup @${iso} | ${kind}`;
+export const backupFailedTitle = (kind: string, iso: string) => `Bot – backup not sent @${iso} | ${kind}`;
+export const gotBackup = (titles: string[], kind: string) =>
+  titles.some((t) => {
+    const m = t.match(/^Bot – backup @(\S+) \| (\S+)$/);
+    return Boolean(m && m[2] === kind && !titles.includes(backupFailedTitle(kind, m[1])));
+  });
+/** It failed before: send it without the picture this time. */
+export const failedBefore = (titles: string[], kind: string) => titles.some((t) => t.match(FAILED)?.[2] === kind);
 const MAX_TRIES = 3;
 const FAILED = /^Bot – not sent @(\S+) \| (\S+)$/;
 /** Note titles without the follow-ups that failed. After three failures of one message it counts as sent: stop trying. */
@@ -156,13 +166,45 @@ export const paidKindFor = (status: string): StatusKind | null => (STATUS_STEPS[
 const gotStatusMessage = (titles: string[], steps: NudgeKind[]) =>
   titles.some((t) => /^Bot – nudge @/.test(t) && steps.some((k) => t.endsWith(`| ${k}`)));
 
+/**
+ * For the team page, after the newest tap with a message of its own: "sent", or "failed" when neither the message nor
+ * its backup got through, so somebody should call. null = nothing was sent.
+ */
+export function deliveryState(titles: string[]): "sent" | "failed" | null {
+  const tap = titles
+    .map((t) => t.match(/^Team update @(\S+) \| (.+)$/))
+    .filter((m): m is RegExpMatchArray => Boolean(m))
+    .sort((a, b) => Date.parse(b[1]) - Date.parse(a[1]))[0];
+  const kind = tap ? paidKindFor(tap[2]) : null;
+  if (!tap || !kind) return null;
+  if (gotBackup(titles, kind)) return "sent";
+  const tries = titles.flatMap((t) => {
+    const m = t.match(/^Bot – nudge @(\S+) \| (\S+)$/);
+    return m && m[2] === kind ? [m[1]] : [];
+  });
+  if (!tries.length) return null;
+  return tries.some((iso) => !titles.includes(notSentTitle(kind, iso))) ? "sent" : "failed";
+}
+
+/** WhatsApp blocked the paid message: may the short backup go now? Same status, not stopped, window still closed. */
+export function backupAllowed(recent: TimedNote[], allTitles: string[], status: string | null | undefined, kind: string, now = Date.now()): boolean {
+  const s = (status || "").trim();
+  const hour = istHour(now);
+  const last = lastInboundAt(recent);
+  return (
+    paidKindFor(s) === kind && tappedAt(allTitles, s) !== null && hour >= DAY_START && hour < DAY_END &&
+    !allTitles.some((t) => /^WhatsApp: Opted out/i.test(t)) && !gotBackup(allTitles, kind) &&
+    (last === null || now - last >= 24 * HOUR)
+  );
+}
+
 /** For the team page: what the customer gets after this tap. */
 export function messageAfterTap(notes: TimedNote[], status: string, now = Date.now()): "free" | "paid" | null {
   const steps = STATUS_STEPS[status];
   const titles = withoutFailed(notes.map((n) => n.title));
   if (!steps || titles.some((t) => /^WhatsApp: Opted out/i.test(t)) || gotStatusMessage(titles, steps)) return null;
   const last = lastInboundAt(notes);
-  return last !== null && now + AFTER_TAP - last < WINDOW_END ? "free" : "paid";
+  return last !== null && now + AFTER_TAP - last < WINDOW_END ? "free" : gotBackup(titles, steps[0]) ? null : "paid";
 }
 
 /**
@@ -176,6 +218,7 @@ export function planPaid(recent: TimedNote[], allTitles: string[], status: strin
   if (!steps || marked === null || now - marked < AFTER_TAP || now - marked >= TAP_VALID) return null;
   // It failed a short while ago (e.g. WhatsApp's marketing limit for this person): wait before the next try.
   if (allTitles.some((t) => t.match(FAILED)?.[2] === steps[0] && now - Date.parse(t.match(FAILED)![1]) < PAID_RETRY)) return null;
+  if (gotBackup(allTitles, steps[0])) return null;
   allTitles = withoutFailed(allTitles);
   const hour = istHour(now);
   if (hour < DAY_START || hour >= DAY_END) return null;
@@ -256,7 +299,7 @@ export function planRightAfterTap(recent: TimedNote[], allTitles: string[], stat
   if (last === null || now - last >= 24 * HOUR) {
     // A refused paid message has to wait; a free one (below) is never held back by that.
     const waiting = allTitles.some((t) => t.match(FAILED)?.[2] === kind && now - Date.parse(t.match(FAILED)![1]) < PAID_RETRY);
-    return waiting ? null : { kind, paid: true };
+    return waiting || gotBackup(allTitles, kind) ? null : { kind, paid: true };
   }
   if (now - last >= WINDOW_END || today >= MAX_PER_DAY) return null;
   const newest = recent.filter((n) => /^WhatsApp: "/.test(n.title)).sort((a, b) => b.at - a.at)[0];

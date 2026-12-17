@@ -72,6 +72,7 @@ main.in{padding-top:14px;padding-bottom:96px}
 .r>*{flex:1;height:50px;border-radius:14px;display:grid;place-items:center;font-weight:700;font-size:16px;text-decoration:none;border:1px solid #133B76}
 .r a{color:#133B76;background:#fff}.r button{background:#133B76;color:#fff}
 .k{height:158px;animation:k 1.1s ease-in-out infinite alternate}@keyframes k{to{opacity:.45}}@media(prefers-reduced-motion:reduce){.k{animation:none}}
+.bad{margin-top:10px;padding:10px 12px;border-radius:10px;background:#FFF1E8;color:#9A3412;font-weight:600;font-size:15px}
 .more{width:100%;height:48px;border-radius:14px;border:1px solid #D5E0F0;background:#fff;font-weight:600;color:#133B76}
 .empty{text-align:center;color:#5B6B85;padding:48px 16px}
 dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;background:#fff;border-radius:22px 22px 0 0;color:inherit}
@@ -90,7 +91,7 @@ dialog::backdrop{background:rgba(19,59,118,.35)}
 <dialog id="d" aria-labelledby="dn"><div class="sh"><h2 id="dn" tabindex="-1" autofocus></h2><p id="dp"></p><div id="do"></div><button class="x" id="dx">Close</button></div></dialog>
 <div id="t" role="status"><span id="tx"></span><button id="tu">Undo</button></div>
 <script>
-const L=[],C=${json(CHOICES)},T=${json(TABS)};
+let M={};const L=[],C=${json(CHOICES)},T=${json(TABS)};
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const name=s=>(C.find(c=>c.status===s)||{label:s==="New"?"New":s}).label;
 let tab="new",max=40,timer,state="loading";
@@ -104,6 +105,8 @@ function draw(){
     c.append(el("div","nm",l.n),el("div","mt",[l.p.slice(0,5)+" "+l.p.slice(5),l.d].filter(Boolean).join(" · ")));
     if(l.b)c.append(el("div","mt","Bill "+l.b));
     if(l.s!=="New")c.append(el("span","st",name(l.s)));
+    if(M[l.id]==="failed")c.append(el("div","bad","WhatsApp message not delivered. Please call."));
+    else if(M[l.id]==="sent")c.append(el("div","mt","WhatsApp message sent ✓"));
     if(l.p.length===10){const a=el("a","","Call");a.href="tel:+91"+l.p;w.append(a)}
     b.onclick=()=>open_(l);w.append(b);c.append(w);
     return c});
@@ -128,7 +131,8 @@ async function save(l,s,isUndo){
 $("q").oninput=()=>{max=40;draw()};$("dx").onclick=()=>$("d").close();$("d").onclick=e=>{if(e.target===$("d"))$("d").close()};
 async function send(l,id){
   try{const r=await fetch("/zohoupdate",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({send:id})});
-    const j=await r.json();if(j.sent)toast(l.n+": WhatsApp message sent ✓")}catch(e){}}
+    const j=await r.json();if(j.sent)toast(l.n+": WhatsApp message sent ✓");setTimeout(sentList,20000)}catch(e){}}
+async function sentList(){try{const r=await fetch("/zohoupdate?sent=1");if(r.ok){M=await r.json();draw()}}catch(e){}}
 async function load(){
   state="loading";draw();
   try{for(let p=1;p<=10;p++){
@@ -137,7 +141,7 @@ async function load(){
     if(!j.more)break;draw()}
     state="ok"}catch(e){state="error"}
   draw()}
-load();
+load().then(sentList);
 </script></body></html>`;
 }
 
