@@ -6,12 +6,12 @@ import { LEAD_STATUS } from "@/lib/lead-status";
  */
 export const UPDATE_FIELDS = ["Full_Name", "Phone", "Mobile", "Lead_Status", "Rating", "Created_Time"];
 
-/** What the team can tap, in order (Hindi under each, so nobody has to guess). */
+/** What the team can tap, in order. */
 export const CHOICES = [
-  { status: LEAD_STATUS.VISIT_DONE, icon: "✅", label: "Visit done", hindi: "विज़िट हो गई" },
-  { status: LEAD_STATUS.WON, icon: "🏆", label: "Won", hindi: "सोलर ले लिया" },
-  { status: LEAD_STATUS.CALL_BACK, icon: "📞", label: "Call later", hindi: "बाद में कॉल करना है" },
-  { status: LEAD_STATUS.NOT_INTERESTED, icon: "❌", label: "Not interested", hindi: "सोलर नहीं चाहिए" },
+  { status: LEAD_STATUS.VISIT_DONE, icon: "✅", label: "Visit done" },
+  { status: LEAD_STATUS.WON, icon: "🏆", label: "Won" },
+  { status: LEAD_STATUS.CALL_BACK, icon: "📞", label: "Call later" },
+  { status: LEAD_STATUS.NOT_INTERESTED, icon: "❌", label: "Not interested" },
 ] as const;
 
 /** Statuses this page may write (Undo can put back any of our statuses). */
@@ -73,7 +73,7 @@ dialog::backdrop{background:rgba(19,59,118,.35)}
 .sh{padding:20px 16px calc(16px + env(safe-area-inset-bottom))}
 .sh h2{margin:0;font-size:19px;outline:0}.sh p{margin:4px 0 16px;color:#5B6B85;font-size:14px}
 .o{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 14px;margin-bottom:8px;border:1px solid #D5E0F0;border-radius:14px;background:#fff;text-align:left}
-.o i{font-style:normal;font-size:22px;width:28px;text-align:center}.o strong{display:block;font-size:16px}.o span{font-size:15px;color:#5B6B85}
+.o i{font-style:normal;font-size:22px;width:28px;text-align:center}.o strong{font-size:17px}
 .o[aria-current=true]{background:#E6EEFA;border-color:#133B76}.o:active{background:#E6EEFA}
 .x{width:100%;height:48px;border:0;background:none;font-weight:600;color:#5B6B85}
 #t{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:528px;margin:0 auto;background:#133B76;color:#fff;border-radius:14px;padding:6px 6px 6px 16px;min-height:52px;display:none;align-items:center;justify-content:space-between;gap:12px;font-size:15px;z-index:3}
@@ -105,8 +105,8 @@ function draw(){
   if(r.length>max){const b=el("button","more","Show more");b.onclick=()=>{max+=40;draw()};out.push(b)}
   $("m").replaceChildren(...out)}
 function open_(l){
-  $("dn").textContent=l.n;$("dp").textContent="What happened? / क्या हुआ?";
-  $("do").replaceChildren(...C.map(c=>{const b=el("button","o");b.append(el("i","",c.icon));const w=el("div");w.append(el("strong","",c.label),el("span","",c.hindi));b.append(w);b.setAttribute("aria-current",l.s===c.status);b.onclick=()=>{$("d").close();if(l.s!==c.status)save(l,c.status)};return b}));
+  $("dn").textContent=l.n;$("dp").textContent="What happened?";
+  $("do").replaceChildren(...C.map(c=>{const b=el("button","o");b.append(el("i","",c.icon));b.append(el("strong","",c.label));b.setAttribute("aria-current",l.s===c.status);b.onclick=()=>{$("d").close();if(l.s!==c.status)save(l,c.status)};return b}));
   $("d").showModal()}
 function toast(x,undo){clearTimeout(timer);$("tx").textContent=x;$("tu").style.display=undo?"":"none";$("tu").onclick=undo;$("t").style.display="flex";timer=setTimeout(()=>$("t").style.display="none",undo?7000:5000)}
 async function save(l,s,isUndo){
