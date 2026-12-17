@@ -1,3 +1,4 @@
+import { techAlert } from "@/lib/tech-alert";
 import { NextRequest, NextResponse } from "next/server";
 import {
   addNoteToZohoLead,
@@ -215,6 +216,7 @@ export async function POST(request: NextRequest) {
       } catch (zohoErr) {
         // The team alert below still goes out so the lead is never lost.
         console.error("Zoho CRM sync error:", zohoErr);
+        await techAlert("form-zoho", "A website lead was not saved in Zoho", "The lead was still sent to your lead email. Please add it in Zoho by hand.", String((zohoErr as any)?.message || zohoErr)).catch(() => false);
       }
     } else {
       console.log("[Local / Mock Mode] Zoho credentials not provided, generating mock lead ID.");
@@ -285,6 +287,8 @@ export async function POST(request: NextRequest) {
     );
   } catch (err: any) {
     console.error("Book visit handler error:", err);
+    // Broken requests from robots are not a problem of the form.
+    if (!(err instanceof SyntaxError)) await techAlert("form-failed", "The website form did not work for a customer", "Please test the booking form on the website.", String(err?.message || err)).catch(() => false);
     return NextResponse.json({ success: false, error: err.message }, { status: 500, headers: corsHeaders });
   }
 }

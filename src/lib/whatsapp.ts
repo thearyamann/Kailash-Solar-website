@@ -4,6 +4,7 @@
  * WHATSAPP_ALLOWED_RECIPIENTS safety allowlist (used for testing so nobody else gets messaged).
  */
 import { readEnv, istNowString, toWhatsappNumber } from "@/lib/env";
+import { techAlert, whatsappProblem } from "@/lib/tech-alert";
 
 export type SendResult = { ok: boolean; messageId?: string; error?: string };
 
@@ -38,21 +39,40 @@ async function sendWhatsapp(to: string, payload: Record<string, any>): Promise<S
     return { ok: false, error: "Blocked by WHATSAPP_ALLOWED_RECIPIENTS" };
   }
 
-  try {
-    const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to: recipient, ...payload }),
-      cache: "no-store",
-    });
-    const data = await res.json().catch(() => ({}));
-    const messageId = data?.messages?.[0]?.id;
-    if (res.ok && messageId) return { ok: true, messageId };
-    return { ok: false, error: data?.error?.message || `Meta API error (${res.status})` };
-  } catch (err: any) {
-    return { ok: false, error: err?.message || "Network error" };
+  let error = "";
+  let code: number | undefined;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    let again = false;
+    try {
+      const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to: recipient, ...payload }),
+        cache: "no-store",
+      });
+      const data = await res.json().catch(() => ({}));
+      const messageId = data?.messages?.[0]?.id;
+      if (res.ok && messageId) return { ok: true, messageId };
+      code = typeof data?.error?.code === "number" ? data.error.code : undefined;
+      error = data?.error?.message || `Meta API error (${res.status})`;
+      // Meta refused it for a short reason (busy, too fast), so it was certainly not sent: safe to try again.
+      again = res.status === 429 || (code !== undefined ? RETRY_CODES.includes(code) : res.status >= 500);
+    } catch (err: any) {
+      // No answer at all: it may have been sent, so a retry could send it twice.
+      code = undefined;
+      error = err?.message || "Network error";
+    }
+    if (!again || attempt === 3) break;
+    await new Promise((r) => setTimeout(r, attempt * 1200));
   }
+  // Still not solved: a technical problem is emailed to the owner (normal refusals and team alerts are not).
+  const problem = recipient === teamWhatsappNumber() ? null : whatsappProblem(code);
+  if (problem) await techAlert(problem.key, problem.problem, problem.todo, `${code ?? ""} ${error}`).catch(() => false);
+  return { ok: false, error };
 }
+
+/** Meta's "try again" errors: temporary problem, service not available, too many messages at once. */
+const RETRY_CODES = [1, 2, 4, 80007, 130429, 131000, 131016, 131057];
 
 /**
  * Blue ticks + the "typing…" bubble on the customer's phone while we prepare the answer.

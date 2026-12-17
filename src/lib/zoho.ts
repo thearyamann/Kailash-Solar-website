@@ -3,6 +3,7 @@
  * Automatically handles OAuth2 refresh token exchange and in-memory caching.
  */
 import { readEnv } from "@/lib/env";
+import { techAlert } from "@/lib/tech-alert";
 
 let cachedToken: { token: string; expiresAt: number } | null = null;
 
@@ -51,8 +52,33 @@ export async function getZohoAccessToken(): Promise<string> {
   return cachedToken.token;
 }
 
-/** Authenticated call to the Zoho CRM v6 API. Returns parsed JSON, or {} for empty (204) responses. */
+/**
+ * Authenticated call to the Zoho CRM v6 API. Returns parsed JSON, or {} for empty (204) responses.
+ * Short problems are tried up to three times; if Zoho still does not work, the owner gets a technical email.
+ */
 async function zohoRequest(path: string, init: RequestInit = {}): Promise<any> {
+  const reading = !init.method || init.method === "GET";
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await zohoOnce(path, init);
+    } catch (err: any) {
+      const status = Number(String(err?.message || "").match(/failed \((\d+)\)/)?.[1] || 0);
+      if (status === 401) cachedToken = null; // the saved login ran out early: get a new one
+      // Busy or down. A write without any answer (status 0) is not repeated: it may have been saved.
+      const again = status === 401 || status === 429 || status >= 500 || (status === 0 && (reading || /token/i.test(String(err?.message))));
+      if (again && attempt < 3) {
+        await new Promise((r) => setTimeout(r, attempt * 1000));
+        continue;
+      }
+      if (again || status === 0) {
+        await techAlert("zoho-down", "Zoho is not answering, also after 3 tries", "Open crm.zoho.in and check that it works and the plan is active. New leads still reach you by email.", String(err?.message || err)).catch(() => false);
+      }
+      throw err;
+    }
+  }
+}
+
+async function zohoOnce(path: string, init: RequestInit): Promise<any> {
   const token = await getZohoAccessToken();
   const res = await fetch(`https://www.zohoapis.${zohoDc()}/crm/v6/${path}`, {
     ...init,

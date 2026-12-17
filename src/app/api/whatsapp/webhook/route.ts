@@ -9,6 +9,7 @@ import { detectIntent, runBot, type BotResult } from "@/lib/whatsapp-bot";
 import { claimEmail, CONFIRM_AGAIN_H, EMAIL_INTENTS, EMAIL_WINDOW_H, emailedWithin, emailNoteTitle, sendLeadEmail, whatsappTask } from "@/lib/lead-email";
 import { TEAM_INTENTS, teamNoteTitle } from "@/lib/engage";
 import { handleNotDelivered } from "@/lib/status-send";
+import { techAlert, whatsappProblem } from "@/lib/tech-alert";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -228,6 +229,7 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
   } catch (err) {
     console.error("[Bot] reply failed:", err);
     botFailed = true;
+    await techAlert("bot-failed", "The WhatsApp bot could not answer a customer", "The customer was sent to you as a lead email. If this comes again, the bot needs a check.", String((err as any)?.message || err)).catch(() => false);
     bot = { intent, lang: null, alertTeam: true, summary: "sent a message (auto-reply FAILED – please reply)" };
   }
   console.log(`[Reply time] ${Date.now() - startedAt} ms`);
@@ -327,6 +329,12 @@ export async function POST(request: NextRequest) {
       const value = change.value;
       if (!value) continue;
 
+      // Meta's own notices: a template was paused or rejected, or the number / account was restricted.
+      const notice = `${change.field || ""} ${value.event || value.new_category || value.current_limit || ""}`;
+      if (/template_status_update (PAUSED|DISABLED|REJECTED)|account_update .*(RESTRICT|VIOLATION|DISABLED|BAN)|account_alerts|phone_number_quality_update .*(DOWNGRADE|FLAGGED)/i.test(notice)) {
+        await techAlert(`meta-${change.field}-${value.message_template_name || ""}`, `Meta notice: ${change.field} ${value.message_template_name || ""} ${value.event || ""}`.trim(), "Open WhatsApp Manager and read the notice.", JSON.stringify(value).slice(0, 400)).catch(() => false);
+      }
+
       for (const msg of value.messages || []) {
         if (alreadySeen(msg.id)) {
           console.log(`[Webhook] Duplicate delivery of message ${msg.id} ignored`);
@@ -336,6 +344,7 @@ export async function POST(request: NextRequest) {
           await handleIncomingMessage(msg, value.contacts || []);
         } catch (err) {
           console.error("[Webhook] Error handling message:", err);
+          await techAlert("webhook", "A WhatsApp message from a customer could not be processed", "Please check the chat in the WhatsApp inbox on the dashboard.", String((err as any)?.message || err)).catch(() => false);
         }
       }
 
@@ -349,6 +358,8 @@ export async function POST(request: NextRequest) {
                 ? " → The team phone must send any WhatsApp message to the Kailash Solar business number at least once every 24 hours to receive free-form alerts."
                 : "")
           );
+          const problem = toTeam ? null : whatsappProblem(typeof e?.code === "number" ? e.code : Number(e?.code) || undefined);
+          if (problem) await techAlert(problem.key, problem.problem, problem.todo, `${e?.code} ${e?.title || ""} ${e?.error_data?.details || ""}`).catch(() => false);
           // One of our follow-ups was not delivered (not charged): noted for a new try; a blocked paid one gets the backup.
           const followUp = String(status.biz_opaque_callback_data || "");
           if (/^(paid|free|backup)\|/.test(followUp) && !alreadySeen(`followup-failed:${status.id}`)) {

@@ -221,11 +221,17 @@ export async function sendLeadEmail(lead: LeadEmail): Promise<boolean> {
   const { subject, html, text } = buildLeadEmail(lead);
 
   try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ from, to, subject, html, text }),
-    });
+    const send = () =>
+      fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ from, to, subject, html, text }),
+      });
+    let res = await send();
+    if (res.status === 429 || res.status >= 500) {
+      await new Promise((r) => setTimeout(r, 1500));
+      res = await send();
+    }
     if (!res.ok) {
       console.error(`Lead email failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
       return false;

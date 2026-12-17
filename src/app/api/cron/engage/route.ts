@@ -5,6 +5,7 @@ import { readEnv, toWhatsappNumber } from "@/lib/env";
 import { hasWhatsappCredentials, teamWhatsappNumber } from "@/lib/whatsapp";
 import { paidReady, rememberLang, stateFromNotes } from "@/lib/whatsapp-bot";
 import { sendFreeNoted, sendPaidNoted } from "@/lib/status-send";
+import { techAlert } from "@/lib/tech-alert";
 import { addNoteToZohoLead, fetchLeadNoteTitles, fetchRecentLeadNotes, getZohoLead, hasZohoCredentials } from "@/lib/zoho";
 
 export const dynamic = "force-dynamic";
@@ -57,7 +58,10 @@ export async function GET(request: NextRequest) {
       }
       if (paid) {
         // Not approved by Meta (yet): try again on the next runs, as long as the tap is less than a day old.
-        if (!(await paidReady(paid))) continue;
+        if (!(await paidReady(paid))) {
+          await techAlert(`template-${paid}`, `A paid WhatsApp message (${paid}) cannot go: Meta has not approved it or has paused it`, "Check the templates in WhatsApp Manager. The message goes by itself if Meta allows it within 3 days.").catch(() => false);
+          continue;
+        }
         const sent = await sendPaidNoted(leadId, phone, paid);
         if (sent.ok) result.paid++;
         else {
@@ -80,6 +84,7 @@ export async function GET(request: NextRequest) {
     } catch (err) {
       result.failed++;
       console.error("[Engage] lead", leadId, err);
+      await techAlert("engage-lead", "A follow-up message could not be prepared", "It is tried again every 15 minutes. If this email comes again, it needs a check.", String((err as any)?.message || err)).catch(() => false);
     }
   }
   console.log("[Engage]", JSON.stringify(result));
