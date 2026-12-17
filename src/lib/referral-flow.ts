@@ -21,7 +21,7 @@ const PHONE_DISPLAY = "8-999-999-654";
 
 export type Lang = "en" | "hi" | "hg"; // hg = Hinglish
 export const LANG_NAME: Record<Lang, string> = { en: "English", hi: "Hindi", hg: "Hinglish" };
-export const LANG_BUTTON_IDS = { en: "ref_lang_en", hi: "ref_lang_hi" } as const;
+export const LANG_BUTTON_IDS = { en: "ref_lang_en", hi: "ref_lang_hi", hg: "ref_lang_hg" } as const;
 
 /** First message: one tap to pick the language (shown in both, so anyone can read it). */
 export const LANG_PICKER = "Please choose your language 👇\nकृपया अपनी भाषा चुनें 👇";
@@ -147,6 +147,7 @@ export function langFromText(text: string): Lang | null {
   const t = text.trim().toLowerCase();
   if (/^(hindi|हिंदी|हिन्दी)$/.test(t)) return "hi";
   if (/^(english|eng|अंग्रेज़ी|अंग्रेजी)$/.test(t)) return "en";
+  if (/^(hinglish|हिंग्लिश)$/.test(t)) return "hg";
   return null;
 }
 const hasDevanagari = (text: string) => /[ऀ-ॿ]/.test(text);
@@ -194,6 +195,7 @@ export async function startReferral(fromPhone: string, profileName: string): Pro
   const r = await sendWhatsappButtons(fromPhone, LANG_PICKER, [
     { id: LANG_BUTTON_IDS.en, title: "English" },
     { id: LANG_BUTTON_IDS.hi, title: "हिंदी" },
+    { id: LANG_BUTTON_IDS.hg, title: "Hinglish" },
   ]);
   if (!r.ok) {
     // Buttons not delivered: fall back to the name question in both languages.

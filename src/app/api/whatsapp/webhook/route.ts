@@ -114,8 +114,9 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
 
   // English / हिंदी button from the referral chat.
   const buttonId = msg.interactive?.button_reply?.id;
-  if (msg.type === "interactive" && (buttonId === LANG_BUTTON_IDS.en || buttonId === LANG_BUTTON_IDS.hi)) {
-    await chooseReferralLanguage(fromPhone, buttonId === LANG_BUTTON_IDS.hi ? "hi" : "en", profileName);
+  const referralLang = (Object.keys(LANG_BUTTON_IDS) as Array<keyof typeof LANG_BUTTON_IDS>).find((l) => LANG_BUTTON_IDS[l] === buttonId);
+  if (msg.type === "interactive" && referralLang) {
+    await chooseReferralLanguage(fromPhone, referralLang, profileName);
     return;
   }
 

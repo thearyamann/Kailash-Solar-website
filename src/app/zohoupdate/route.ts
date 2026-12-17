@@ -5,7 +5,8 @@ import { deliveryState, lastInboundAt, messageAfterTap, paidKindFor, teamUpdateT
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendRightAfterTap } from "@/lib/status-send";
 import { paidReady } from "@/lib/whatsapp-bot";
-import { ALL_STATUSES, renderLoginPage, renderUpdatePage, toRow, UPDATE_FIELDS } from "@/lib/zoho-update";
+import { LEAD_STATUS } from "@/lib/lead-status";
+import { ALL_STATUSES, mayMove, renderLoginPage, renderUpdatePage, toRow, UPDATE_FIELDS } from "@/lib/zoho-update";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -118,16 +119,28 @@ export async function POST(req: NextRequest) {
   const send = String(body?.send || "");
   if (/^\d+$/.test(send)) return NextResponse.json({ sent: await sendRightAfterTap(send).catch(() => null) });
   const id = String(body?.id || "");
-  const status = String(body?.status || "");
-  if (!/^\d+$/.test(id) || !ALL_STATUSES.includes(status)) return new NextResponse("Bad request", { status: 400 });
+  const undo = Boolean(body?.undo);
+  let status = String(body?.status || "");
+  if (!/^\d+$/.test(id) || (!undo && !ALL_STATUSES.includes(status))) return new NextResponse("Bad request", { status: 400 });
 
   const lead = await getZohoLead(id);
   if (!lead) return new NextResponse("Not found", { status: 404 });
+  const current = String(lead.Lead_Status || LEAD_STATUS.NEW);
   const phone = toWhatsappNumber(lead.Phone || lead.Mobile);
 
   // The same person saved twice gets the same status everywhere, so the bot and the timer never see an old one.
   const twins = phone ? (await findZohoLeadsByPhone(phone).catch(() => [])).filter((l) => String(l.id) !== id) : [];
   const ids = [id, ...twins.map((l) => String(l.id))];
+  if (undo) {
+    // Undo puts back what it was before the last tap (only right after it).
+    const all = (await Promise.all(ids.map((x) => fetchLeadNotesFull(x).catch(() => [])))).flat();
+    const tap = all.filter((n) => /^Team update/.test(n.title) && Date.now() - n.at < 15 * 60_000).sort((a, b) => b.at - a.at)[0];
+    status = tap?.content.match(/^Changed from "([^"]+)" to/)?.[1] || "";
+    if (!ALL_STATUSES.includes(status)) return NextResponse.json({ status: current }, { status: 409 });
+  } else if (current !== status && !mayMove(current, status)) {
+    // A step was skipped, or somebody else changed this customer meanwhile: the page shows the real status.
+    return NextResponse.json({ status: current }, { status: 409 });
+  }
   const saved = await Promise.all(ids.map((x) => updateZohoLead(x, { Lead_Status: status })));
   if (!saved[0]) return new NextResponse("Zoho did not save it", { status: 502 });
 
@@ -135,7 +148,7 @@ export async function POST(req: NextRequest) {
   const notes = await Promise.all(ids.map((x) => fetchLeadNotesFull(x).catch(() => [])));
   const wrote = notes.map((n) => lastInboundAt(n) || 0);
   const main = Math.max(...wrote) > 0 ? wrote.indexOf(Math.max(...wrote)) : 0;
-  const text = `Changed from "${lead.Lead_Status || "-"}" to "${status}" on the team page (${istNowString()}).`;
+  const text = `Changed from "${current}" to "${status}" on the team page (${istNowString()}).`;
   const title = teamUpdateTitle(status);
   const noted = (await addNoteToZohoLead(ids[main], title, text)) || (await addNoteToZohoLead(ids[main], title, text));
   // Without this note no message would go out, so the team must see that it failed and tap again.

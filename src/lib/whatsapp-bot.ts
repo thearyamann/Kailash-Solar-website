@@ -2,7 +2,7 @@
  * WhatsApp auto-reply bot (owner's request, 12 Dec 2026): nobody operates the WhatsApp number, so every
  * customer message gets an instant answer here.
  *
- *  - First contact: [English] / [हिंदी] buttons. Whatever the customer asked in that first message is
+ *  - First contact: [English] / [हिंदी] / [Hinglish] buttons. Whatever the customer asked in that first message is
  *    answered right after they pick (it is remembered as the "pending" intent).
  *  - No question when the language is already clear: Hindi script → Hindi; Roman Hindi ("kitna kharcha aayega"),
  *    or a tap on one of our Hinglish template buttons → Hinglish; an English sentence → English.
@@ -23,7 +23,7 @@ import type { Nudge, StatusKind } from "@/lib/engage";
 import { CONFIRM_AGAIN_H, emailedWithin } from "@/lib/lead-email";
 import { LEAD_STATUS } from "@/lib/lead-status";
 
-/** "hg" = Hinglish (Hindi in English letters). Picked automatically, never asked. */
+/** "hg" = Hinglish (Hindi in English letters). Picked automatically from their writing, or chosen with the button. */
 export type Lang = "en" | "hi" | "hg";
 export type Intent =
   | "greeting"
@@ -57,7 +57,7 @@ export type Intent =
   | "support"
   | "unknown";
 
-export const BOT_LANG_IDS = { en: "bot_lang_en", hi: "bot_lang_hi" } as const;
+export const BOT_LANG_IDS = { en: "bot_lang_en", hi: "bot_lang_hi", hg: "bot_lang_hg" } as const;
 const PHONE = "8-999-999-654";
 /** Main number (calls + WhatsApp), used by people. Files, locations and anything the bot can't handle go there. */
 const MAIN_WHATSAPP = "918999999654";
@@ -75,6 +75,7 @@ const RX = {
   optout: /^\s*(stop|unsubscribe|band karo|mat bhejo|no more messages|बंद करो|मत भेजो)\s*[.!]*\s*$/i,
   langHi: /^\s*(hindi|हिंदी|हिन्दी)\s*[.!]*\s*$/i,
   langEn: /^\s*(english|eng|अंग्रेज़ी|अंग्रेजी|इंग्लिश)\s*[.!]*\s*$/i,
+  langHg: /^\s*(hinglish|hindi\s*(\+|\/|&|and|aur)\s*english|हिंग्लिश)\s*[.!]*\s*$/i,
   thanks:
     /^\s*((ok+|okay|okk+|k|thanks?|thank\s*you|thanku|thx|ty|sir|ji|dhanyava?a?d|shukriya|th[ie]+k\s*hai|done|nice|good|great|👍+|🙏+|धन्यवाद|शुक्रिया|ठीक\s*है|ओके|जी)[\s,.!🙏👍]*)+$/i,
   greeting:
@@ -217,6 +218,7 @@ export function saysYesBook(text: string, intent: Intent): boolean {
 export function langFromWords(text: string): Lang | null {
   if (RX.langHi.test(text)) return "hi";
   if (RX.langEn.test(text)) return "en";
+  if (RX.langHg.test(text)) return "hg";
   return null;
 }
 
@@ -244,6 +246,13 @@ export const LANG_PICKER =
   "नमस्ते! 🙏 *कैलाश सोलर* में आपका स्वागत है।\nकृपया अपनी भाषा चुनें 👇";
 
 type Btn = { id: string; title: string };
+
+/** The three languages of the bot (owner, 17 Dec 2026: Hinglish is a choice too). */
+const LANG_BUTTONS: Btn[] = [
+  { id: BOT_LANG_IDS.en, title: "English" },
+  { id: BOT_LANG_IDS.hi, title: "हिंदी" },
+  { id: BOT_LANG_IDS.hg, title: "Hinglish" },
+];
 
 const B: Record<Lang, Record<string, Btn>> = {
   en: {
@@ -360,7 +369,7 @@ export const MENU_ROWS: Record<Lang, { id: string; title: string; description: s
     { id: "bot_emi", title: "₹0 down payment / EMI", description: "Easy monthly EMI options" },
     { id: "bot_call", title: "Talk to our team", description: "Get a call back from us" },
     { id: "bot_office", title: "Office address & timing", description: "Shatabdi Nagar, Meerut" },
-    { id: "bot_lang", title: "भाषा बदलें / Language", description: "हिंदी में बात करें" },
+    { id: "bot_lang", title: "भाषा बदलें / Language", description: "हिंदी / Hinglish / English" },
   ],
   hi: [
     { id: "bot_visit", title: "फ्री साइट विज़िट", description: "हमारे इंजीनियर आपके घर आएंगे – बिल्कुल फ्री" },
@@ -369,7 +378,7 @@ export const MENU_ROWS: Record<Lang, { id: string; title: string; description: s
     { id: "bot_emi", title: "₹0 डाउन पेमेंट / EMI", description: "आसान मासिक EMI" },
     { id: "bot_call", title: "टीम से बात करें", description: "हम आपको call करेंगे" },
     { id: "bot_office", title: "ऑफिस का पता और समय", description: "शताब्दी नगर, मेरठ" },
-    { id: "bot_lang", title: "Language / भाषा", description: "Talk in English" },
+    { id: "bot_lang", title: "Language / भाषा", description: "English / Hinglish / हिंदी" },
   ],
   hg: [
     { id: "bot_visit", title: "Free site visit", description: "Hamare engineer aapke ghar aayenge – bilkul free" },
@@ -378,7 +387,7 @@ export const MENU_ROWS: Record<Lang, { id: string; title: string; description: s
     { id: "bot_emi", title: "₹0 down payment / EMI", description: "Aasaan monthly EMI" },
     { id: "bot_call", title: "Team se baat karein", description: "Hum aapko call karenge" },
     { id: "bot_office", title: "Office ka pata & timing", description: "Shatabdi Nagar, Meerut" },
-    { id: "bot_lang", title: "Language / भाषा", description: "English ya हिंदी mein baat karein" },
+    { id: "bot_lang", title: "Language / भाषा", description: "Hinglish / हिंदी / English" },
   ],
 };
 
@@ -935,10 +944,7 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       await sendWhatsappText(phone, t.optout);
       return { ...base, alertTeam: false, summary: "opted out" };
     case "change_lang":
-      await sendWhatsappButtons(phone, LANG_PICKER, [
-        { id: BOT_LANG_IDS.en, title: "English" },
-        { id: BOT_LANG_IDS.hi, title: "हिंदी" },
-      ]);
+      await sendWhatsappButtons(phone, LANG_PICKER, LANG_BUTTONS);
       await remember(phone, leadId, "ask lang", "greeting");
       return { ...base, alertTeam: false, summary: "changing language" };
     case "refer":
@@ -980,7 +986,8 @@ export async function runBot(input: BotInput): Promise<BotResult> {
 
   // 1) Language buttons (or the words "Hindi" / "English").
   let picked: Lang | null = null;
-  if (buttonId === BOT_LANG_IDS.en || buttonId === BOT_LANG_IDS.hi) picked = buttonId === BOT_LANG_IDS.hi ? "hi" : "en";
+  const byButton = (Object.keys(BOT_LANG_IDS) as Lang[]).find((l) => BOT_LANG_IDS[l] === buttonId);
+  if (byButton) picked = byButton;
   else if (msg?.type === "text") picked = langFromWords(text);
   if (picked) {
     const lang = picked;
@@ -989,7 +996,7 @@ export async function runBot(input: BotInput): Promise<BotResult> {
     const next: Intent = pending && pending !== "unknown" && pending !== "change_lang" && pending !== "optout" ? pending : "greeting";
     if (next === "greeting") {
       await rememberWhile(phone, leadId, lang, () => sendWelcome(phone, lang));
-      return { intent: "greeting", lang: picked, alertTeam: false, summary: `chose ${picked === "hi" ? "Hindi" : "English"}` };
+      return { intent: "greeting", lang: picked, alertTeam: false, summary: `chose ${{ en: "English", hi: "Hindi", hg: "Hinglish" }[picked]}` };
     }
     // The language tap is not a "yes" to a call or visit they typed earlier: those still ask to confirm.
     const asked = next === "call" || next === "visit" ? { type: "text" } : msg;
@@ -1025,10 +1032,7 @@ export async function runBot(input: BotInput): Promise<BotResult> {
 
   // 3) Every "Hi" / "Hello" / "Namaste" starts with the language question (owner's rule), then the welcome buttons.
   if (intent === "greeting" && msg?.type === "text") {
-    await sendWhatsappButtons(phone, LANG_PICKER, [
-      { id: BOT_LANG_IDS.en, title: "English" },
-      { id: BOT_LANG_IDS.hi, title: "हिंदी" },
-    ]);
+    await sendWhatsappButtons(phone, LANG_PICKER, LANG_BUTTONS);
     await remember(phone, leadId, "ask lang", "greeting");
     return { intent, lang: state.lang, alertTeam: input.isNewLead, summary: "said hi – asked language" };
   }
@@ -1060,10 +1064,7 @@ export async function runBot(input: BotInput): Promise<BotResult> {
     if (intent === "refer") return { intent, lang: null, alertTeam: false, summary: "tapped Refer", startReferral: true };
     if (msg?.type === "reaction") return { intent: "thanks", lang: null, alertTeam: false, summary: "reacted" };
     if (!state.askLang) {
-      await sendWhatsappButtons(phone, LANG_PICKER, [
-        { id: BOT_LANG_IDS.en, title: "English" },
-        { id: BOT_LANG_IDS.hi, title: "हिंदी" },
-      ]);
+      await sendWhatsappButtons(phone, LANG_PICKER, LANG_BUTTONS);
       await remember(phone, leadId, "ask lang", intent);
       // Nobody is emailed yet: a call or visit is confirmed with a tap after the language question.
       return { intent, lang: null, alertTeam: false, summary: `first message (${intent}) – asked language` };

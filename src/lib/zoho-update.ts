@@ -6,30 +6,49 @@ import { LEAD_STATUS } from "@/lib/lead-status";
  */
 export const UPDATE_FIELDS = ["Full_Name", "Phone", "Mobile", "Lead_Status", "Rating", "Created_Time"];
 
-/** What the team can tap, in order. */
-export const CHOICES = [
-  { status: LEAD_STATUS.VISIT_SCHEDULED, icon: "📅", label: "Visit booked" },
-  { status: LEAD_STATUS.VISIT_DONE, icon: "✅", label: "Visit done" },
-  { status: LEAD_STATUS.WON, icon: "🏆", label: "Won" },
-  { status: LEAD_STATUS.CALL_BACK, icon: "📞", label: "Call later" },
-  { status: LEAD_STATUS.NOT_INTERESTED, icon: "❌", label: "Not interested" },
-] as const;
+const S = LEAD_STATUS;
+const LABEL: Record<string, string> = {
+  [S.VISIT_SCHEDULED]: "Visit booked",
+  [S.VISIT_DONE]: "Visit done",
+  [S.WON]: "Won",
+  [S.CALL_BACK]: "Call later",
+  [S.NOT_INTERESTED]: "Not interested",
+  [S.JUNK]: "Closed",
+};
 
-/** Statuses this page may write (Undo can put back any of our statuses). */
+/**
+ * The process (owner, 17 Dec 2026), one step after the other: call → visit booked → visit done → won. Each step offers
+ * only what can really happen next; the first one is the normal way forward. `back` corrects a wrong tap later on.
+ */
+const AFTER_CALL = [S.VISIT_SCHEDULED, S.CALL_BACK, S.NOT_INTERESTED];
+export const NEXT: Record<string, { to: string[]; back?: string }> = {
+  [S.NEW]: { to: AFTER_CALL },
+  [S.NOT_REACHABLE]: { to: AFTER_CALL },
+  [S.QUALIFIED]: { to: AFTER_CALL },
+  [S.CALL_BACK]: { to: [S.VISIT_SCHEDULED, S.NOT_INTERESTED] },
+  [S.VISIT_SCHEDULED]: { to: [S.VISIT_DONE, S.CALL_BACK, S.NOT_INTERESTED], back: S.NEW },
+  [S.VISIT_DONE]: { to: [S.WON, S.NOT_INTERESTED], back: S.VISIT_SCHEDULED },
+  [S.QUOTATION_SENT]: { to: [S.WON, S.NOT_INTERESTED], back: S.VISIT_SCHEDULED },
+  [S.WON]: { to: [], back: S.VISIT_DONE },
+  [S.NOT_INTERESTED]: { to: [S.VISIT_SCHEDULED, S.CALL_BACK] },
+  [S.NOT_QUALIFIED]: { to: [S.VISIT_SCHEDULED, S.CALL_BACK] },
+  [S.JUNK]: { to: [S.VISIT_SCHEDULED, S.CALL_BACK] },
+};
+/** May the team go from one status to the other? Also checked on the server, so no step can be skipped. */
+export const mayMove = (from: string, to: string) => {
+  const step = NEXT[from] || NEXT[S.NEW];
+  return step.to.includes(to) || step.back === to;
+};
+
+/** Every status Zoho knows. */
 export const ALL_STATUSES: string[] = Object.values(LEAD_STATUS);
 
 const TABS = [
-  { key: "new", label: "To update", statuses: [LEAD_STATUS.NEW, LEAD_STATUS.NOT_REACHABLE] },
-  { key: "booked", label: "Booked", statuses: [LEAD_STATUS.VISIT_SCHEDULED] },
-  { key: "later", label: "Call later", statuses: [LEAD_STATUS.CALL_BACK, LEAD_STATUS.QUALIFIED] },
-  {
-    key: "done",
-    label: "Done",
-    statuses: [
-      LEAD_STATUS.VISIT_DONE, LEAD_STATUS.QUOTATION_SENT, LEAD_STATUS.WON,
-      LEAD_STATUS.NOT_INTERESTED, LEAD_STATUS.NOT_QUALIFIED, LEAD_STATUS.JUNK,
-    ],
-  },
+  { key: "new", label: "New", hint: "Call them, then tap what they said.", statuses: [S.NEW, S.NOT_REACHABLE, S.QUALIFIED] },
+  { key: "later", label: "Later", hint: "Call them again, then tap what they said.", statuses: [S.CALL_BACK] },
+  { key: "booked", label: "Booked", hint: "After the visit, tap Visit done.", statuses: [S.VISIT_SCHEDULED] },
+  { key: "visited", label: "Visited", hint: "Tap Won when they order.", statuses: [S.VISIT_DONE, S.QUOTATION_SENT] },
+  { key: "closed", label: "Closed", hint: "Won and not interested.", statuses: [S.WON, S.NOT_INTERESTED, S.NOT_QUALIFIED, S.JUNK] },
 ];
 
 /** JSON that is safe inside a <script> tag. */
@@ -59,40 +78,34 @@ header{position:sticky;top:0;z-index:2;background:#EEF3FA;border-bottom:1px soli
 h1{font-size:22px;margin:0;padding:16px 0 12px;color:#133B76}
 input{width:100%;height:48px;border:1px solid #D5E0F0;border-radius:14px;background:#fff;padding:0 16px;font-size:16px;outline:0}
 input:focus{border-color:#133B76}
-nav{display:flex;gap:8px;padding:12px 0}
+nav{display:flex;gap:6px;padding:12px 0}
 nav button{flex:1;min-width:0;height:56px;padding:0 2px;line-height:1.25;white-space:nowrap;border-radius:14px;border:1px solid #D5E0F0;background:#fff;font-size:14px;font-weight:600}
 nav button[aria-pressed=true]{background:#133B76;border-color:#133B76;color:#fff}
 nav b{display:block;font-weight:600;opacity:.7;min-height:18px}
 main.in{padding-top:14px;padding-bottom:96px}
 .c{background:#fff;border:1px solid #D5E0F0;border-radius:18px;margin-bottom:12px;padding:16px}
-.nm{font-weight:700;font-size:18px;overflow-wrap:anywhere}
-.mt{font-size:15px;color:#5B6B85;margin-top:4px}
+.h{display:flex;gap:12px;align-items:flex-start}.i{flex:1;min-width:0}
+.nm{font-weight:700;font-size:18px;overflow-wrap:anywhere}.mt{font-size:15px;color:#5B6B85;margin-top:4px}
 .st{display:inline-block;margin-top:10px;font-size:14px;font-weight:600;color:#133B76;background:#E6EEFA;border-radius:8px;padding:4px 10px}
-.r{display:flex;gap:10px;margin-top:14px}
-.r>*{flex:1;height:50px;border-radius:14px;display:grid;place-items:center;font-weight:700;font-size:16px;text-decoration:none;border:1px solid #133B76}
-.r a{color:#133B76;background:#fff}.r button{background:#133B76;color:#fff}
+.call{flex:none;height:48px;padding:0 20px;border-radius:14px;display:grid;place-items:center;background:#FFC20E;color:#133B76;font-weight:700;font-size:16px;text-decoration:none}
+.r{display:flex;gap:8px;margin-top:14px}
+.r button{flex:1;min-width:0;min-height:54px;padding:6px 4px;border-radius:14px;border:1px solid #B9C8DF;background:#fff;color:#133B76;font-weight:600;font-size:15px;line-height:1.2}
+.r .go{flex:1.25;background:#133B76;border-color:#133B76;color:#fff;font-weight:700}.r button:active{opacity:.75}
+.bk{border:0;background:none;padding:14px 0 0;color:#5B6B85;font-size:14px;text-decoration:underline;text-underline-offset:3px}
+.hint{margin:0 0 12px;color:#5B6B85;font-size:15px}
 .k{height:158px;animation:k 1.1s ease-in-out infinite alternate}@keyframes k{to{opacity:.45}}@media(prefers-reduced-motion:reduce){.k{animation:none}}
 .more{width:100%;height:48px;border-radius:14px;border:1px solid #D5E0F0;background:#fff;font-weight:600;color:#133B76}
 .empty{text-align:center;color:#5B6B85;padding:48px 16px}
-dialog{border:0;padding:0;margin:auto auto 0;width:100%;max-width:560px;background:#fff;border-radius:22px 22px 0 0;color:inherit}
-dialog::backdrop{background:rgba(19,59,118,.35)}
-.sh{padding:20px 16px calc(16px + env(safe-area-inset-bottom))}
-.sh h2{margin:0;font-size:19px;outline:0}.sh p{margin:4px 0 16px;color:#5B6B85;font-size:14px}
-.o{display:flex;align-items:center;gap:14px;width:100%;min-height:60px;padding:8px 14px;margin-bottom:8px;border:1px solid #D5E0F0;border-radius:14px;background:#fff;text-align:left}
-.o i{font-style:normal;font-size:22px;width:28px;text-align:center}.o strong{font-size:17px}
-.o[aria-current=true]{background:#E6EEFA;border-color:#133B76}.o:active{background:#E6EEFA}
-.x{width:100%;height:48px;border:0;background:none;font-weight:600;color:#5B6B85}
 #t{position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:528px;margin:0 auto;background:#133B76;color:#fff;border-radius:14px;padding:6px 6px 6px 16px;min-height:52px;display:none;align-items:center;justify-content:space-between;gap:12px;font-size:15px;z-index:3}
 #t button{height:40px;padding:0 16px;border:0;border-radius:10px;background:#FFC20E;color:#133B76;font-weight:700}
 </style></head><body>
 <header><div class="in"><h1>Update customers</h1><input id="q" type="search" placeholder="Search name or phone" aria-label="Search name or phone" autocomplete="off"><nav id="n"></nav></div></header>
 <main class="in" id="m"></main>
-<dialog id="d" aria-labelledby="dn"><div class="sh"><h2 id="dn" tabindex="-1" autofocus></h2><p id="dp"></p><div id="do"></div><button class="x" id="dx">Close</button></div></dialog>
 <div id="t" role="status"><span id="tx"></span><button id="tu">Undo</button></div>
 <script>
-let M={};const L=[],C=${json(CHOICES)},T=${json(TABS)};
+let M={};const L=[],N=${json(NEXT)},W=${json(LABEL)},T=${json(TABS)};
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
-const name=s=>(C.find(c=>c.status===s)||{label:s==="New"?"New":s}).label;
+const name=s=>W[s]||s,step=s=>N[s]||N.New;
 let tab="new",max=40,timer,state="loading";
 const inTab=(l,k)=>T.find(t=>t.key===k).statuses.includes(l.s);
 function draw(){
@@ -100,33 +113,36 @@ function draw(){
   $("n").replaceChildren(...T.map(t=>{const b=el("button","",t.label);b.append(el("b","",L.length?L.filter(l=>inTab(l,t.key)).length:""));b.setAttribute("aria-pressed",!q&&tab===t.key);b.onclick=()=>{tab=t.key;max=40;$("q").value="";draw();scrollTo(0,0)};return b}));
   const r=L.filter(l=>q?l.n.toLowerCase().includes(q)||(d.length>2&&l.p.includes(d.slice(-10))):inTab(l,tab));
   const out=r.slice(0,max).map(l=>{
-    const c=el("div","c"),w=el("div","r"),b=el("button","","Update");
-    c.append(el("div","nm",l.n),el("div","mt",[l.p.slice(0,5)+" "+l.p.slice(5),l.d].filter(Boolean).join(" · ")));
-    if(l.b)c.append(el("div","mt","Bill "+l.b));
-    if(l.s!=="New")c.append(el("span","st",name(l.s)));
-    if(M[l.id]==="sent")c.append(el("div","mt","WhatsApp message sent ✓"));
-    if(l.p.length===10){const a=el("a","","Call");a.href="tel:+91"+l.p;w.append(a)}
-    b.onclick=()=>open_(l);w.append(b);c.append(w);
+    const c=el("div","c"),h=el("div","h"),i=el("div","i"),w=el("div","r"),st=step(l.s);
+    i.append(el("div","nm",l.n),el("div","mt",[l.p.slice(0,5)+" "+l.p.slice(5),l.d].filter(Boolean).join(" · ")));
+    if(l.b)i.append(el("div","mt","Bill "+l.b));
+    if(M[l.id]==="sent")i.append(el("div","mt","WhatsApp message sent ✓"));
+    if(q||tab==="closed")i.append(el("span","st",name(l.s)));
+    h.append(i);
+    if(l.p.length===10){const a=el("a","call","Call");a.href="tel:+91"+l.p;h.append(a)}
+    c.append(h);
+    st.to.forEach((x,k)=>{const b=el("button",k?"":"go",name(x));b.onclick=()=>save(l,x);w.append(b)});
+    if(st.to.length)c.append(w);
+    if(st.back){const b=el("button","bk","Wrong? Move back to “"+name(st.back)+"”");b.onclick=()=>save(l,st.back);c.append(b)}
     return c});
   if(!r.length&&state==="loading")for(let i=0;i<4;i++)out.push(el("div","c k"));
   else if(!r.length&&state==="ok")out.push(el("div","empty",q?"No customer found.":"Nothing here. All done!"));
   if(state==="error"){const b=el("button","more","Could not load customers. Tap to try again");b.onclick=()=>load();out.unshift(b)}
   if(r.length>max){const b=el("button","more","Show more");b.onclick=()=>{max+=40;draw()};out.push(b)}
+  if(!q)out.unshift(el("p","hint",T.find(t=>t.key===tab).hint));
   $("m").replaceChildren(...out)}
-function open_(l){
-  $("dn").textContent=l.n;$("dp").textContent="What happened?";
-  $("do").replaceChildren(...C.map(c=>{const b=el("button","o");b.append(el("i","",c.icon));b.append(el("strong","",c.label));b.setAttribute("aria-current",l.s===c.status);b.onclick=()=>{$("d").close();if(l.s!==c.status)save(l,c.status)};return b}));
-  $("d").showModal()}
-function toast(x,undo){clearTimeout(timer);$("tx").textContent=x;$("tu").style.display=undo?"":"none";$("tu").onclick=undo;$("t").style.display="flex";timer=setTimeout(()=>$("t").style.display="none",undo?7000:5000)}
+function toast(x,undo){if(!x)return;clearTimeout(timer);$("tx").textContent=x;$("tu").style.display=undo?"":"none";$("tu").onclick=undo;$("t").style.display="flex";timer=setTimeout(()=>$("t").style.display="none",undo?7000:5000)}
 async function save(l,s,isUndo){
   if(l.busy)return;clearTimeout(l.go);const was=l.s;l.busy=1;l.s=s;draw();toast("Saving…");
-  try{const r=await fetch("/zohoupdate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:l.id,status:s})});if(r.status===401){location.reload();return}if(!r.ok)throw 0;const j=await r.json();
+  try{const r=await fetch("/zohoupdate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(isUndo?{id:l.id,undo:1}:{id:l.id,status:s})});if(r.status===401){location.reload();return}
+    if(r.status===409){const j=await r.json();l.s=j.status;l.busy=0;draw();toast(l.n+" was already changed to “"+name(j.status)+"”.");return}
+    if(!r.ok)throw 0;const j=await r.json();
     L.forEach(x=>{if(j.ids.includes(x.id))x.s=s});draw();
     clearTimeout(l.go);if(!isUndo&&(j.message==="free"||j.message==="paid"))l.go=setTimeout(()=>send(l,j.main),8000);
     toast(l.n+": "+(isUndo?"changed back":name(s)+" ✓"+(j.message==="free"?" Free WhatsApp message will go.":j.message==="paid"?" Paid WhatsApp message will go (about ₹1).":j.message==="nophone"?" No WhatsApp message: the phone number is not correct.":j.message==="waiting"?" No WhatsApp message: Meta has not approved it.":"")),isUndo?null:()=>save(l,was,1))}
   catch(e){l.s=was;draw();toast("Not saved. Check your internet and try again.")}
   l.busy=0}
-$("q").oninput=()=>{max=40;draw()};$("dx").onclick=()=>$("d").close();$("d").onclick=e=>{if(e.target===$("d"))$("d").close()};
+$("q").oninput=()=>{max=40;draw()};
 async function send(l,id){
   try{const r=await fetch("/zohoupdate",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({send:id})});
     const j=await r.json();if(j.sent)toast(l.n+": WhatsApp message sent ✓");setTimeout(sentList,20000)}catch(e){}}
