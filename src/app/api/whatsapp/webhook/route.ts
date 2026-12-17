@@ -257,7 +257,14 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
   const needsTeam = botFailed || (bot.alertTeam && EMAIL_INTENTS.includes(bot.intent));
   // "Yes, book again" is a new confirmation: emailed again once a day has passed.
   const emailWindow = bot.intent === "visit_again" || bot.intent === "call_again" ? CONFIRM_AGAIN_H : EMAIL_WINDOW_H;
-  if (needsTeam && !emailedWithin(noteTitles, Date.now(), emailWindow) && claimEmail(fromPhone, Date.now(), emailWindow)) {
+  // "Yes" after a visit, or after being not interested, is news for the team even if they were emailed this week:
+  // only the same tap within a day is ignored.
+  const isGo = bot.intent === "go_visit" || bot.intent === "go_call";
+  // needsTeam first: claimEmail() marks the customer as emailed, so it must not run for ordinary messages.
+  const maySend = needsTeam && (isGo
+    ? !emailedWithin((noteTitles || []).filter((t) => t.endsWith(`| ${bot.intent}`)), Date.now(), CONFIRM_AGAIN_H)
+    : !emailedWithin(noteTitles, Date.now(), emailWindow) && claimEmail(fromPhone, Date.now(), emailWindow));
+  if (maySend) {
     if (leadId) await addNoteToZohoLead(leadId, emailNoteTitle(bot.intent), `Team emailed: ${bot.summary}`).catch(() => false);
     await sendTeamLeadAlert({
       name: lead?.Full_Name || profileName,

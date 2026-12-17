@@ -19,15 +19,17 @@
  * This file only decides (no network). State = note titles on the customer's Zoho lead:
  *   'WhatsApp: "…"' / "Referral – ask …"   the customer wrote (the note's creation time is used)
  *   "Bot – team @<ISO> | <intent>"         a request was passed to the team
- *   "Bot – nudge @<ISO> | first|8h|evening|16h|offer|last"      one of these follow-ups was sent
+ *   "Bot – nudge @<ISO> | first|8h|evening|16h|offer|last|visit1-3|ni1-2|won"      one of these follow-ups was sent
  */
 import { LEAD_STATUS, NO_FOLLOWUP_STATUSES } from "@/lib/lead-status";
 import { emailedWithin } from "@/lib/lead-email";
 import { parseStep } from "@/lib/referral-flow";
 import { detectIntent, stateFromNotes, type Intent } from "@/lib/whatsapp-bot";
 
-export type NudgeKind = "first" | "8h" | "evening" | "16h" | "offer" | "last";
-const RANK: Record<NudgeKind, number> = { first: 1, "8h": 2, evening: 2, "16h": 3, offer: 4, last: 4 };
+export type NudgeKind = "first" | "8h" | "evening" | "16h" | "offer" | "last" | StatusKind;
+/** Messages that follow the status the team set on /zohoupdate (owner, 17 Dec 2026). */
+export type StatusKind = "visit1" | "visit2" | "visit3" | "ni1" | "ni2" | "won";
+const RANK: Record<NudgeKind, number> = { first: 1, "8h": 2, evening: 2, "16h": 3, offer: 4, last: 4, visit1: 0, visit2: 0, visit3: 0, ni1: 0, ni2: 0, won: 0 };
 /** What they were in the middle of, so the follow-up continues exactly there (owner's rule). */
 export type Topic = "visit" | "price" | "emi";
 export type Nudge = { kind: NudgeKind; topic?: Topic; customer?: boolean; referral?: { step: "ask name" | "ask phone"; friend?: string } };
@@ -55,7 +57,7 @@ const DAY_END = 23; // owner, 15 Dec 2026: evenings and nights are when most peo
 
 /** Requests where the customer was told "our team will call you": the team takes over, the bot stays quiet. */
 // Only these reach the team (email); after them the automatic follow-ups stay quiet.
-export const TEAM_INTENTS: Intent[] = ["visit_yes", "area", "call", "location", "visit_again", "call_again"];
+export const TEAM_INTENTS: Intent[] = ["visit_yes", "area", "call", "location", "visit_again", "call_again", "go_visit", "go_call"];
 
 export const teamNoteTitle = (intent: Intent) => `Bot – team @${new Date().toISOString()} | ${intent}`;
 export const nudgeNoteTitle = (kind: NudgeKind) => `Bot – nudge @${new Date().toISOString()} | ${kind}`;
@@ -92,6 +94,8 @@ const istHour = (t: number) => ((t + 5.5 * HOUR) % (24 * HOUR)) / HOUR;
 export function planNudge(recent: TimedNote[], allTitles: string[], status: string | null | undefined, now = Date.now()): Nudge | null {
   // Our customers (status "Won") get no sales messages, only the referral offer, once.
   const isCustomer = (status || "").trim() === LEAD_STATUS.WON;
+  const byStatus = statusNudge(recent, allTitles, status, now);
+  if (byStatus !== undefined) return byStatus;
   const nudge = nextNudge(recent, allTitles, isCustomer ? null : status, now);
   if (isCustomer) return nudge?.kind === "offer" ? { kind: "offer", customer: true } : null;
   // The team spoke to them and marked "Call later": the request is no longer waiting, so normal follow-ups go on.
@@ -100,6 +104,63 @@ export function planNudge(recent: TimedNote[], allTitles: string[], status: stri
   // Only a half-finished referral is still continued.
   const requested = emailedWithin(allTitles, now) || recent.some((n) => /^Website (Site Visit Booked|Lead:)/i.test(n.title));
   return nudge && requested && !nudge.referral ? null : nudge;
+}
+
+/** Only customers who write to us (and leads marked Won) after this moment: nobody from before is messaged. */
+export const STATUS_MESSAGES_FROM = Date.parse("2026-12-17T08:41:35Z");
+const SECOND_AFTER = 8 * HOUR;
+/** The team taps Undo within seconds; the thank-you waits a little so a wrong tap sends nothing. */
+const WON_AFTER = 10 * MIN;
+
+/**
+ * "Visit done" and "Not interested": three messages, one round per customer, ever. "Won": one thank-you with the
+ * referral offer. Free messages only (inside 24 hours of the customer's last message).
+ * undefined = this status has no messages of its own, use the normal rules.
+ */
+function statusNudge(recent: TimedNote[], allTitles: string[], status: string | null | undefined, now: number): Nudge | null | undefined {
+  const s = (status || "").trim();
+  const steps: NudgeKind[] | null =
+    s === LEAD_STATUS.VISIT_DONE ? ["visit1", "visit2", "visit3"] : s === LEAD_STATUS.NOT_INTERESTED ? ["ni1", "ni2", "offer"] : s === LEAD_STATUS.WON ? ["won"] : null;
+  const last = lastInboundAt(recent);
+  if (!steps || last === null) return undefined;
+  const sent = allTitles.flatMap((t) => {
+    const m = t.match(/^Bot – nudge @(\S+) \| (\S+)/);
+    const at = m ? Date.parse(m[1]) : NaN;
+    return m && Number.isFinite(at) ? [{ at, kind: m[2] as NudgeKind }] : [];
+  });
+  const marked = Math.max(0, ...recent.filter((n) => n.title === `Team update: ${s}`).map((n) => n.at));
+  const hour = istHour(now);
+  const blocked =
+    !windowOpen(last, now) ||
+    hour < DAY_START ||
+    hour >= DAY_END ||
+    allTitles.some((t) => /^WhatsApp: Opted out/i.test(t)) ||
+    sent.filter((x) => now - x.at < 24 * HOUR).length >= MAX_PER_DAY ||
+    sent.some((x) => now - x.at < GAP_BETWEEN);
+  const newest = recent.filter((n) => /^WhatsApp: "/.test(n.title)).sort((a, b) => b.at - a.at)[0];
+  const said = (newest && saidIn(newest.title)) || "";
+  const problem = detectIntent({ type: "text" }, said) === "support";
+
+  if (s === LEAD_STATUS.WON) {
+    if (sent.some((x) => x.kind === "won")) return null; // the thank-you already has the referral offer
+    if (marked < STATUS_MESSAGES_FROM) return undefined; // marked before this started
+    return blocked || problem || now - marked < WON_AFTER ? null : { kind: "won", customer: true };
+  }
+  if (last < STATUS_MESSAGES_FROM || blocked || problem) return null;
+  // They asked for a call or visit after the team set the status: the team has it.
+  if (recent.some((n) => /^Bot – team @/.test(n.title) && n.at > marked)) return null;
+  const had = steps.filter((k) => sent.some((x) => x.kind === k));
+  // Said no to one of these messages: stop.
+  if (had.length && /\b(no|not|nahi|nahin|nhi|mat)\b|नहीं|नही/i.test(said) && sent.some((x) => steps.includes(x.kind) && x.at < last)) return null;
+
+  const since = now - Math.max(last, marked);
+  const nextMorning = now + (24 - hour + DAY_START + 0.5) * HOUR;
+  const closing = now - last >= OFFER_AFTER || (hour >= DAY_END - 1.5 && nextMorning - last > WINDOW_END && since >= 6 * HOUR);
+  const step = closing && had.length ? 2 : since >= SECOND_AFTER && had.length ? 1 : since >= FIRST_AFTER_INTERESTED ? 0 : -1;
+  const kind = steps[step];
+  // Never an earlier message after a later one, and never the same one twice.
+  if (!kind || steps.slice(step).some((k) => sent.some((x) => x.kind === k))) return null;
+  return { kind };
 }
 
 function nextNudge(recent: TimedNote[], allTitles: string[], status: string | null | undefined, now: number): Nudge | null {
@@ -116,7 +177,7 @@ function nextNudge(recent: TimedNote[], allTitles: string[], status: string | nu
   if (recent.some((n) => /^Website (Site Visit Booked|Lead:)/i.test(n.title) && n.at > last)) return null;
 
   const sent = allTitles.flatMap((t) => {
-    const m = t.match(/^Bot – nudge @(\S+) \| (first|8h|evening|16h|offer|last)/);
+    const m = t.match(/^Bot – nudge @(\S+) \| (first|8h|evening|16h|offer|last|visit[123]|ni[12]|won)\b/);
     const at = m ? Date.parse(m[1]) : NaN;
     return m && Number.isFinite(at) ? [{ at, kind: m[2] as NudgeKind }] : [];
   });
