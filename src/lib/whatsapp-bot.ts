@@ -55,6 +55,8 @@ export type Intent =
   | "service"
   | "battery"
   | "support"
+  /** Tapped a button under the "enquiry closed" message (both mean: yes, keep it closed). */
+  | "close_ok"
   | "unknown";
 
 export const BOT_LANG_IDS = { en: "bot_lang_en", hi: "bot_lang_hi", hg: "bot_lang_hg" } as const;
@@ -160,6 +162,8 @@ export function detectIntent(msg: any, text: string): Intent {
       bot_call: "call",
       bot_office: "office",
       bot_lang: "change_lang",
+      bot_close_yes: "close_ok",
+      bot_close_no: "close_ok",
     };
     if (map[id]) return map[id];
   }
@@ -448,6 +452,7 @@ const T = {
     interested: (when: string) =>
       `Thank you for your interest! 🙏\n\n🏠 Shall we book a *FREE site visit and a call* for you?\nOur team will call you ${when} to fix a time, and our engineer will check your roof and bill – free of cost.\n\nTo confirm, tap *✅ Yes, book visit* below 👇`,
     thanks: "You're welcome! 🙏 Need anything else? Tap below 👇",
+    closeOk: "🙏 Okay, your enquiry is closed.\nWhenever you want to know about solar, just tap the button below.",
     optout: "✅ Done. You will not get offers from us on WhatsApp any more.\nIf you need us later, just send *Hi*.",
   },
   hi: {
@@ -506,6 +511,7 @@ const T = {
     interested: (when: string) =>
       `Thank you! 🙏\n\n🏠 क्या हम आपके लिए *फ्री साइट विज़िट और कॉल* बुक कर दें?\nहमारी टीम आपको ${when} कॉल करके समय तय करेगी, और इंजीनियर आपकी छत और बिल फ्री में चेक करेंगे।\n\nकन्फर्म करने के लिए नीचे *✅ हाँ, बुक करें* दबाएं 👇`,
     thanks: "आपका स्वागत है! 🙏 और कुछ जानना है? नीचे दबाएं 👇",
+    closeOk: "🙏 ठीक है, आपकी enquiry बंद कर दी है।\nजब भी सोलर के बारे में जानना हो, नीचे बटन दबाएं।",
     optout: "✅ ठीक है। अब आपको WhatsApp पर हमारे ऑफ़र नहीं भेजे जाएंगे।\nबाद में ज़रूरत हो तो बस *Hi* भेज दें।",
   },
   hg: {
@@ -564,6 +570,7 @@ const T = {
     interested: (when: string) =>
       `Thank you! 🙏\n\n🏠 Kya hum aapke liye *FREE site visit aur call* book kar dein?\nHumari team aapko ${when} call karke time fix karegi, aur engineer aapki chhat aur bill free mein check karenge.\n\nConfirm karne ke liye neeche *✅ Haan, book karein* dabayein 👇`,
     thanks: "Welcome! 🙏 Aur kuch jaanna hai? Neeche dabayein 👇",
+    closeOk: "🙏 Theek hai, aapki enquiry band kar di hai.\nJab bhi solar ke baare mein jaanna ho, neeche button dabayein.",
     optout: "✅ Theek hai. Ab aapko WhatsApp par hamare offers nahi bheje jayenge.\nBaad mein zaroorat ho toh bas *Hi* bhej dein.",
   },
 };
@@ -940,6 +947,11 @@ async function answer(phone: string, lang: Lang, intent: Intent, leadId: string 
       await sendWhatsappButtons(phone, t.support(when), [b.call, b.menu]);
       await toMainNumber(phone, leadId, "problem", base, when, "");
       return { ...base, alertTeam: false, summary: `has a PROBLEM with their solar: ${text.slice(0, 80)}` };
+    case "close_ok":
+      // Owner (18 Dec 2026): both buttons keep it closed. The tap opens the free 24 hours, so the "Not interested"
+      // follow-ups (src/lib/engage.ts) still go out after it.
+      await sendWhatsappButtons(phone, t.closeOk, [b.menu]);
+      return { ...base, alertTeam: false, summary: `confirmed the enquiry is closed ("${text.slice(0, 30)}")` };
     case "optout":
       await sendWhatsappText(phone, t.optout);
       return { ...base, alertTeam: false, summary: "opted out" };
@@ -1209,7 +1221,7 @@ const PAID: Partial<Record<StatusKind, { template: string; image: string; button
 /** Short UTILITY messages (no offer, no promotion): used only when WhatsApp blocks the marketing one. */
 const BACKUP: Partial<Record<StatusKind, { template: string; buttons: string[] }>> = {
   visit1: { template: "kailash_visit_complete_update", buttons: ["bot_menu", "bot_go_call"] },
-  ni1: { template: "kailash_enquiry_closed_update", buttons: ["bot_reopen", "Theek hai"] },
+  ni1: { template: "kailash_enquiry_closed_update", buttons: ["bot_close_yes", "bot_close_no"] }, // "Haan, band kar do" / "Nahi, abhi nahi"
   won: { template: "kailash_order_confirmed_update", buttons: ["bot_menu", "bot_call"] },
 };
 
