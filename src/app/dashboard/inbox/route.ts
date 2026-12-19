@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { addNoteToZohoLead, fetchLeadNotesFull, fetchRecentNotesFull, getZohoLead, hasZohoCredentials } from "@/lib/zoho";
 import { readEnv } from "@/lib/env";
 import { sendWhatsappText } from "@/lib/whatsapp";
-import { renderChat, renderList, summarize, TEAM_REPLY_TITLE, toLine } from "@/lib/inbox";
+import { chatLines, renderChat, renderList, summarize, TEAM_REPLY_TITLE } from "@/lib/inbox";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -46,7 +46,7 @@ const html = (body: string) =>
 async function chatPage(leadId: string, status?: { ok: boolean; text: string }) {
   const [lead, notes] = await Promise.all([getZohoLead(leadId), fetchLeadNotesFull(leadId)]);
   if (!lead) return new NextResponse("Chat not found", { status: 404 });
-  const lines = notes.map(toLine).filter((l): l is NonNullable<typeof l> => Boolean(l));
+  const lines = chatLines(notes);
   const lastCustomerAt = Math.max(0, ...lines.filter((l) => l.who === "customer").map((l) => l.at));
   return html(
     renderChat({ leadId, name: lead.Full_Name || "Customer", phone: String(lead.Phone || lead.Mobile || ""), lines, lastCustomerAt, status })
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
   const [lead, notes] = await Promise.all([getZohoLead(leadId), fetchLeadNotesFull(leadId)]);
   const phone = String(lead?.Phone || lead?.Mobile || "");
   if (!phone) return back("error=" + encodeURIComponent("no phone number on this lead"));
-  const lastCustomerAt = Math.max(0, ...notes.map(toLine).filter((l) => l?.who === "customer").map((l) => l!.at));
+  const lastCustomerAt = Math.max(0, ...chatLines(notes).filter((l) => l.who === "customer").map((l) => l.at));
   if (Date.now() - lastCustomerAt > 24 * 3600_000) {
     return back("error=" + encodeURIComponent("the 24-hour reply window is closed"));
   }

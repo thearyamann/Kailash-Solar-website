@@ -10,6 +10,7 @@ import { claimEmail, CONFIRM_AGAIN_H, EMAIL_INTENTS, EMAIL_WINDOW_H, emailedWith
 import { TEAM_INTENTS, teamNoteTitle } from "@/lib/engage";
 import { handleNotDelivered } from "@/lib/status-send";
 import { techAlert, whatsappProblem } from "@/lib/tech-alert";
+import { setOutboxLead, withOutbox } from "@/lib/outbox";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -138,6 +139,7 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
     try {
       lead = await findZohoLeadByPhone(fromPhone);
       leadId = lead?.id || null;
+      setOutboxLead(leadId);
 
       if (leadId) {
         noteTitles = await fetchLeadNoteTitles(leadId);
@@ -200,6 +202,7 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
           Description: `New inbound WhatsApp message received on ${nowStr}: "${text}".`,
         });
         isNewLead = true;
+        setOutboxLead(leadId);
         noteTitles = [];
         background.push(
           addTagsToZohoLead(leadId, ["Active Lead", "Hot Lead - Interested", "Inbound WhatsApp"]),
@@ -342,7 +345,10 @@ export async function POST(request: NextRequest) {
           continue;
         }
         try {
-          await handleIncomingMessage(msg, value.contacts || []);
+          // Everything the bot sends back is saved for the team inbox (src/lib/outbox.ts).
+          const handle = () => handleIncomingMessage(msg, value.contacts || []);
+          if (toWhatsappNumber(msg.from) === team) await handle();
+          else await withOutbox(String(msg.from || ""), null, handle);
         } catch (err) {
           console.error("[Webhook] Error handling message:", err);
           await techAlert("webhook", "A WhatsApp message from a customer could not be processed", "Please check the chat in the WhatsApp inbox on the dashboard.", String((err as any)?.message || err)).catch(() => false);

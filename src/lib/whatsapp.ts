@@ -5,6 +5,7 @@
  */
 import { readEnv, istNowString, toWhatsappNumber } from "@/lib/env";
 import { techAlert, whatsappProblem } from "@/lib/tech-alert";
+import { recordSent } from "@/lib/outbox";
 
 export type SendResult = { ok: boolean; messageId?: string; error?: string };
 
@@ -52,7 +53,11 @@ async function sendWhatsapp(to: string, payload: Record<string, any>): Promise<S
       });
       const data = await res.json().catch(() => ({}));
       const messageId = data?.messages?.[0]?.id;
-      if (res.ok && messageId) return { ok: true, messageId };
+      if (res.ok && messageId) {
+        // A copy for the team inbox (only kept while a customer's chat is being handled, see src/lib/outbox.ts).
+        recordSent(recipient, payload);
+        return { ok: true, messageId };
+      }
       code = typeof data?.error?.code === "number" ? data.error.code : undefined;
       error = data?.error?.message || `Meta API error (${res.status})`;
       // Meta refused it for a short reason (busy, too fast), so it was certainly not sent: safe to try again.

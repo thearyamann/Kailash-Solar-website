@@ -3,6 +3,7 @@ import { istNowString, toWhatsappNumber } from "@/lib/env";
 import { teamWhatsappNumber } from "@/lib/whatsapp";
 import { paidReady, sendBackup, sendNudge, sendPaid, stateFromNotes } from "@/lib/whatsapp-bot";
 import { addNoteToZohoLead, fetchLeadNotesFull, getZohoLead } from "@/lib/zoho";
+import { withOutbox } from "@/lib/outbox";
 
 /** Sends one paid message. Noted before sending, so it can never go out twice; a refusal is noted as "not sent". */
 export async function sendPaidNoted(leadId: string, phone: string, kind: StatusKind): Promise<{ ok: boolean; error?: string }> {
@@ -10,7 +11,7 @@ export async function sendPaidNoted(leadId: string, phone: string, kind: StatusK
   if (!(await addNoteToZohoLead(leadId, nudgeNoteTitle(kind, iso), `PAID WhatsApp message (${kind}) on ${istNowString()}: the free 24 hours were closed.`))) {
     return { ok: false, error: "Zoho did not save the note" };
   }
-  const sent = await sendPaid(phone, kind, `paid|${leadId}|${kind}|${iso}`);
+  const sent = await withOutbox(phone, leadId, () => sendPaid(phone, kind, `paid|${leadId}|${kind}|${iso}`));
   if (!sent.ok) await addNoteToZohoLead(leadId, notSentTitle(kind, iso), `WhatsApp refused the message: ${sent.error}`).catch(() => false);
   return sent;
 }
@@ -21,7 +22,9 @@ export async function sendFreeNoted(leadId: string, phone: string, titles: strin
   if (!(await addNoteToZohoLead(leadId, nudgeNoteTitle(nudge.kind, iso), `Free automatic follow-up (${nudge.kind}) on ${istNowString()}.`))) {
     return { ok: false, error: "Zoho did not save the note" };
   }
-  const sent = await sendNudge(phone, stateFromNotes(titles).lang || "hg", nudge, `free|${leadId}|${nudge.kind}|${iso}`, !failedBefore(titles, nudge.kind));
+  const sent = await withOutbox(phone, leadId, () =>
+    sendNudge(phone, stateFromNotes(titles).lang || "hg", nudge, `free|${leadId}|${nudge.kind}|${iso}`, !failedBefore(titles, nudge.kind))
+  );
   if (!sent.ok) await addNoteToZohoLead(leadId, notSentTitle(nudge.kind, iso), `WhatsApp refused the message: ${sent.error}`).catch(() => false);
   return sent;
 }

@@ -1,4 +1,5 @@
 import type { FullNote } from "@/lib/zoho";
+import { OUTBOX_TITLE, parseOutbox } from "@/lib/outbox";
 
 /**
  * Team inbox (GET/POST /dashboard/inbox): WhatsApp chats of the bot number, read from the Zoho notes the
@@ -16,8 +17,11 @@ const DAY = 24 * 3600_000;
 export const esc = (v: unknown) =>
   String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
-/** A customer message, an automatic bot step, or a reply typed by the team. */
-export type ChatLine = { at: number; who: "customer" | "team" | "bot"; text: string };
+/**
+ * A customer message, a message the bot sent ("auto"), a reply typed by the team, or a small event line ("bot":
+ * team emailed, follow-up sent …).
+ */
+export type ChatLine = { at: number; who: "customer" | "auto" | "team" | "bot"; text: string };
 
 const isCustomer = (title: string) => /^WhatsApp: (?!Opted out)/i.test(title);
 
@@ -29,8 +33,17 @@ function customerText(n: FullNote): string {
 
 export const TEAM_REPLY_TITLE = (iso: string) => `Bot – team @${iso} | reply`;
 
-/** One note → one chat line (or null for notes the team doesn't need to see). */
-export function toLine(n: FullNote): ChatLine | null {
+/** One note → its chat lines (none for notes the team doesn't need to see). */
+export function toLines(n: FullNote): ChatLine[] {
+  if (OUTBOX_TITLE.test(n.title)) return parseOutbox(n.content, n.at).map((m) => ({ at: m.at, who: "auto" as const, text: m.text }));
+  const one = toLine(n);
+  return one ? [one] : [];
+}
+
+/** All chat lines of these notes, oldest first. */
+export const chatLines = (notes: FullNote[]): ChatLine[] => notes.flatMap(toLines).sort((a, b) => a.at - b.at);
+
+function toLine(n: FullNote): ChatLine | null {
   if (isCustomer(n.title)) return { at: n.at, who: "customer", text: customerText(n) };
   if (/^Bot – team @\S+ \| reply$/.test(n.title)) return { at: n.at, who: "team", text: n.content.replace(/^Team reply:\s*/, "") };
   if (/^WhatsApp: Opted out/.test(n.title)) return { at: n.at, who: "bot", text: "Customer asked to stop messages" };
@@ -46,9 +59,7 @@ export type ChatSummary = { leadId: string; name: string; last: ChatLine; lastCu
 /** Chats that had a customer message in the period, newest activity first. */
 export function summarize(notes: FullNote[]): ChatSummary[] {
   const by = new Map<string, ChatSummary>();
-  for (const n of notes) {
-    const line = toLine(n);
-    if (!line) continue;
+  for (const n of notes) for (const line of toLines(n)) {
     const cur = by.get(n.leadId);
     const lastCustomerAt = Math.max(cur?.lastCustomerAt || 0, line.who === "customer" ? line.at : 0);
     const last = !cur || line.at > cur.last.at ? line : cur.last;
@@ -83,6 +94,7 @@ h1{font-family:Montserrat,Inter,Arial,sans-serif;font-size:22px;margin:4px 0 14p
 .name{font-weight:700;font-size:16px}.muted{color:${MUTED};font-size:13px}
 .msg{max-width:85%;padding:10px 12px;border-radius:14px;margin:6px 0;font-size:15px;line-height:1.45;white-space:pre-wrap;word-wrap:break-word}
 .c{background:#fff;border:1px solid ${LINE}}.t{background:${NAVY};color:#fff;margin-left:auto}
+.a{background:#E8EEF7;color:${INK};margin-left:auto}.who{font-size:11px;font-weight:700;opacity:.75;margin-bottom:3px}
 .b{background:transparent;color:${MUTED};font-size:12px;text-align:center;max-width:100%;padding:2px}
 textarea{width:100%;min-height:110px;padding:12px;border:1px solid ${LINE};border-radius:12px;font:inherit;font-size:15px;background:#fff}
 button{background:${NAVY};color:#fff;border:0;border-radius:12px;padding:13px 22px;font-weight:600;font-size:15px;cursor:pointer}
@@ -96,7 +108,7 @@ export function renderList(chats: ChatSummary[], now = Date.now()): string {
         .map(
           (c) => `<a class="row" href="/dashboard/inbox?lead=${encodeURIComponent(c.leadId)}">
   <div style="display:flex;justify-content:space-between;gap:8px"><span class="name">${esc(c.name)}</span><span class="muted">${esc(time(c.last.at))}</span></div>
-  <div class="muted" style="margin:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.last.who === "team" ? "You: " : c.last.who === "bot" ? "· " : ""}${esc(c.last.text.slice(0, 90))}</div>
+  <div class="muted" style="margin:3px 0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${c.last.who === "team" ? "Team: " : c.last.who === "auto" ? "Bot: " : c.last.who === "bot" ? "· " : ""}${esc(c.last.text.slice(0, 90))}</div>
   <div style="font-size:12px">${windowBadge(windowLeft(c.lastCustomerAt, now))}</div></a>`
         )
         .join("")
@@ -123,7 +135,7 @@ export function renderChat(opts: {
     .map((l) =>
       l.who === "bot"
         ? `<div class="msg b">${esc(l.text)} · ${esc(time(l.at))}</div>`
-        : `<div class="msg ${l.who === "team" ? "t" : "c"}">${esc(l.text)}<div style="font-size:11px;opacity:.7;margin-top:4px">${esc(time(l.at))}</div></div>`
+        : `<div class="msg ${l.who === "team" ? "t" : l.who === "auto" ? "a" : "c"}"><div class="who">${l.who === "team" ? "Team" : l.who === "auto" ? "Bot" : esc(opts.name)}</div>${esc(l.text)}<div style="font-size:11px;opacity:.7;margin-top:4px">${esc(time(l.at))}</div></div>`
     )
     .join("");
   const status = opts.status
