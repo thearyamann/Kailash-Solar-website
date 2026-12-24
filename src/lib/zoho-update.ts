@@ -43,7 +43,7 @@ export const mayMove = (from: string, to: string) => {
 
 /** A comment typed on the team page ("what did the customer say?"), kept as a Zoho note. */
 export const COMMENT_TITLE = /^Team comment @/;
-export const commentTitle = () => `Team comment @${new Date().toISOString()}`;
+export const commentTitle = (by = "") => `Team comment @${new Date().toISOString()}${by ? ` | ${by}` : ""}`;
 
 /** Every status Zoho knows. */
 export const ALL_STATUSES: string[] = Object.values(LEAD_STATUS);
@@ -121,7 +121,7 @@ const svg = (d: string) => `<svg viewBox="0 0 24 24" width="24" height="24" fill
  * The page itself, without customers: it opens at once and then loads them. One customer is open at a time, with one
  * question and big buttons; after the answer the next one opens by itself.
  */
-export function renderUpdatePage(): string {
+export function renderUpdatePage(name = ""): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#133B76">
 ${APP_TAGS}<title>Customers – Kailash Solar</title>
@@ -173,10 +173,10 @@ nav button[aria-current=true]{color:#133B76}nav button[aria-current=true] svg{st
 .cl{margin-top:10px;font-size:15px;line-height:1.4}.cl div{padding:8px 0;border-bottom:1px solid #EEF2F8;white-space:pre-wrap;overflow-wrap:anywhere}.cl small{display:block;color:#5B6B85;font-size:13px}
 </style></head><body>
 <header><div class="in"><input id="q" type="search" placeholder="Search name or phone" aria-label="Search name or phone" autocomplete="off"></div></header>
-<div id="s"><main class="in"><div class="seg" id="g"></div><div id="m"></div></main></div>
+<div id="s"><main class="in">${name ? "" : `<div class="c" id="nm" style="padding:16px;margin-top:16px"><label for="nmi" style="display:block;font-weight:700;margin-bottom:8px">Your name (one time)</label><input id="nmi" autocomplete="name" placeholder="e.g. Ritik" style="border:1px solid #B9C8DF"><button class="g" id="nms" style="margin-top:10px">Save my name</button></div>`}<div class="seg" id="g"></div><div id="m"></div></main></div>
 <nav aria-label="Lists"><div id="t" role="status"><span id="tx"></span><button id="tu">Undo</button></div><div class="in" id="n"></div></nav>
 <script>
-let M={},C={},K={},D={};const L=[],N=${json(NEXT)},W=${json(LABEL)},T=${json(TABS)},I=${json({ call: svg(ICON.call), visit: svg(ICON.visit), closed: svg(ICON.closed) })};
+let M={},C={},K={},D={},ME=${json(name)};const L=[],N=${json(NEXT)},W=${json(LABEL)},T=${json(TABS)},I=${json({ call: svg(ICON.call), visit: svg(ICON.visit), closed: svg(ICON.closed) })};
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const name=s=>W[s]||s,step=s=>N[s]||N.New;
 let tab=0,sub=[0,0,0],on=null,max=30,timer,state="loading";
@@ -200,7 +200,7 @@ function card(l,q){
   if(st.back){const b=el("button","bk","Wrong? Move back to “"+name(st.back)+"”");b.onclick=()=>save(l,st.back);a.append(b)}
   a.append(comments(l));c.append(a);return c}
 const when=t=>new Date(t).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
-function showC(id,list){const c=K[id];list.replaceChildren(...(Array.isArray(c)?c:[]).map(x=>{const d=el("div","",x.t);d.prepend(el("small","",when(x.at)));return d}))}
+function showC(id,list){const c=K[id];list.replaceChildren(...(Array.isArray(c)?c:[]).map(x=>{const d=el("div","",x.t);d.prepend(el("small","",when(x.at)+(x.by?" · "+x.by:"")));return d}))}
 function comments(l){
   const box=el("div","cm"),lb=el("label","","Add a comment"),ta=el("textarea"),sv=el("button","sv","Save comment"),list=el("div","cl");
   ta.id="c"+l.id;lb.htmlFor=ta.id;list.id="cl"+l.id;ta.placeholder="What did the customer say?";ta.value=D[l.id]||"";sv.disabled=!ta.value.trim();
@@ -212,7 +212,7 @@ async function comment(l,ta,sv,list){
   const t=ta.value.trim();if(!t)return;sv.disabled=true;sv.textContent="Saving…";
   try{const r=await fetch("/zohoupdate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:l.id,comment:t})});if(r.status===401){location.reload();return}
     if(!r.ok)throw 0;const j=await r.json();
-    K[l.id]=[{at:j.at,t},...(Array.isArray(K[l.id])?K[l.id]:[])];D[l.id]="";ta.value="";showC(l.id,list);toast(l.n+": comment saved ✓")}
+    K[l.id]=[{at:j.at,t,by:ME},...(Array.isArray(K[l.id])?K[l.id]:[])];D[l.id]="";ta.value="";showC(l.id,list);toast(l.n+": comment saved ✓")}
   catch(e){toast("Comment not saved. Check your internet and try again.")}
   sv.textContent="Save comment";sv.disabled=!ta.value.trim()}
 function rows(){const q=$("q").value.trim().toLowerCase(),d=q.replace(/\\D/g,"");
@@ -258,12 +258,13 @@ async function load(){
     state="ok"}catch(e){state="error"}
   draw()}
 $("q").oninput=()=>{max=30;const r=rows();if(r[0])on=r[1].length===1?r[1][0].id:null;else first();draw()};
+if($("nms"))$("nms").onclick=async()=>{const v=$("nmi").value.trim();if(!v)return $("nmi").focus();try{const r=await fetch("/zohoupdate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({name:v})});if(!r.ok)throw 0;ME=(await r.json()).name;$("nm").remove();toast("Thank you, "+ME+" ✓")}catch(e){toast("Not saved. Try again.")}};
 load().then(sentList);
 </script></body></html>`;
 }
 
 /** `error` is one of our own fixed texts. */
-export function renderLoginPage(error = ""): string {
+export function renderLoginPage(error = "", name = ""): string {
   return `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="theme-color" content="#EEF3FA">
 ${APP_TAGS}<title>Log in – Kailash Solar</title>
@@ -276,7 +277,8 @@ input[aria-invalid=true]{border:2px solid #C2410C}.e{margin:10px 0 0;padding:12p
 button{font:inherit;font-weight:700;cursor:pointer;border:0}.s{position:absolute;right:5px;top:5px;height:44px;padding:0 12px;background:none;color:#133B76;font-size:15px}
 .g{width:100%;height:54px;margin-top:18px;border-radius:14px;background:#133B76;color:#fff;font-size:17px}.g:disabled{opacity:.6}
 </style></head><body><form method="post" action="/zohoupdate" id="l"><h1>Update customers</h1><p>Kailash Solar team</p>
-<label for="p">Password</label><div class="f"><input id="p" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" autofocus${error ? ' aria-invalid="true" aria-describedby="e"' : ""}><button type="button" class="s" id="s">Show</button></div>
+<label for="n">Your name</label><input id="n" name="name" autocomplete="name" autocapitalize="words" style="padding:0 16px;margin-bottom:14px" value="${name.replace(/[&"<>]/g, "")}" required autofocus>
+<label for="p">Password</label><div class="f"><input id="p" name="password" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false"${error ? ' aria-invalid="true" aria-describedby="e"' : ""}><button type="button" class="s" id="s">Show</button></div>
 ${error ? `<div class="e" id="e" role="alert">${error}</div>` : ""}<button class="g" id="g">Log in</button></form>
 <script>const p=document.getElementById("p"),s=document.getElementById("s"),g=document.getElementById("g");s.onclick=()=>{const h=p.type==="password";p.type=h?"text":"password";s.textContent=h?"Hide":"Show";p.focus()};document.getElementById("l").onsubmit=()=>{g.disabled=true;g.textContent="Checking…"};addEventListener("pageshow",()=>{g.disabled=false;g.textContent="Log in"})</script></body></html>`;
 }

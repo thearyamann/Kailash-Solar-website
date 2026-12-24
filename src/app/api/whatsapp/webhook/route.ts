@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
-import { addNoteToZohoLead, addTagsToZohoLead, createZohoLead, fetchLeadNoteTitles, findZohoLeadByPhone, hasZohoCredentials } from "@/lib/zoho";
+import { addNoteToZohoLead, addTagsToZohoLead, createZohoLeadOnce, fetchLeadNoteTitles, findZohoLeadByPhone, hasZohoCredentials } from "@/lib/zoho";
 import { failedConfirmationName, sendLeadConfirmationBackup, sendTeamLeadAlert, showTyping, teamWhatsappNumber } from "@/lib/whatsapp";
 import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendTeamReminderList } from "@/lib/team-reminders";
@@ -194,7 +194,7 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
         }
       } else {
         // Unknown number: automatically create a new Lead in Zoho CRM
-        leadId = await createZohoLead({
+        const made = await createZohoLeadOnce({
           Last_Name: profileName,
           Full_Name: profileName,
           Phone: `+${fromPhone}`,
@@ -202,7 +202,9 @@ async function handleIncomingMessage(msg: any, contacts: any[]) {
           Lead_Status: "New",
           Description: `New inbound WhatsApp message received on ${nowStr}: "${text}".`,
         });
-        isNewLead = true;
+        leadId = made.id;
+        // Another message of the same person a second earlier already saved them: not new.
+        isNewLead = made.created;
         setOutboxLead(leadId);
         noteTitles = [];
         background.push(

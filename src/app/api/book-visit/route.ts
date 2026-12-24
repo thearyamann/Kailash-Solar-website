@@ -4,7 +4,7 @@ import {
   addNoteToZohoLead,
   fetchLeadNoteTitles,
   addTagsToZohoLead,
-  createZohoLead,
+  createZohoLeadOnce,
   findZohoLeadByPhone,
   hasZohoCredentials,
   updateZohoLead,
@@ -172,7 +172,7 @@ export async function POST(request: NextRequest) {
         leadId = existingLead?.id;
 
         if (!leadId) {
-          leadId = await createZohoLead({
+          const made = await createZohoLeadOnce({
             Last_Name: name,
             Full_Name: name,
             Phone: `+${waPhone}`,
@@ -184,9 +184,11 @@ export async function POST(request: NextRequest) {
             Rating: monthlyBillLabel(monthlyBill), // Zoho "Monthly Bill"
             Description: `Came from: ${attribution?.channel || "Unknown"}\n${source.label} submitted on ${nowStr}.\n${details.join("\n")}`,
           });
-          isNewLead = true;
-          console.log(`✓ Created new lead in Zoho CRM for ${name} (ID: ${leadId})`);
-        } else {
+          leadId = made.id;
+          isNewLead = made.created;
+          console.log(`✓ ${made.created ? "Created new" : "Same person saved a moment ago, using"} lead in Zoho CRM for ${name} (ID: ${leadId})`);
+        }
+        if (!isNewLead) {
           console.log(`✓ Found existing lead in Zoho CRM for ${name} (ID: ${leadId})`);
           // One email per person (owner's rule): already emailed today → this form is saved in Zoho only.
           if (emailedWithin(await fetchLeadNoteTitles(leadId))) alreadyEmailed = true;

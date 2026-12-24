@@ -188,8 +188,63 @@ export async function getZohoLead(leadId: string): Promise<any | null> {
   }
 }
 
-/** Creates a Lead and returns its Zoho ID (throws if Zoho rejects it). */
+/**
+ * Creates a Lead and returns its Zoho ID (throws if Zoho rejects it). Never saves one phone number twice (owner,
+ * 24 Dec 2026): see createZohoLeadOnce.
+ */
 export async function createZohoLead(fields: Record<string, any>): Promise<string> {
+  return (await createZohoLeadOnce(fields)).id;
+}
+
+const last10 = (v: unknown) => String(v || "").replace(/\D/g, "").slice(-10);
+const creating = new Map<string, Promise<{ id: string; created: boolean }>>();
+
+/** Leads with this phone among the newest ones (the newest list is up to date at once; Zoho's search is minutes late). */
+async function newestWithPhone(phone: string): Promise<any[]> {
+  const data = await zohoRequest(`Leads?fields=Phone,Mobile,Created_Time&per_page=100&sort_by=Created_Time&sort_order=desc`);
+  return (data?.data || []).filter((l: any) => [l.Phone, l.Mobile].some((v) => last10(v) === phone));
+}
+
+/** The record that stays when the same phone was saved twice at the same moment: the older one (then the lower ID). */
+const firstOf = (leads: any[]) =>
+  [...leads].sort((a, b) => Date.parse(a.Created_Time) - Date.parse(b.Created_Time) || (BigInt(a.id) < BigInt(b.id) ? -1 : 1))[0];
+
+/**
+ * Creates a lead unless this phone is already saved. Two messages of one customer a second apart (the "JK" case of
+ * 22 Dec 2026) are handled at the same moment: on one server the second waits for the first; on two servers both
+ * check again right after saving, and the newer record is removed (or, if Zoho refuses, closed as a duplicate), so
+ * only one stays. created = false: an existing lead's ID was returned.
+ */
+export async function createZohoLeadOnce(fields: Record<string, any>): Promise<{ id: string; created: boolean }> {
+  const phone = last10(fields.Phone || fields.Mobile);
+  if (phone.length !== 10) return { id: await insertLead(fields), created: true };
+  const running = creating.get(phone);
+  if (running) return { id: (await running).id, created: false };
+  const work = (async () => {
+    const before = await newestWithPhone(phone).catch(() => []);
+    if (before.length) return { id: String(firstOf(before).id), created: false };
+    const id = await insertLead(fields);
+    const after = await newestWithPhone(phone).catch(() => []);
+    const keep = after.length > 1 ? String(firstOf(after).id) : id;
+    if (keep === id) return { id, created: true };
+    // Another server saved the same person a moment earlier: ours goes.
+    const removed = await zohoRequest(`Leads?ids=${id}`, { method: "DELETE" }).then((d) => d?.data?.[0]?.code === "SUCCESS").catch(() => false);
+    if (!removed) {
+      await updateZohoLead(id, { Lead_Status: "Junk / Fake" });
+      await addNoteToZohoLead(id, "Duplicate", `Same phone as lead ${keep}, saved at the same moment. Use that lead.`);
+    }
+    console.log(`[Zoho] same phone saved twice at once: kept ${keep}, ${removed ? "removed" : "closed"} ${id}`);
+    return { id: keep, created: false };
+  })();
+  creating.set(phone, work);
+  try {
+    return await work;
+  } finally {
+    creating.delete(phone);
+  }
+}
+
+async function insertLead(fields: Record<string, any>): Promise<string> {
   const data = await zohoRequest("Leads", {
     method: "POST",
     body: JSON.stringify({ data: [fields] }),
