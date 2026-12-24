@@ -40,6 +40,10 @@ export const mayMove = (from: string, to: string) => {
   return step.to.includes(to) || step.back === to;
 };
 
+/** A comment typed on the team page ("what did the customer say?"), kept as a Zoho note. */
+export const COMMENT_TITLE = /^Team comment @/;
+export const commentTitle = () => `Team comment @${new Date().toISOString()}`;
+
 /** Every status Zoho knows. */
 export const ALL_STATUSES: string[] = Object.values(LEAD_STATUS);
 
@@ -158,12 +162,20 @@ nav .in{display:flex;padding:0 8px}nav button{flex:1;height:66px;border:0;backgr
 nav button[aria-current=true]{color:#133B76}nav button[aria-current=true] svg{stroke-width:2.4}
 #t{position:absolute;left:16px;right:16px;bottom:calc(100% + 12px);max-width:528px;margin:0 auto;background:#16233B;color:#fff;border-radius:14px;padding:6px 6px 6px 16px;min-height:54px;display:none;align-items:center;justify-content:space-between;gap:12px;font-size:15px;line-height:1.3;z-index:4}
 #t button{flex:none;width:auto;display:block;height:42px;font-size:15px;padding:0 18px;border:0;border-radius:10px;background:#FFC20E;color:#133B76;font-weight:700}
+.cp{display:inline-block;font-size:13px;font-weight:600;border-radius:7px;padding:3px 8px;margin-top:6px;background:#E7F6EC;color:#166534}.cp.no{background:#FFF1E8;color:#9A3412}
+.cm{margin-top:20px;border-top:1px solid #DCE5F2;padding-top:14px}
+.cm label{display:block;font-size:15px;font-weight:700;margin-bottom:8px}
+.cm textarea{display:block;width:100%;min-height:76px;border:1px solid #B9C8DF;border-radius:12px;padding:10px 12px;font:inherit;font-size:16px;color:inherit;resize:vertical;outline:0}
+.cm textarea:focus{border:2px solid #133B76}
+.cm .sv{width:100%;height:48px;margin-top:8px;border:1px solid #133B76;border-radius:12px;background:#fff;color:#133B76;font-size:16px;font-weight:700}
+.cm .sv:disabled{opacity:.5}
+.cl{margin-top:10px;font-size:15px;line-height:1.4}.cl div{padding:8px 0;border-bottom:1px solid #EEF2F8;white-space:pre-wrap;overflow-wrap:anywhere}.cl small{display:block;color:#5B6B85;font-size:13px}
 </style></head><body>
 <header><div class="in"><input id="q" type="search" placeholder="Search name or phone" aria-label="Search name or phone" autocomplete="off"></div></header>
 <div id="s"><main class="in"><div class="seg" id="g"></div><div id="m"></div></main></div>
 <nav aria-label="Lists"><div id="t" role="status"><span id="tx"></span><button id="tu">Undo</button></div><div class="in" id="n"></div></nav>
 <script>
-let M={};const L=[],N=${json(NEXT)},W=${json(LABEL)},T=${json(TABS)},I=${json({ call: svg(ICON.call), visit: svg(ICON.visit), closed: svg(ICON.closed) })};
+let M={},C={},K={},D={};const L=[],N=${json(NEXT)},W=${json(LABEL)},T=${json(TABS)},I=${json({ call: svg(ICON.call), visit: svg(ICON.visit), closed: svg(ICON.closed) })};
 const $=i=>document.getElementById(i),el=(t,c,x)=>{const e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e};
 const name=s=>W[s]||s,step=s=>N[s]||N.New;
 let tab=0,sub=[0,0,0],on=null,max=30,timer,state="loading";
@@ -174,6 +186,7 @@ function card(l,q){
   w.append(el("div","nm",l.n),el("div","mt",(open?[l.p.slice(0,5)+" "+l.p.slice(5),l.d]:[l.d,l.b&&"Bill "+l.b]).filter(Boolean).join(" · ")));
   if(open&&l.b)w.append(el("div","mt","Bill "+l.b));
   if(open&&M[l.id]==="sent")w.append(el("div","mt","WhatsApp message sent ✓"));
+  if(C[l.id]){const x=C[l.id],d=el("div");d.append(el("span","cp"+(/^Not/.test(x)?" no":""),"Campaign: "+x+(x==="Read"?" ✓✓":x==="Delivered"?" ✓":"")));w.append(d)}
   if(q)w.append(el("span","st",name(l.s)));
   w.setAttribute("aria-expanded",open);w.onclick=()=>{on=open?null:l.id;draw()};h.append(w);c.append(h);
   const tel=l.p.length===10&&"tel:+91"+l.p;
@@ -184,10 +197,27 @@ function card(l,q){
   const bt=(x,k)=>{const b=el("button",k,name(x));b.onclick=()=>save(l,x);return b};
   if(st.to.length){a.append(bt(st.to[0],"g"));if(st.to.length>1){const t=el("div","two");st.to.slice(1).forEach(x=>t.append(bt(x,"")));a.append(t)}}
   if(st.back){const b=el("button","bk","Wrong? Move back to “"+name(st.back)+"”");b.onclick=()=>save(l,st.back);a.append(b)}
-  c.append(a);return c}
+  a.append(comments(l));c.append(a);return c}
+const when=t=>new Date(t).toLocaleString("en-IN",{timeZone:"Asia/Kolkata",day:"numeric",month:"short",hour:"numeric",minute:"2-digit"});
+function showC(id,list){const c=K[id];list.replaceChildren(...(Array.isArray(c)?c:[]).map(x=>{const d=el("div","",x.t);d.prepend(el("small","",when(x.at)));return d}))}
+function comments(l){
+  const box=el("div","cm"),lb=el("label","","Add a comment"),ta=el("textarea"),sv=el("button","sv","Save comment"),list=el("div","cl");
+  ta.id="c"+l.id;lb.htmlFor=ta.id;list.id="cl"+l.id;ta.placeholder="What did the customer say?";ta.value=D[l.id]||"";sv.disabled=!ta.value.trim();
+  ta.oninput=()=>{D[l.id]=ta.value;sv.disabled=!ta.value.trim()};sv.onclick=()=>comment(l,ta,sv,list);
+  box.append(lb,ta,sv,list);showC(l.id,list);
+  if(!K[l.id]){K[l.id]="loading";fetch("/zohoupdate?notes="+l.id).then(r=>r.ok?r.json():null).then(j=>{if(j)K[l.id]=j.comments;else if(!Array.isArray(K[l.id]))K[l.id]=null;const x=$("cl"+l.id);if(x)showC(l.id,x)}).catch(()=>{if(!Array.isArray(K[l.id]))K[l.id]=null})}
+  return box}
+async function comment(l,ta,sv,list){
+  const t=ta.value.trim();if(!t)return;sv.disabled=true;sv.textContent="Saving…";
+  try{const r=await fetch("/zohoupdate",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:l.id,comment:t})});if(r.status===401){location.reload();return}
+    if(!r.ok)throw 0;const j=await r.json();
+    K[l.id]=[{at:j.at,t},...(Array.isArray(K[l.id])?K[l.id]:[])];D[l.id]="";ta.value="";showC(l.id,list);toast(l.n+": comment saved ✓")}
+  catch(e){toast("Comment not saved. Check your internet and try again.")}
+  sv.textContent="Save comment";sv.disabled=!ta.value.trim()}
 function rows(){const q=$("q").value.trim().toLowerCase(),d=q.replace(/\\D/g,"");
   return [q,L.filter(l=>q?l.n.toLowerCase().includes(q)||(d.length>2&&l.p.includes(d.slice(-10))):cur().statuses.includes(l.s))]}
 function draw(){
+  const fa=document.activeElement,fid=fa&&fa.tagName==="TEXTAREA"?fa.id:null;
   const [q,r]=rows();
   $("n").replaceChildren(...T.map((t,i)=>{const b=el("button");b.innerHTML=I[t.key];b.append(el("span","",t.label));b.setAttribute("aria-current",!q&&i===tab);b.onclick=()=>{tab=i;max=30;$("q").value="";first();draw();$("s").scrollTop=0};return b}));
   $("g").style.display=q?"none":"";
@@ -198,7 +228,8 @@ function draw(){
   else if(!r.length&&state==="ok")out.push(el("div","empty",q?"No customer found.":"Nobody here. All done! 🎉"));
   if(state==="error"){const b=el("button","more","Could not load customers. Tap to try again");b.onclick=()=>load();out.unshift(b)}
   if(r.length>max){const b=el("button","more","Show more");b.onclick=()=>{max+=30;draw()};out.push(b)}
-  $("m").replaceChildren(...out)}
+  $("m").replaceChildren(...out);
+  if(fid){const x=$(fid);if(x){x.focus();x.setSelectionRange(x.value.length,x.value.length)}}}
 const first=()=>{const r=rows()[1];on=r.length?r[0].id:null};
 function toast(x,undo){if(!x)return;clearTimeout(timer);$("tx").textContent=x;$("tu").style.display=undo?"":"none";$("tu").onclick=undo;$("t").style.display="flex";timer=setTimeout(()=>$("t").style.display="none",undo?7000:5000)}
 async function save(l,s,isUndo){
@@ -216,7 +247,7 @@ async function save(l,s,isUndo){
 async function send(l,id){
   try{const r=await fetch("/zohoupdate",{method:"POST",keepalive:true,headers:{"Content-Type":"application/json"},body:JSON.stringify({send:id})});
     const j=await r.json();if(j.sent)toast(l.n+": WhatsApp message sent ✓");setTimeout(sentList,20000)}catch(e){}}
-async function sentList(){try{const r=await fetch("/zohoupdate?sent=1");if(r.ok){M=await r.json();draw()}}catch(e){}}
+async function sentList(){try{const r=await fetch("/zohoupdate?sent=1");if(r.ok){const j=await r.json();M=j.s||{};C=j.c||{};draw()}}catch(e){}}
 async function load(){
   state="loading";draw();
   try{for(let p=1;p<=10;p++){

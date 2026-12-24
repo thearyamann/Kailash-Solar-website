@@ -6,7 +6,8 @@ import { istNowString, readEnv, toWhatsappNumber } from "@/lib/env";
 import { sendRightAfterTap } from "@/lib/status-send";
 import { paidReady } from "@/lib/whatsapp-bot";
 import { LEAD_STATUS } from "@/lib/lead-status";
-import { ALL_STATUSES, MANIFEST, mayMove, renderLoginPage, renderUpdatePage, toRow, UPDATE_FIELDS } from "@/lib/zoho-update";
+import { ALL_STATUSES, COMMENT_TITLE, commentTitle, MANIFEST, mayMove, renderLoginPage, renderUpdatePage, toRow, UPDATE_FIELDS } from "@/lib/zoho-update";
+import { campaignStateFromTitles } from "@/lib/campaign-status";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
@@ -83,16 +84,34 @@ export async function GET(req: NextRequest) {
   if (new URL(req.url).searchParams.get("manifest")) {
     return NextResponse.json(MANIFEST, { headers: { "Content-Type": "application/manifest+json", "Cache-Control": "public, max-age=3600" } });
   }
-  // ?sent=1: who got the WhatsApp message of their status in the last week. Failures are not shown (owner, 17 Dec 2026).
+  // ?sent=1: s = who got the WhatsApp message of their status in the last week (failures are not shown, owner,
+  // 17 Dec 2026); c = the latest Meta campaign result of the last 30 days (owner, 24 Dec 2026).
   if (loggedIn(req) && new URL(req.url).searchParams.get("sent")) {
-    const by = new Map<string, string[]>();
-    for (const n of await fetchRecentLeadNotes(new Date(Date.now() - 7 * 86_400_000)).catch(() => [])) by.set(n.leadId, [...(by.get(n.leadId) || []), n.title]);
-    const state: Record<string, string> = {};
-    by.forEach((titles, id) => {
-      const s = deliveryState(titles);
-      if (s === "sent") state[id] = s;
+    const weekAgo = Date.now() - 7 * 86_400_000;
+    const by = new Map<string, { title: string; at: number }[]>();
+    for (const n of await fetchRecentLeadNotes(new Date(Date.now() - 30 * 86_400_000)).catch(() => [])) {
+      by.set(n.leadId, [...(by.get(n.leadId) || []), { title: n.title, at: Date.parse(n.createdTime) }]);
+    }
+    const s: Record<string, string> = {};
+    const c: Record<string, string> = {};
+    by.forEach((notes, id) => {
+      if (deliveryState(notes.filter((n) => n.at >= weekAgo).map((n) => n.title)) === "sent") s[id] = "sent";
+      const camp = campaignStateFromTitles(notes);
+      if (camp) c[id] = camp;
     });
-    return NextResponse.json(state, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ s, c }, { headers: { "Cache-Control": "no-store" } });
+  }
+  // ?notes=<id>: the team's comments on one customer, newest first.
+  const notesOf = new URL(req.url).searchParams.get("notes") || "";
+  if (/^\d+$/.test(notesOf)) {
+    if (!loggedIn(req)) return new NextResponse("Login required", { status: 401 });
+    const notes = await fetchLeadNotesFull(notesOf).catch(() => null);
+    if (!notes) return new NextResponse("Zoho did not answer", { status: 502 });
+    const comments = notes
+      .filter((n) => COMMENT_TITLE.test(n.title))
+      .map((n) => ({ at: n.at, t: n.content }))
+      .reverse();
+    return NextResponse.json({ comments }, { headers: { "Cache-Control": "no-store" } });
   }
   // The page opens at once and asks for the customers itself, 200 at a time: ?rows=1, ?rows=2 …
   const rows = Number(new URL(req.url).searchParams.get("rows"));
@@ -123,6 +142,14 @@ export async function POST(req: NextRequest) {
   const send = String(body?.send || "");
   if (/^\d+$/.test(send)) return NextResponse.json({ sent: await sendRightAfterTap(send).catch(() => null) });
   const id = String(body?.id || "");
+  // { id, comment }: what the customer said, saved as a Zoho note. It changes no status and sends no message.
+  if (typeof body?.comment === "string") {
+    const comment = body.comment.trim().slice(0, 2000);
+    if (!/^\d+$/.test(id) || !comment) return new NextResponse("Bad request", { status: 400 });
+    const ok = await addNoteToZohoLead(id, commentTitle(), comment);
+    if (!ok) return new NextResponse("Zoho did not save it", { status: 502 });
+    return NextResponse.json({ ok: true, at: Date.now() });
+  }
   const undo = Boolean(body?.undo);
   let status = String(body?.status || "");
   if (!/^\d+$/.test(id) || (!undo && !ALL_STATUSES.includes(status))) return new NextResponse("Bad request", { status: 400 });

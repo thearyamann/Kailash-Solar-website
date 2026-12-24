@@ -6,6 +6,7 @@
 import { readEnv, istNowString, toWhatsappNumber } from "@/lib/env";
 import { techAlert, whatsappProblem } from "@/lib/tech-alert";
 import { recordSent } from "@/lib/outbox";
+import { OUR_CALLBACK } from "@/lib/campaign-status";
 
 export type SendResult = { ok: boolean; messageId?: string; error?: string };
 
@@ -48,7 +49,8 @@ async function sendWhatsapp(to: string, payload: Record<string, any>): Promise<S
       const res = await fetch(`https://graph.facebook.com/v21.0/${phoneId}/messages`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to: recipient, ...payload }),
+        // Every message we send carries callback data, so the webhook can tell Meta campaign messages (without it) apart.
+        body: JSON.stringify({ messaging_product: "whatsapp", recipient_type: "individual", to: recipient, biz_opaque_callback_data: OUR_CALLBACK, ...payload }),
         cache: "no-store",
       });
       const data = await res.json().catch(() => ({}));

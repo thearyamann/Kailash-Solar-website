@@ -47,6 +47,8 @@ function toLine(n: FullNote): ChatLine | null {
   if (isCustomer(n.title)) return { at: n.at, who: "customer", text: customerText(n) };
   if (/^Bot – team @\S+ \| reply$/.test(n.title)) return { at: n.at, who: "team", text: n.content.replace(/^Team reply:\s*/, "") };
   if (/^WhatsApp: Opted out/.test(n.title)) return { at: n.at, who: "bot", text: "Customer asked to stop messages" };
+  if (/^Team comment @/.test(n.title)) return { at: n.at, who: "bot", text: "Team comment: " + n.content };
+  if (/^Campaign – /.test(n.title)) return { at: n.at, who: "bot", text: n.title.replace(/ @\S+/, "").replace(" | ", ": ") };
   if (/^Team email @/.test(n.title)) return { at: n.at, who: "bot", text: "Team emailed: " + (n.title.split("| ")[1] || "") };
   if (/^Bot – nudge @/.test(n.title)) return { at: n.at, who: "bot", text: "Automatic follow-up sent (" + (n.title.split("| ")[1] || "") + ")" };
   if (/^Referral – done @/.test(n.title)) return { at: n.at, who: "bot", text: "Referral: " + n.title.split(" | ").slice(2).join(" ") };

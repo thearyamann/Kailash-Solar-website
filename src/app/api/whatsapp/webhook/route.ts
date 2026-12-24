@@ -11,6 +11,7 @@ import { TEAM_INTENTS, teamNoteTitle } from "@/lib/engage";
 import { handleNotDelivered } from "@/lib/status-send";
 import { techAlert, whatsappProblem } from "@/lib/tech-alert";
 import { setOutboxLead, withOutbox } from "@/lib/outbox";
+import { isCampaignStatus, saveCampaignStatus } from "@/lib/campaign-status";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -356,6 +357,10 @@ export async function POST(request: NextRequest) {
       }
 
       for (const status of value.statuses || []) {
+        // A Meta campaign message (not sent by our code): its result is saved on the customer in Zoho.
+        if (isCampaignStatus(status) && status.recipient_id !== team && !alreadySeen(`campaign:${status.id}:${status.status}`)) {
+          await saveCampaignStatus(status).catch((err) => console.error("[Campaign] status not saved:", err));
+        }
         if (status.status === "failed") {
           const e = status.errors?.[0];
           const toTeam = status.recipient_id === team;
