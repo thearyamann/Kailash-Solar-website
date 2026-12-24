@@ -25,7 +25,8 @@ export const NEXT: Record<string, { to: string[]; back?: string }> = {
   [S.NEW]: { to: AFTER_CALL },
   [S.NOT_REACHABLE]: { to: AFTER_CALL },
   [S.QUALIFIED]: { to: AFTER_CALL },
-  [S.CALL_BACK]: { to: [S.VISIT_SCHEDULED, S.NOT_INTERESTED] },
+  // "Call later" again = called, they still want a later call (restarts the call-later reminders).
+  [S.CALL_BACK]: { to: [S.VISIT_SCHEDULED, S.CALL_BACK, S.NOT_INTERESTED] },
   [S.VISIT_SCHEDULED]: { to: [S.VISIT_DONE, S.CALL_BACK, S.NOT_INTERESTED], back: S.NEW },
   [S.VISIT_DONE]: { to: [S.WON, S.NOT_INTERESTED], back: S.VISIT_SCHEDULED },
   [S.QUOTATION_SENT]: { to: [S.WON, S.NOT_INTERESTED], back: S.VISIT_SCHEDULED },

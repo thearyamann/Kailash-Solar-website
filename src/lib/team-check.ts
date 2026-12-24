@@ -98,6 +98,56 @@ ${listHtml(rows)}
   return { subject, html, text };
 }
 
+/**
+ * "Call later" reminders (owner, 24 Dec 2026): a customer the team marked "Call later" on the panel and did not update
+ * since (no new tap, no comment) is sent to the team on day 3, 5 and 10, then every 5 days, until the status changes
+ * (Visit booked, Not interested, Closed, Won …). Only "Call later" set on the panel counts (its tap time is known).
+ */
+export type CallLater = { lead: any; since: number; days: number; comment: string };
+const TAP = /^Team update @(\S+) \| (.+)$/;
+const COMMENT = /^Team comment @(\S+)$/;
+export const remindToday = (days: number) => days === 3 || days === 5 || (days >= 10 && days % 5 === 0);
+
+/** From one lead's notes: when the team last touched it and its newest comment. null = "Call later" not set on the panel. */
+export function callLaterState(notes: { title: string; content: string; at: number }[], now = new Date()): Omit<CallLater, "lead"> | null {
+  const taps = notes.flatMap((n) => {
+    const m = n.title.match(TAP);
+    const at = m ? Date.parse(m[1]) : NaN;
+    return m && Number.isFinite(at) ? [{ at, status: m[2] }] : [];
+  });
+  const lastTap = taps.sort((a, b) => b.at - a.at)[0];
+  if (!lastTap || lastTap.status !== LEAD_STATUS.CALL_BACK) return null;
+  const comments = notes
+    .flatMap((n) => {
+      const m = n.title.match(COMMENT);
+      const at = m ? Date.parse(m[1]) : NaN;
+      return m && Number.isFinite(at) ? [{ at, text: n.content }] : [];
+    })
+    .sort((a, b) => b.at - a.at);
+  const since = Math.max(lastTap.at, comments[0]?.at || 0);
+  return { since, days: daysAgo(new Date(since), now), comment: String(comments[0]?.text || "").slice(0, 200) };
+}
+
+export function buildCallLaterEmail(list: CallLater[]): { subject: string; html: string; text: string } {
+  const n = list.length;
+  const subject = `Call later: please call ${n} customer${n === 1 ? "" : "s"} today`;
+  const rows = list.map((c) => {
+    const r = row(c.lead, `Call later – it's been ${c.days} days, no update`);
+    return c.comment ? { ...r, info: `${r.info} · Last comment: "${c.comment}"` } : r;
+  });
+  const ask = "These customers asked us to call them later. Please call them today.";
+  const how = "After the call, open the customer in the panel and tap what they said (Visit booked, Call later or Not interested), or write a comment.";
+  const text = ["Hello team,", "", ask, how, "", `Update the panel: ${PAGE}`, "", ...listText(rows), "", "Thank you,", "Kailash Solar"].join("\n");
+  const html = `<div style="font-family:Arial,sans-serif;max-width:560px;color:#16233B;font-size:16px;line-height:1.5">
+<p style="margin:0 0 12px">Hello team,</p><p style="margin:0 0 12px"><b>${ask}</b></p><p style="margin:0 0 18px">${how}</p>
+<p style="margin:0 0 22px">${button("Update the panel")}</p>
+${listHtml(rows)}
+<p style="margin:18px 0 0">Thank you,<br>Kailash Solar</p></div>`;
+  return { subject, html, text };
+}
+
+export const sendCallLaterEmail = (list: CallLater[], now = new Date()) => sendTo(TEAM_TO, buildCallLaterEmail(list), `team-calllater-${istDay(now)}`);
+
 export const sendTeamCheckEmail = (day: Date, leads: any[]) => sendTo(TO, buildTeamCheckEmail(day, leads), `team-check-${istDay(day)}`);
 export const sendTeamRequestEmail = (leads: any[], now = new Date()) => sendTo(TEAM_TO, buildTeamRequestEmail(leads, now), `team-request-${istDay(now)}`);
 
